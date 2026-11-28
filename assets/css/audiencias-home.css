@@ -123,3 +123,18 @@
 .ah-home .aud-consolidated-table table{min-width:790px;width:100%;font-size:12px}
 .ah-home .aud-consolidated-table th,.ah-home .aud-consolidated-table td{padding:11px 13px}
 .ah-home .aud-consolidated-table th:first-child{min-width:180px;max-width:340px;overflow-wrap:anywhere}
+
+/* Mapa estratégico: resultados y estrategias en lectura progresiva. */
+.ah-home .aud-map-fold{margin-top:17px;border:1px solid #30546a;border-radius:12px;background:rgba(17,48,67,.55);overflow:hidden}
+.ah-home .aud-map-fold>summary{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 16px;color:#f0faff;cursor:pointer;list-style:none;font-size:17px;font-weight:730;transition:background .18s}
+.ah-home .aud-map-fold>summary::-webkit-details-marker{display:none}
+.ah-home .aud-map-fold>summary:hover{background:rgba(45,103,127,.35)}
+.ah-home .aud-map-fold>summary:focus-visible{outline:2px solid #70e8d3;outline-offset:-3px}
+.ah-home .aud-map-fold[open]>summary{background:#12374e;border-bottom:1px solid #30546a}
+.ah-home .aud-map-fold-meta{display:inline-flex;align-items:center;gap:14px;color:#9fc6d9;font-size:12px;font-weight:500;white-space:nowrap}
+.ah-home .aud-map-fold-chevron{display:inline-block;width:9px;height:9px;border-right:2px solid #7bdfd5;border-bottom:2px solid #7bdfd5;transform:rotate(45deg);transition:transform .18s}
+.ah-home .aud-map-fold[open] .aud-map-fold-chevron{transform:rotate(225deg)}
+.ah-home .aud-map-fold>.aud-results{margin:13px 15px 15px}
+.ah-home .aud-map-fold-body{padding:12px 15px 15px}
+.ah-home .aud-map-fold-body>.muted{margin:0 0 14px}
+@media(max-width:510px){.ah-home .aud-map-fold>summary{font-size:14px;padding:13px 12px}.ah-home .aud-map-fold-meta{gap:9px;font-size:11px}}
