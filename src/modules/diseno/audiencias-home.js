@@ -105,7 +105,7 @@
       '<div class="ah-kpi"><span class="ah-kpi-icon">⌁</span><span class="ah-kpi-caption">Comportamientos asociados</span><strong>'+number(linked)+'</strong><small>Con audiencias vinculadas</small></div>'+
       '</div></section>';
     var navigation='<div class="ah-nav" id="ah-workmode" role="group" aria-label="Vista de gestión">'+
-      '<div class="ah-nav-tabs"><button type="button" aria-pressed="'+(audienceTab==='registro')+'" class="'+(audienceTab==='registro'?'is-active':'')+'" onclick="audHomeTab(\'registro\')">Personas</button>'+
+      '<div class="ah-nav-tabs"><button type="button" aria-pressed="'+(audienceTab==='registro')+'" class="'+(audienceTab==='registro'?'is-active':'')+'" onclick="audHomeTab(\'registro\')">Audiencias</button>'+
       '<button type="button" aria-pressed="'+(audienceTab!=='registro')+'" class="'+(audienceTab!=='registro'?'is-active':'')+'" onclick="audHomeTab(\'mapa\')">Distribución y estrategias</button></div>'+
       '<div class="ah-nav-actions"><button class="ah-action-primary" type="button" onclick="audOpenPersonForm()">＋ Agregar persona</button><button class="ah-action-secondary" type="button" onclick="audHomeImport()">↑ Importar Excel</button>'+
       '<button class="ah-action-primary" type="button" onclick="audQuickNew()">＋ Nueva audiencia</button></div></div>';
