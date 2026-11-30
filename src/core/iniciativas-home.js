@@ -145,13 +145,13 @@ function pfConsolidatedTable(items){
 function renderInitiativesHome(){
  const initiatives=db.initiatives||[],running=initiatives.filter(pfRunning).length,strategic=initiatives.filter(pfStrategic).length;
  const pending=initiatives.filter(pfPending).length;
- const population=initiatives.reduce((sum,i)=>sum+Math.max(0,Number(i.population)||0),0);
+ const population=initiatives.length?initiatives.reduce((sum,i)=>sum+Math.max(0,Number(i.population)||0),0)/initiatives.length:0;
  const showing=initiatives.filter(pfMatches).length;
  const metrics=[
  ['flag','Total de iniciativas',initiatives.length,'En el portafolio'],
  ['activity','Con acciones en ejecución',running,'Con intervención en curso'],
  ['layers','Proyectos estratégicos',strategic,'Según impacto y esfuerzo'],
- ['people','Población estimada',population.toLocaleString('es-CO'),'Suma de iniciativas, sin deduplicar']
+ ['people','Población promedio',population.toLocaleString('es-CO',{maximumFractionDigits:0}),'Promedio de todas las iniciativas']
  ];
  const categories=[['all','Todas',initiatives.length],['running','En ejecución',running],['strategic','Estratégicas',strategic],['pending','Por evaluar',pending]];
  return '<section class="pf-home" aria-label="Centro de iniciativas">'+

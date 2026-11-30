@@ -19,9 +19,14 @@ const c={
 };
 vm.createContext(c);vm.runInContext(code,c);
 const markup=c.renderInitiativesHome();
+assert.match(markup,/Población promedio<\/span><strong>220<\/strong>/,'Media de las tres iniciativas, incluyendo población cero');
+assert.doesNotMatch(markup,/Suma de iniciativas, sin deduplicar/);
+db.initiatives=[];
+assert.match(c.renderInitiativesHome(),/Población promedio<\/span><strong>0<\/strong>/,'Portafolio vacío sin división por cero');
+db.initiatives=list;
 // Este módulo se prueba aislado, sin cargar app.js ni las funciones de Resultados.
 assert.match(markup,/Adopción/,'La descripción original permanece como respaldo cuando no se ha generado hipótesis');
-for(const word of ['Centro de iniciativas','Conectados para crecer','Cámara Contrata','End to end','310 personas','350 personas','660','En ejecución','Proyecto estratégico','Por evaluar','Abrir iniciativa','Editar iniciativa','pf-create','pf-search','Sin evaluar'])assert.ok(markup.includes(word),'Falta '+word);
+for(const word of ['Centro de iniciativas','Conectados para crecer','Cámara Contrata','End to end','310 personas','350 personas','Población promedio','Promedio de todas las iniciativas','En ejecución','Proyecto estratégico','Por evaluar','Abrir iniciativa','Editar iniciativa','pf-create','pf-search','Sin evaluar'])assert.ok(markup.includes(word),'Falta '+word);
 for(const field of ['name','description','scope','population','createdAt','impact','effort'])assert.ok(markup.includes('name="'+field+'"'),'Campo existente '+field);
 assert.match(markup,/onsubmit="createInitiative\(event\)"/);
 assert.match(markup,/name="description"[^>]*readonly/,'Objetivo y contexto se alimenta automáticamente');
