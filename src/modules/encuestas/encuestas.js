@@ -580,10 +580,62 @@ function eeDirectionPanel(s){return `<section class="panel"><details><summary><b
 function eeShowDirection(id){const q=eeSurvey().questions.find(q=>q.id===id&&q.type==='scale'),el=$('ee-direction-editor');el.innerHTML=q?`<form onsubmit="eeSaveDirection(event)"><input type="hidden" name="questionId" value="${safe(q.id)}"><label><input type="checkbox" name="reverse" ${q.reverse?'checked':''}> Invertir escala</label><p class="muted">Escala ${q.min}–${q.max}: al invertir, ${q.min} se interpreta como ${q.max} y ${q.max} como ${q.min}. La respuesta registrada no cambia.</p><button class="primary">Guardar sentido y recalcular</button></form>`:'';}
 async function eeSaveDirection(e){e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;const fd=new FormData(e.target),id=fd.get('questionId'),q=s.questions.find(q=>q.id===id&&q.type==='scale');if(!q)return;const reverse=fd.get('reverse')==='on';if(reverse===!!q.reverse)return eeMsg('La pregunta ya tiene ese sentido.');try{const questions=s.questions.map(v=>v.id===id?{...v,reverse}:v);EE.validateQuestions(questions);if(s.publication){const snapshot={...eePublicSnapshot(s),questions:questions.map(v=>{const p={...v};delete p.correct;return p;})};const {error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id);if(error)throw error;}if(!EE.init(x).includes(s))return;const previous=!!q.reverse;s.questions=questions;s.updatedAt=EE.now();s.questionDirectionHistory ||= [];s.questionDirectionHistory.push({questionId:id,previous,reverse,changedAt:s.updatedAt});eeIntegrate(x,s);save();render();eeMsg('Sentido actualizado y resultados recalculados. Las respuestas originales se conservan.');}catch(err){eeMsg('No se pudo actualizar el sentido: '+err.message,true);}}
 
-function eeQuestionTypePanel(s){return `<section class="panel"><details><summary><b>Tipo de pregunta y NPS</b></summary><p class="muted">Una escala no se toma automáticamente como NPS. Elige la pregunta que realmente mide recomendación o apoyo al cambio.</p><label>Pregunta<select onchange="eeShowQuestionType(this.value)"><option value="">Selecciona una pregunta</option>${s.questions.filter(q=>['scale','nps','cnps'].includes(q.type)).map(q=>`<option value="${safe(q.id)}">${safe(q.label)} · ${safe(q.type)}</option>`).join('')}</select></label><div id="ee-type-editor"></div></details></section>`;}
-function eeShowQuestionType(id){const q=eeSurvey().questions.find(q=>q.id===id),el=$('ee-type-editor');el.innerHTML=q&&['scale','nps','cnps'].includes(q.type)?`<form onsubmit="eeSaveQuestionType(event)"><input type="hidden" name="questionId" value="${safe(id)}"><label>Tipo<select name="type">${[['scale','Escala'],['nps','NPS · recomendación'],['cnps','CNPS · apoyo al cambio']].map(([v,l])=>`<option value="${v}"${v===q.type?' selected':''}>${l}</option>`).join('')}</select></label><p class="muted">NPS y CNPS requieren respuestas enteras de 0 a 10. La pregunta NPS se muestra por separado y queda excluida del Global del instrumento. Las respuestas originales se conservan.</p><button class="primary">Guardar tipo y recalcular</button></form>`:'';}
-function eeQuestionsWithType(s,id,type){if(!['scale','nps','cnps'].includes(type))throw Error('Tipo no permitido.');const q=s.questions.find(q=>q.id===id);if(!q||!['scale','nps','cnps'].includes(q.type))throw Error('Esta pregunta no admite el cambio numérico.');const next={...q,type};if(type!=='scale'){if(q.reverse)throw Error('Desactiva Invertir escala antes de convertir esta pregunta a NPS o CNPS.');next.min=0;next.max=10;for(const r of s.responses){const raw=r.answers[id];if(raw===undefined||raw===null||raw==='')continue;const v=Number(raw);if(!Number.isInteger(v)||v<0||v>10)throw Error('No se puede convertir: hay respuestas que no son enteros de 0 a 10.');}}const questions=s.questions.map(q=>q.id===id?next:q);EE.validateQuestions(questions);return questions;}
-async function eeSaveQuestionType(e){e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;try{const fd=new FormData(e.target),id=fd.get('questionId'),type=fd.get('type'),q=s.questions.find(q=>q.id===id);if(!q)return;const questions=eeQuestionsWithType(s,id,type),previous=q.type;if(previous===type&&type!=='nps')return eeMsg('La pregunta ya tiene ese tipo.');if(s.publication){const snapshot={...eePublicSnapshot(s),questions:questions.map(q=>{const p={...q};delete p.correct;return p;})};const {error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id);if(error)throw error;}if(!EE.init(x).includes(s))return;s.questions=questions;s.compositionConfig ||= {};if(['nps','cnps'].includes(type)){s.compositionConfig.referenceId=id;if(type==='nps'&&Array.isArray(s.compositionConfig.questionIds))s.compositionConfig.questionIds=s.compositionConfig.questionIds.filter(value=>value!==id);}else if(s.compositionConfig.referenceId===id)s.compositionConfig.referenceId='__none__';s.updatedAt=EE.now();s.questionTypeHistory ||= [];s.questionTypeHistory.push({questionId:id,previous,type,changedAt:s.updatedAt});eeIntegrate(x,s);save();render();eeMsg('Tipo actualizado y resultados recalculados. Respuestas conservadas.');}catch(err){eeMsg('No se pudo cambiar el tipo: '+err.message,true);}}
+const eeQuestionTypes=[['scale','Escala numérica'],['nps','NPS · recomendación'],['cnps','CNPS · apoyo al cambio'],['text','Texto abierto'],['choice','Selección única'],['knowledge','Conocimiento']];
+function eeQuestionTypePanel(s){return `<section class="panel"><details><summary><b>Tipo de pregunta y NPS</b></summary><p class="muted">Selecciona cualquier pregunta para corregir su tipo y recalcular los resultados. Las respuestas originales se conservan.</p><label>Pregunta<select onchange="eeShowQuestionType(this.value)"><option value="">Selecciona una pregunta</option>${s.questions.map(q=>`<option value="${safe(q.id)}">${safe(q.label)} · ${safe(eeQuestionTypes.find(([v])=>v===q.type)?.[1]||q.type)}</option>`).join('')}</select></label><div id="ee-type-editor"></div></details></section>`;}
+function eeShowQuestionType(id){
+ const s=eeSurvey(),q=s?.questions.find(q=>q.id===id),el=$('ee-type-editor');if(!el)return;
+ if(!q){el.innerHTML='';return;}
+ const values=[...new Set(s.responses.map(r=>r.answers?.[id]).filter(v=>v!==undefined&&v!==null&&v!=='').map(String))];
+ const options=q.options?.length?q.options:values.length<=100?values:[];
+ el.innerHTML=`<form onsubmit="eeSaveQuestionType(event)"><input type="hidden" name="questionId" value="${safe(id)}"><label>Tipo<select name="type" onchange="eeTypeFields(this.form)">${eeQuestionTypes.map(([v,l])=>`<option value="${v}"${v===q.type?' selected':''}>${l}</option>`).join('')}</select></label><div class="grid" data-ee-type-fields="scale"><label>Mínimo<input name="min" type="number" step="any" value="${q.min??0}"></label><label>Máximo<input name="max" type="number" step="any" value="${q.max??10}"></label></div><label data-ee-type-fields="options">Opciones de respuesta (una por línea)<textarea name="options">${safe(options.join('\n'))}</textarea></label><label data-ee-type-fields="correct">Respuesta correcta<input name="correct" value="${safe(q.correct||'')}"></label><p class="muted">NPS y CNPS requieren respuestas enteras de 0 a 10. El NPS se muestra por separado del Global. Si las respuestas no coinciden con el tipo elegido, no se realizará el cambio.</p><button class="primary" type="submit">Guardar tipo y recalcular</button><p data-ee-type-feedback role="status"></p></form>`;
+ eeTypeFields(el.querySelector('form'));
+}
+function eeTypeFields(form){
+ const type=form.elements.type.value;
+ for(const group of form.querySelectorAll('[data-ee-type-fields]')){
+  const kind=group.dataset.eeTypeFields,show=kind==='scale'?type==='scale':kind==='options'?['choice','knowledge'].includes(type):type==='knowledge';
+  group.hidden=!show;group.style.display=show?'':'none';for(const input of group.querySelectorAll('input,textarea'))input.disabled=!show;
+ }
+}
+function eeQuestionsWithType(s,id,type,config={}){
+ if(!eeQuestionTypes.some(([v])=>v===type))throw Error('Tipo no permitido.');
+ const q=s.questions.find(q=>q.id===id);if(!q)throw Error('Pregunta no encontrada.');
+ const next={...q,type},numeric=['scale','nps','cnps'].includes(type),choices=['choice','knowledge'].includes(type);
+ if(type!==q.type){delete next.optionScoring;delete next.priorityRandomized;delete next.missingChoiceOptions;}
+ if(!numeric){delete next.min;delete next.max;delete next.minLabel;delete next.maxLabel;}
+ if(type!=='scale')next.reverse=false;
+ if(!choices){delete next.options;delete next.correct;}else{
+  next.options=Array.isArray(config.options)?config.options:q.options||[];
+  if(type==='knowledge')next.correct=config.correct??q.correct??'';else delete next.correct;
+ }
+ if(numeric){
+  if(type!=='scale'&&q.reverse)throw Error('Desactiva Invertir escala antes de convertir a NPS o CNPS.');
+  next.min=type==='scale'?Number(config.min??q.min??0):0;next.max=type==='scale'?Number(config.max??q.max??10):10;
+  if(type!==q.type){delete next.minLabel;delete next.maxLabel;}
+ }
+ const questions=s.questions.map(v=>v.id===id?next:v);EE.validateQuestions(questions);
+ for(const r of s.responses){
+  const raw=r.answers?.[id];if(raw===undefined||raw===null||raw==='')continue;
+  if(numeric){
+   const v=Number(raw);
+   if(!['number','string'].includes(typeof raw)||String(raw).trim()===''||!Number.isFinite(v)||v<next.min||v>next.max||(type!=='scale'&&!Number.isInteger(v)))throw Error(type==='scale'?'Hay respuestas que no son números dentro de la escala elegida.':'Hay respuestas que no son enteros de 0 a 10. No se modificó ninguna respuesta.');
+  }else if(choices&&!next.options.includes(String(raw)))throw Error('Las opciones deben incluir todas las respuestas existentes. No se modificó ninguna respuesta.');
+ }
+ return questions;
+}
+async function eeSaveQuestionType(e){
+ e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;const form=e.target,feedback=form.querySelector('[data-ee-type-feedback]'),button=form.querySelector('button[type="submit"]');if(button?.disabled)return;
+ try{
+  if(button)button.disabled=true;
+  const fd=new FormData(form),id=fd.get('questionId'),type=fd.get('type'),q=s.questions.find(q=>q.id===id);if(!q)return;
+  const config={min:fd.get('min')??undefined,max:fd.get('max')??undefined,options:fd.has('options')?String(fd.get('options')).split('\n').map(v=>v.trim()).filter(Boolean):undefined,correct:fd.get('correct')?.trim()};
+  const questions=eeQuestionsWithType(s,id,type,config),previous=q.type;
+  if(s.publication){const snapshot={...eePublicSnapshot(s),questions:questions.map(q=>{const p={...q};delete p.correct;delete p.optionScoring;delete p.missingChoiceOptions;return p;})};const {error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id);if(error)throw error;}
+  if(!EE.init(x).includes(s))return;s.questions=questions;s.compositionConfig ||= {};
+  if(['nps','cnps'].includes(type)){s.compositionConfig.referenceId=id;if(type==='nps'&&Array.isArray(s.compositionConfig.questionIds))s.compositionConfig.questionIds=s.compositionConfig.questionIds.filter(value=>value!==id);}else if(s.compositionConfig.referenceId===id)s.compositionConfig.referenceId='__none__';
+  s.updatedAt=EE.now();s.questionTypeHistory ||= [];s.questionTypeHistory.push({questionId:id,previous,type,changedAt:s.updatedAt});eeIntegrate(x,s);save();eeDesignOpen='advanced';render();eeMsg('Tipo actualizado y resultados recalculados. Respuestas conservadas.');void eeVerifySave('Diseño',s.id);
+ }catch(err){if(feedback){feedback.textContent='No se pudo cambiar el tipo: '+err.message;feedback.setAttribute('role','alert');}eeSaveFeedback('No se pudo cambiar el tipo: '+err.message,'error',s.id);}finally{if(button)button.disabled=false;}
+}
 
 function eeHomeSourceOptions(x){return (x.surveys||[]).flatMap(s=>{const options=s.questions.filter(q=>['nps','cnps'].includes(q.type)).map(q=>({surveyId:s.id,key:'question:'+q.id,label:s.title+' · '+q.type.toUpperCase()+' · '+q.label,type:q.type}));options.push({surveyId:s.id,key:'global',label:s.title+' · Global del instrumento',type:'global'});return options;});}
 function eeHomeSourcesPanel(x){const options=eeHomeSourceOptions(x);return `<section class="panel"><details><summary><b>Resultados que se muestran en Inicio</b></summary><form onsubmit="eeSaveHomeSources(event)">${[['ins_personas','INS Personas'],['ins_proceso','INS Proceso'],['cnps','CNPS']].map(([key,label])=>`<label>${label}<select name="${key}"><option value="">Automático / medición manual</option><option value="__manual__"${x.surveyHomeSources?.[key]?.manual?' selected':''}>Solo medición manual</option>${options.map(o=>`<option value="${safe(JSON.stringify([o.surveyId,o.key]))}"${x.surveyHomeSources?.[key]?.surveyId===o.surveyId&&x.surveyHomeSources[key].key===o.key?' selected':''}>${safe(o.label)}</option>`).join('')}</select></label>`).join('')}<p class="muted">Se muestra el último momento de la encuesta elegida. Automático usa una fuente única de NPS para INS Personas y de CNPS para CNPS; si hay varias, elige una aquí.</p><button class="primary">Guardar fuentes de Inicio</button></form></details></section>`;}
