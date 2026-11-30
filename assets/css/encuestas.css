@@ -502,3 +502,9 @@
 .ee-question-settings [data-option-score]{align-items:end;margin:8px 0}
 .ee-locked-question-body .ee-q-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .ee-locked-question-body .ee-q-actions button{width:auto}
+
+/* Aviso de aceptación y acción de envío del formulario público. */
+.ee-public .ee-public-submit{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin-top:28px}
+.ee-public #form-root .ee-public-submit p{font-size:13px;line-height:1.5;margin:0;color:#a9c4d2;font-weight:400}
+.ee-public .ee-public-submit button{margin:0}
+@media(max-width:580px){.ee-public .ee-public-submit button{width:100%}}

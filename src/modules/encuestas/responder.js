@@ -66,8 +66,9 @@ async function load(){
     '<form id="response-form">'+(s.anonymous===false?'<label>'+esc(s.identityLabel||'Nombre o identificación')+'<input name="respondent" maxlength="100" autocomplete="off" required></label>':'')+
     publicApplicationFields(s)+
     s.questions.map(q=>'<div class="ee-response-question"><p class="ee-response-question-label">'+esc(q.label)+(q.required?' <span aria-hidden="true">*</span>':'')+'</p>'+responseControl(q)+'</div>').join('')+
-    '<label><input type="checkbox" required> Acepto enviar mis respuestas para el análisis de esta iniciativa.</label>'+
-    '<button class="primary" id="submit-response">Enviar respuesta</button>'+
+    '<div class="ee-public-submit">'+
+    '<p class="muted" id="ee-submit-notice">Al enviar tus respuestas, aceptas que se utilicen para el análisis de esta iniciativa.</p>'+
+    '<button class="primary" type="submit" id="submit-response" aria-describedby="ee-submit-notice">Enviar respuesta</button></div>'+
     '<p id="response-message" role="status"></p></form>';
   document.getElementById('response-form').addEventListener('submit',submit);
  }catch(e){root.textContent=e.message;}
