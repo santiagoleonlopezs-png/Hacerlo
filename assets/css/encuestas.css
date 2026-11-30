@@ -514,3 +514,6 @@
 .ee-public footer.ee-public-brand{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 12px;color:#9bb7c7;font-size:11px;line-height:1.5;font-weight:400}
 .ee-public .ee-public-brand-name{font-size:14px;font-weight:600;letter-spacing:1px;color:#bdd4df}
 .ee-public .ee-public-brand small{font-size:10px}
+
+/* Texto introductorio del formulario público: jerarquía secundaria. */
+.ee-public #form-root .ee-public-intro{font-size:13px;line-height:1.6;font-weight:400;color:#b9d0dd;margin:10px 0 16px}

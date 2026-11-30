@@ -60,9 +60,9 @@ async function load(){
   const s=formDefinition;
   let windowText=s.applicationStart&&s.applicationEnd?
     '<p class="muted">Disponible del '+esc(localPublicTime(s.applicationStart))+' al '+esc(localPublicTime(s.applicationEnd))+' (hora de Colombia).</p>':'';
-  root.innerHTML='<h1>'+esc(s.title)+'</h1><p>'+esc(s.description)+'</p>'+windowText+
+  root.innerHTML='<h1>'+esc(s.title)+'</h1>'+(String(s.description||'').trim()?'<p class="ee-public-intro">'+esc(s.description)+'</p>':'')+windowText+
 
-    '<p>Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación es anónima.')+'</p>'+
+    '<p class="ee-public-intro">Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación es anónima.')+'</p>'+
     '<form id="response-form">'+(s.anonymous===false?'<label>'+esc(s.identityLabel||'Nombre o identificación')+'<input name="respondent" maxlength="100" autocomplete="off" required></label>':'')+
     publicApplicationFields(s)+
     s.questions.map(q=>'<div class="ee-response-question"><p class="ee-response-question-label">'+esc(q.label)+(q.required?' <span aria-hidden="true">*</span>':'')+'</p>'+responseControl(q)+'</div>').join('')+
