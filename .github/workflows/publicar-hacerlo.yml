@@ -145,6 +145,22 @@ jobs:
           include-hidden-files: true
           name: github-pages-${{ github.run_attempt }}
 
+      - name: Confirmar disponibilidad del artefacto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          set -e
+          for attempt in $(seq 1 15); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fxq "$PAGES_ARTIFACT_NAME"; then
+              echo "Artefacto disponible para Pages"
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "::error::GitHub todavía no reconoce el artefacto publicado."
+          exit 1
+
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v5
