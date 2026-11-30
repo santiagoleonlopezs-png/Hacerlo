@@ -126,7 +126,7 @@
 
 /* Respuestas de selección visibles y escalas de 0–10, internas y públicas. */
 .ee-response-question{margin:22px 0 26px;min-width:0}
-.ee-response-question-label{font-size:15px;font-weight:650;color:#e2eff6;margin:0 0 13px;line-height:1.5}
+.ee-response-question-label{font-size:15px;font-weight:500;color:#e2eff6;margin:0 0 13px;line-height:1.5}
 .ee-response-question-label span{color:#e8bf58}
 .ee-choice-options{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:5px}
 .ee-choice-option{display:flex!important;align-items:center;gap:12px;margin:0!important;padding:13px 15px;border:1px solid #31576e;border-radius:12px;background:#09283b;color:#d9ebf4;cursor:pointer;min-width:0;line-height:1.5;font-size:14px}
@@ -139,11 +139,11 @@
 .ee-scale-option{display:block!important;position:relative;margin:0!important;min-width:0;text-align:center;cursor:pointer}
 .ee-scale-option+.ee-scale-option{border-left:1px solid #31576e}
 .ee-scale-option input[type=radio]{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
-.ee-scale-option span{display:flex;align-items:center;justify-content:center;min-height:49px;color:#d8e8f0;font-size:14px;font-weight:550}
+.ee-scale-option span{display:flex;align-items:center;justify-content:center;min-height:49px;color:#d8e8f0;font-size:14px;font-weight:500}
 .ee-scale-option:hover span,.ee-scale-option:focus-within span{background:#17455b;color:white}
-.ee-scale-option:has(input:checked) span{background:#e2b548;color:#072131;font-weight:850}
+.ee-scale-option:has(input:checked) span{background:#e2b548;color:#072131;font-weight:600}
 .ee-scale-option:focus-within{outline:2px solid #ffe39a;outline-offset:-2px}
-.ee-scale-ends{display:flex;justify-content:space-between;gap:12px;color:#a9c4d2;font-size:12px;margin-top:8px}
+.ee-scale-ends{display:flex;justify-content:space-between;gap:12px;color:#a9c4d2;font-size:12px;font-weight:400;margin-top:8px}
 .ee-scale-ends span:last-child{text-align:right}
 @media(max-width:580px){.ee-scale-options{grid-template-columns:repeat(var(--ee-scale-count,11),minmax(0,1fr))}.ee-scale-option span{font-size:12px;min-height:43px}.ee-response-question{margin:17px 0 22px}.ee-choice-option{padding:12px}}
 
@@ -484,3 +484,8 @@
 .ee-linked-form-feedback{font-size:12px;line-height:1.45;margin:8px 0 0;padding:10px 12px;border-radius:8px;border:1px solid #44756f;color:#caefe6;background:#123c3e}
 .ee-linked-form-feedback.is-error{border-color:#8b5655;color:#f3c1b8;background:#38282c}
 .ee-linked-form-feedback[hidden]{display:none!important}
+
+/* Jerarquía de lectura del formulario público. */
+.ee-public .logo{font-weight:700}
+.ee-public #form-root h1{font-weight:600;line-height:1.25}
+.ee-public #form-root p:not(.ee-response-question-label){font-weight:400}

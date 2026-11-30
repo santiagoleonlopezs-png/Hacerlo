@@ -5,6 +5,7 @@ const EE = (() => {
  function scaleLabels(q){
   if(q.minLabel||q.maxLabel)return [q.minLabel||'Valor mínimo',q.maxLabel||'Valor máximo'];
   const label=String(q.label||'').toLowerCase();
+  if(/satisfech[oa]|satisfacci[oó]n/.test(label))return ['Nada satisfecho','Muy satisfecho'];
   if(/claridad|entiendo|identifico/.test(label))return ['Nada claro','Muy claro'];
   if(/compite con otras prioridades/.test(label))return ['No compite','Compite mucho'];
   if(/riesgos o costos/.test(label))return ['Ningún riesgo','Muchos riesgos'];
