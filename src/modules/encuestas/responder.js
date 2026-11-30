@@ -61,7 +61,7 @@ async function load(){
   let windowText=s.applicationStart&&s.applicationEnd?
     '<p class="muted">Disponible del '+esc(localPublicTime(s.applicationStart))+' al '+esc(localPublicTime(s.applicationEnd))+' (hora de Colombia).</p>':'';
   root.innerHTML='<h1>'+esc(s.title)+'</h1><p>'+esc(s.description)+'</p>'+windowText+
-    '<p class="muted">Versión '+esc(s.version)+'</p>'+
+
     '<p>Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación es anónima.')+'</p>'+
     '<form id="response-form">'+(s.anonymous===false?'<label>'+esc(s.identityLabel||'Nombre o identificación')+'<input name="respondent" maxlength="100" autocomplete="off" required></label>':'')+
     publicApplicationFields(s)+
