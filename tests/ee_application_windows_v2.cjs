@@ -56,6 +56,11 @@ assert.match(activeDesigner,/Nada o muy poco/);
 assert.match(activeDesigner,/Valor interno: 6/,'El administrador ve la puntuación interna');
 assert.match(activeDesigner,/Valor interno: 10/);
 assert.match(activeDesigner,/name="ee-locked-question"/,'Solo una pregunta se abre a la vez');
+for(const control of ['Configuración de esta pregunta','data-k="type"','data-k="minLabel"','data-k="maxLabel"','data-k="hideScaleLabels"','data-k="scoreEnabled"','Guardar cambios'])assert.ok(activeDesigner.includes(control),'Falta edición contextual: '+control);
+assert.match(activeDesigner,/data-k="type"/);
+const publicScale=vm.runInContext('EE.scaleMarkup',ctx);
+assert.ok(publicScale({id:'q',label:'Satisfacción',type:'scale',min:0,max:10,minLabel:'Nada',maxLabel:'Mucho'}).includes('Mucho'));
+assert.ok(!publicScale({id:'q',label:'Satisfacción',type:'scale',min:0,max:10,hideScaleLabels:true}).includes('ee-scale-ends'));
 survey.status='draft';
 
 survey.applicationStart=vm.runInContext('eeParseApplicationTime',ctx)('2026-11-04T08:00');
