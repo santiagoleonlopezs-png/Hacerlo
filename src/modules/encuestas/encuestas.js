@@ -106,7 +106,7 @@ function eePage(x){
           (!eeIsPriority(s)?'<button class="primary" type="button" onclick="eeChainCreateNext()">＋ Crear siguiente medición vinculada</button>':'')+ 
           (s.kind==='CNPS'&&!(s.questions||[]).some(q=>q.id==='voces_01')?'<button class="secondary" type="button" onclick="eeRestoreCnpsBank()">Cargar plantilla CNPS (10 preguntas)</button>':'')+
          '<button class="secondary" type="button" onclick="eeDeleteSurvey()">Eliminar encuesta</button>'+
-       '</div>'+eeMomentEditor(s)+eeImportHistory(s)+
+       '</div>'+eeMomentEditor(s)+eeImportHistory(s)+eeQuestionEditHistory(s)+
        '<details><summary>Cambiar nombre</summary><form onsubmit="eeRenameSurvey(event)">'+
          '<label>Nombre<input name="title" value="'+safe(s.title)+'" required maxlength="160"></label>'+
          '<button class="primary" type="submit">Guardar nombre</button></form></details>'+
@@ -118,7 +118,7 @@ function eePage(x){
    '</div></section>'+
    (eeTab==='diseño'?'<div class="ee-design-workspace">'+
       '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'questions\',this)" '+(eeDesignOpen==='questions'?'open':'')+'><summary><span class="ee-design-stepno">01</span><span><strong>Preguntas y estructura</strong><small>Contenido del instrumento</small></span></summary>'+eeDesigner(x,s)+'</details>'+
-      '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'apply\',this)" '+(eeDesignOpen==='apply'?'open':'')+'><summary><span class="ee-design-stepno">02</span><span><strong>Aplicación del instrumento</strong><small>Fechas, ola, identidad y audiencias</small></span></summary>'+(typeof eeAppConfigPanel==='function'?eeAppConfigPanel(x,s):'')+'</details>'+
+      '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'apply\',this)" '+(eeDesignOpen==='apply'?'open':'')+'><summary><span class="ee-design-stepno">02</span><span><strong>Aplicación del instrumento</strong><small>Fechas, ola, identidad y audiencias</small></span></summary>'+(typeof eeAppConfigPanel==='function'?eeAppConfigPanel(x,s):'')+eeCaptureControls(s)+'</details>'+
       '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'advanced\',this)" '+(eeDesignOpen==='advanced'?'open':'')+'><summary><span class="ee-design-stepno">03</span><span><strong>Resultados en Inicio</strong><small>Indicadores que se muestran en la portada</small></span></summary><div class="ee-design-advanced">'+eeHomeSourcesPanel(x)+'</div></details>'+
      '</div>':
     eeTab==='responder'?eeResponsePanel(x,s):
@@ -135,7 +135,7 @@ function eePage(x){
    diagModuleMenu('encuestas')+
    '<div class="ee-single-column">'+selector+(eeQuickState?eeQuickPanel():'')+active+'</div>';
 }
-function eeDesigner(x,s){const locked=s.status!=='draft'||s.responses.length>0;if(locked)return eeLockedDesigner(s);return `<section class="panel">${eeHasUnfinishedChoices(s)?'<p class="notice">Completa las alternativas de las preguntas 5 y 7 antes de activar o compartir el instrumento.</p>':''}<form onsubmit="eeSaveDesign(event)" oninput="eeClearDesignFeedback(this)"><fieldset ${locked?'disabled':''}><label>Nombre<input name="title" value="${safe(s.title)}" required maxlength="160" oninvalid="eeDesignInvalid(this)"></label><details class="ee-description-details"><summary>Descripción y contexto · opcional</summary><label>Descripción<textarea name="description">${safe(s.description)}</textarea></label></details><h3 id="ee-question-count">Banco de preguntas · ${s.questions.length}</h3><p class="muted">Abre únicamente la pregunta que quieras editar. Los cambios se conservan al guardar el diseño.</p><div id="ee-questions">${s.questions.map((q,i)=>eeQuestionEditor(q,i)).join('')}</div><button type="button" class="secondary" onclick="eeAddQuestion()">+ Añadir pregunta</button><button class="primary" type="submit">Guardar diseño</button><span id="ee-save-feedback" class="ee-save-inline" role="status" data-status="${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')}">${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')}</span></fieldset></form><div class="flex" style="margin-top:18px">${s.status==='draft'?'<button class="primary" onclick="eeStatus(\'active\')">Activar encuesta</button>':s.status==='active'?'<button class="secondary" onclick="eeStatus(\'closed\')">Cerrar captura</button>':'<button class="secondary" onclick="eeStatus(\'active\')">Reabrir captura</button>'}${locked?'<span class="muted">El diseño está congelado. Duplica para cambiar preguntas.</span>':''}</div></section>`;}
+function eeDesigner(x,s){const locked=s.status!=='draft'||s.responses.length>0;if(locked)return eeLockedDesigner(s);return `<section class="panel">${eeHasUnfinishedChoices(s)?'<p class="notice">Completa las alternativas de las preguntas 5 y 7 antes de activar o compartir el instrumento.</p>':''}<form onsubmit="eeSaveDesign(event)" oninput="eeClearDesignFeedback(this)"><fieldset ${locked?'disabled':''}><label>Nombre<input name="title" value="${safe(s.title)}" required maxlength="160" oninvalid="eeDesignInvalid(this)"></label><details class="ee-description-details"><summary>Descripción y contexto · opcional</summary><label>Descripción<textarea name="description">${safe(s.description)}</textarea></label></details><h3 id="ee-question-count">Banco de preguntas · ${s.questions.length}</h3><p class="muted">Abre únicamente la pregunta que quieras editar. Los cambios se conservan al guardar el diseño.</p><div id="ee-questions">${s.questions.map((q,i)=>eeQuestionEditor(q,i)).join('')}</div><button type="button" class="secondary" onclick="eeAddQuestion()">+ Añadir pregunta</button><button class="primary" type="submit">Guardar diseño</button><span id="ee-save-feedback" class="ee-save-inline" role="status" data-status="${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')}">${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')}</span></fieldset></form></section>`;}
 function eeQuestionFields(q,s,locked=false){
  const numeric=['scale','nps','cnps'].includes(q.type),choice=['choice','knowledge'].includes(q.type),scored=['text','choice'].includes(q.type),fixed=['nps','cnps'].includes(q.type);
  const show=visible=>visible?'':'hidden';
@@ -230,7 +230,7 @@ function eeRestoreCnpsBank(){
  save();render();eeMsg('Se cargaron las 10 preguntas. Completa las alternativas 5 y 7 y guarda el diseño.');
 }
 function eeClone(){const x=current(),s=eeSurvey(),z=structuredClone(s);Object.assign(z,{id:EE.uid(),previousSurveyId:s.id,familyId:s.familyId||s.id,title:s.title+' · nueva versión',version:s.version+1,status:'draft',responses:[],createdAt:EE.now()});delete z.measurementGroupId;delete z.measurementMoment;delete z.measurementOrder;delete z.measurementDate;delete z.publication;delete z.syncedAt;delete z.metricLinks;delete z.importHistory;delete z.lastImportedAt;EE.init(x).push(z);eeSelected=z.id;eeTab='diseño';eeDesignOpen='';save();render();}
-async function eeStatus(status){const s=eeSurvey();if(s.status==='draft'){const form=document.querySelector('form[onsubmit="eeSaveDesign(event)"]');if(form&&(!form.reportValidity()||!eeSaveDesign({preventDefault(){},target:form})))return;}try{EE.validateQuestions(s.questions);if(status==='active'&&eeHasUnfinishedChoices(s))throw Error('Completa las alternativas de selección de todas las preguntas antes de activar.');if(eeHasUnfinishedChoices(s))throw Error('Completa las alternativas pendientes de las preguntas 5 y 7 antes de publicar.');if(eeIsPriority(s)&&(typeof priorityScoreReady!=='function'||!priorityScoreReady(s)))throw Error('Revisa Impacto, Esfuerzo y los valores de las opciones antes de activar el instrumento.');if(s.publication){eeMsg('Actualizando captura pública…');const {error}=await sb.from('ee_publications').update({active:status==='active'&&!s.publication.revoked}).eq('id',s.publication.id);if(error)throw error;}s.status=status;save();render();void eeVerifySave('Estado de encuesta',s.id);}catch(e){eeMsg(e.message,true);}}
+async function eeStatus(status){const s=eeSurvey();if(s.status==='draft'){const form=document.querySelector('form[onsubmit="eeSaveDesign(event)"]');if(form&&(!form.reportValidity()||!eeSaveDesign({preventDefault(){},target:form})))return;}try{EE.validateQuestions(s.questions);if(status==='active'&&eeHasUnfinishedChoices(s))throw Error('Completa las alternativas de selección de todas las preguntas antes de activar.');if(eeHasUnfinishedChoices(s))throw Error('Completa las alternativas pendientes de las preguntas 5 y 7 antes de publicar.');if(eeIsPriority(s)&&(typeof priorityScoreReady!=='function'||!priorityScoreReady(s)))throw Error('Revisa Impacto, Esfuerzo y los valores de las opciones antes de activar el instrumento.');if(s.publication){eeMsg('Actualizando captura pública…');const {error}=await sb.from('ee_publications').update({active:status==='active'&&!s.publication.revoked}).eq('id',s.publication.id);if(error)throw error;}s.status=status;save();eeDesignOpen='apply';render();void eeVerifySave('Estado de encuesta',s.id);}catch(e){eeMsg(e.message,true);}}
 function eeQuestionInput(q){const attrs=`name="${safe(q.id)}" ${q.required?'required':''}`;if(q.type==='text')return `<textarea ${attrs} maxlength="5000"></textarea>`;if(['choice','knowledge'].includes(q.type))return `<div class="ee-choice-options" role="radiogroup" aria-label="${safe(q.label)}">${EE.shuffleChoices(q).map((o,i)=>`<label class="ee-choice-option"><input type="radio" name="${safe(q.id)}" value="${safe(o)}" ${q.required?'required':''}><span>${safe(o)}</span></label>`).join('')}</div>`;return EE.scaleMarkup(q,safe);}
 
 function eeResponsePanel(x,s){
@@ -480,6 +480,18 @@ async function eeSaveMoment(e){e.preventDefault();const s=eeSurvey(),x=current()
 
 function eeLockedQuestion(s,q,i){return `<details class="ee-locked-question" name="ee-locked-question" data-ee-question ontoggle="eeQuestionToggled(this)"><summary><strong>${String(i+1).padStart(2,'0')} · ${safe(q.label)}</strong><span>Ver detalle</span></summary><div class="ee-locked-question-body">${eeQuestionFields(q,s,true)}<div class="ee-q-actions"><button class="primary" type="submit">Guardar cambios</button>${!s.responses.length&&!s.publication?'<button class="secondary" type="button" onclick="eeRemoveUnpublishedQuestion(this)">Quitar pregunta</button>':''}</div><p class="muted">Los cambios se validan con las respuestas registradas antes de guardarse.</p></div></details>`;}
 function eeRemoveUnpublishedQuestion(button){const s=eeSurvey();if(!s||s.publication||s.responses.length)return;const card=button.closest('[data-ee-question]');if(card&&confirm('¿Quitar esta pregunta del instrumento?')){card.remove();eeRefreshQuestionHeadings();}}
+function eeQuestionEditHistory(s){
+ return '<details class="ee-locked-history"><summary>Historial de edición de preguntas</summary>'+
+ (s.questionTextHistory||[]).slice().reverse().map(entry=>'<article class="ee-question"><small>'+safe(new Date(entry.changedAt).toLocaleString('es-CO',{timeZone:'America/Bogota'}))+' · Colombia</small>'+
+ (entry.changes||[]).map(change=>'<p><b>'+safe(change.questionId)+'</b> · Anterior: '+safe(change.previous)+' · Actual: '+safe(change.current)+'</p>').join('')+'</article>').join('')+
+ (s.questionTextHistory?.length?'':'<p class="muted">Sin ediciones registradas.</p>')+'</details>';
+}
+function eeCaptureControls(s){
+ const status=s.status;
+ const action=status==='draft'?'Activar encuesta':status==='active'?'Cerrar captura':'Reabrir captura';
+ const next=status==='active'?'closed':'active';
+ return '<section class="panel ee-app-config"><div class="ee-app-top"><div><h3>Recepción de respuestas</h3><p class="muted">'+(status==='active'?'La captura está abierta, sujeta a las fechas de aplicación.':status==='closed'?'La captura está cerrada. Las respuestas registradas se conservan.':'Activa el instrumento cuando esté listo para recibir respuestas.')+'</p></div><button type="button" class="'+(status==='active'?'secondary':'primary')+'" onclick="eeStatus(&quot;'+next+'&quot;)">'+action+'</button></div></section>';
+}
 function eeLockedDesigner(s){
  return '<section class="panel ee-locked-designer"><div class="ee-locked-header"><div><h3 id="ee-question-count">Banco de preguntas · '+s.questions.length+'</h3>'+
  '<p class="muted">Abre una pregunta para revisar su texto, alternativas y configuración. Solo una permanece abierta a la vez.</p></div>'+
@@ -488,15 +500,7 @@ function eeLockedDesigner(s){
  s.questions.map((q,i)=>eeLockedQuestion(s,q,i)).join('')+'</div>'+
  '<div class="ee-locked-actions"><button class="primary" type="submit">Guardar cambios</button><span id="ee-save-feedback" class="ee-save-inline" role="status"></span>'+
  '<button type="reset" class="secondary">Descartar cambios</button></div></form>'+
- '<p class="muted ee-locked-note">Puedes editar el texto, tipo y configuración de cada pregunta. Para quitar una pregunta publicada o con respuestas, crea una nueva versión y conserva el histórico.</p>'+
- '<details class="ee-locked-history"><summary>Historial de edición de preguntas</summary>'+
- (s.questionTextHistory||[]).slice().reverse().map(entry=>'<article class="ee-question"><small>'+safe(new Date(entry.changedAt).toLocaleString('es-CO',{timeZone:'America/Bogota'}))+' · Colombia</small>'+
- entry.changes.map(change=>'<p><b>'+safe(change.questionId)+'</b> · Anterior: '+safe(change.previous)+' · Actual: '+safe(change.current)+'</p>').join('')+'</article>').join('')+
- (s.questionTextHistory?.length?'':'<p class="muted">Sin ediciones registradas.</p>')+'</details>'+
- '<div class="flex" style="margin-top:14px"><button class="secondary" type="button" onclick="eeClone()">Duplicar / nueva versión</button>'+
- (s.status==='active'?'<button class="secondary" type="button" onclick="eeStatus(&quot;closed&quot;)">Cerrar captura</button>':
-  '<button class="secondary" type="button" onclick="eeStatus(&quot;active&quot;)">Reabrir captura</button>')+
- '</div></section>';
+ '</section>';
 }
 async function eeSaveQuestionTexts(e){
  e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;const form=e.target;if(form.dataset.saving==='true')return;const buttons=[...form.querySelectorAll('button[type="submit"]')];form.dataset.saving='true';buttons.forEach(b=>b.disabled=true);
