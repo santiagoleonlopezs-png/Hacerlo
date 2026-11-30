@@ -119,7 +119,7 @@ function eePage(x){
    (eeTab==='diseño'?'<div class="ee-design-workspace">'+
       '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'questions\',this)" '+(eeDesignOpen==='questions'?'open':'')+'><summary><span class="ee-design-stepno">01</span><span><strong>Preguntas y estructura</strong><small>Contenido del instrumento</small></span></summary>'+eeDesigner(x,s)+'</details>'+
       '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'apply\',this)" '+(eeDesignOpen==='apply'?'open':'')+'><summary><span class="ee-design-stepno">02</span><span><strong>Aplicación del instrumento</strong><small>Fechas, ola, identidad y audiencias</small></span></summary>'+(typeof eeAppConfigPanel==='function'?eeAppConfigPanel(x,s):'')+'</details>'+
-      '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'advanced\',this)" '+(eeDesignOpen==='advanced'?'open':'')+'><summary><span class="ee-design-stepno">03</span><span><strong>Configuración avanzada</strong><small>Tipos, análisis y fuentes</small></span></summary><div class="ee-design-advanced">'+eeHomeSourcesPanel(x)+eeQuestionTypePanel(s)+eeDirectionPanel(s)+eeOptionScoringPanel(s)+'</div></details>'+
+      '<details class="ee-design-section" name="ee-design-section" ontoggle="eeDesignToggled(\'advanced\',this)" '+(eeDesignOpen==='advanced'?'open':'')+'><summary><span class="ee-design-stepno">03</span><span><strong>Resultados en Inicio</strong><small>Indicadores que se muestran en la portada</small></span></summary><div class="ee-design-advanced">'+eeHomeSourcesPanel(x)+'</div></details>'+
      '</div>':
     eeTab==='responder'?eeResponsePanel(x,s):
     eeTab==='importar'?eeImportPanel(s):
@@ -136,7 +136,45 @@ function eePage(x){
    '<div class="ee-single-column">'+selector+(eeQuickState?eeQuickPanel():'')+active+'</div>';
 }
 function eeDesigner(x,s){const locked=s.status!=='draft'||s.responses.length>0;if(locked)return eeLockedDesigner(s);return `<section class="panel">${eeHasUnfinishedChoices(s)?'<p class="notice">Completa las alternativas de las preguntas 5 y 7 antes de activar o compartir el instrumento.</p>':''}<form onsubmit="eeSaveDesign(event)" oninput="eeClearDesignFeedback(this)"><fieldset ${locked?'disabled':''}><label>Nombre<input name="title" value="${safe(s.title)}" required maxlength="160" oninvalid="eeDesignInvalid(this)"></label><details class="ee-description-details"><summary>Descripción y contexto · opcional</summary><label>Descripción<textarea name="description">${safe(s.description)}</textarea></label></details><h3 id="ee-question-count">Banco de preguntas · ${s.questions.length}</h3><p class="muted">Abre únicamente la pregunta que quieras editar. Los cambios se conservan al guardar el diseño.</p><div id="ee-questions">${s.questions.map((q,i)=>eeQuestionEditor(q,i)).join('')}</div><button type="button" class="secondary" onclick="eeAddQuestion()">+ Añadir pregunta</button><button class="primary" type="submit">Guardar diseño</button><span id="ee-save-feedback" class="ee-save-inline" role="status" data-status="${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')}">${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')}</span></fieldset></form><div class="flex" style="margin-top:18px">${s.status==='draft'?'<button class="primary" onclick="eeStatus(\'active\')">Activar encuesta</button>':s.status==='active'?'<button class="secondary" onclick="eeStatus(\'closed\')">Cerrar captura</button>':'<button class="secondary" onclick="eeStatus(\'active\')">Reabrir captura</button>'}${locked?'<span class="muted">El diseño está congelado. Duplica para cambiar preguntas.</span>':''}</div></section>`;}
-function eeQuestionEditor(q,i){return `<details class="ee-question ee-question-fold" name="ee-question-editor" data-ee-question ontoggle="eeQuestionToggled(this)"><summary><strong>${String(i+1).padStart(2,'0')} · ${safe(String(q.label||'').trim()||'Pregunta sin título')}</strong><span>Editar</span></summary><div class="ee-q-actions"><button class="secondary" type="button" onclick="this.closest('[data-ee-question]').remove();eeRefreshQuestionHeadings()">Quitar pregunta</button></div><label>Texto<input data-k="label" value="${safe(q.label)}" oninput="eeRefreshQuestionHeadings()"></label><div class="grid"><label>Tipo<select data-k="type" onchange="eeUpdateQuestionFields(this.closest(&quot;[data-ee-question]&quot;))">${[["scale","Escala numérica"],["nps","NPS"],["cnps","CNPS"],["text","Texto abierto"],["choice","Selección única"],["knowledge","Conocimiento"]].map(([value,label])=>`<option value="${value}"${q.type===value?" selected":""}>${label}</option>`).join("")}</select></label><label>Dimensión<input data-k="dimension" value="${safe(q.dimension||'')}"></label></div><details class="hcx-more"><summary data-ee-settings-summary>${["scale","nps","cnps"].includes(q.type)?"Identificador y escala · opcional":"Identificador · opcional"}</summary><div class="triple"><label>ID<input data-k="id" value="${safe(q.id)}"></label><label data-ee-visible="numeric" ${["scale","nps","cnps"].includes(q.type)?"":"hidden"}>Mínimo<input data-k="min" type="number" step="any" value="${q.min??0}" oninvalid="eeDesignInvalid(this)"></label><label data-ee-visible="numeric" ${["scale","nps","cnps"].includes(q.type)?"":"hidden"}>Máximo<input data-k="max" type="number" step="any" value="${q.max??10}" oninvalid="eeDesignInvalid(this)"></label></div></details><label data-ee-visible="options" ${["choice","knowledge"].includes(q.type)?"":"hidden"}>Opciones de respuesta (una por línea)<textarea data-k="options">${safe((q.options||[]).join('\n'))}</textarea></label><label data-ee-visible="correct" ${q.type==="knowledge"?"":"hidden"}>Respuesta correcta<input data-k="correct" value="${safe(q.correct||'')}"></label><div class="flex"><label><input data-k="required" type="checkbox" ${q.required?'checked':''}> Obligatoria</label><label data-ee-visible="reverse" ${q.type==="scale"?"":"hidden"}><input data-k="reverse" type="checkbox" ${q.reverse?'checked':''}> Invertir escala</label></div></details>`;}
+function eeQuestionFields(q,s,locked=false){
+ const numeric=['scale','nps','cnps'].includes(q.type),choice=['choice','knowledge'].includes(q.type),scored=['text','choice'].includes(q.type),fixed=['nps','cnps'].includes(q.type);
+ const show=visible=>visible?'':'hidden';
+ const scoring=q.optionScoring||{},values=[...new Set([...(q.options||[]),...(scoring.options||[]).map(o=>o.option)])];
+ const observed=[...new Set((s?.responses||[]).map(r=>r.answers?.[q.id]).filter(v=>v!==undefined&&v!==null&&v!=='').map(String))];
+ const candidates=values.length?values:observed.length<=100?observed:[];
+ const options=q.options?.length?q.options:locked&&observed.length<=100?observed:[];
+ return `<label>Texto de la pregunta<textarea data-k="label" maxlength="2000" oninput="eeRefreshQuestionHeadings()">${safe(q.label)}</textarea></label>
+ <div class="grid"><label>Tipo de pregunta<select data-k="type" onchange="eeUpdateQuestionFields(this.closest('[data-ee-question]'))">${eeQuestionTypes.map(([v,l])=>`<option value="${v}"${q.type===v?' selected':''}>${l}</option>`).join('')}</select></label><label>Dimensión<input data-k="dimension" value="${safe(q.dimension||'')}"></label></div>
+ <div class="grid" data-ee-visible="numeric" ${show(numeric)}><label>Valor mínimo<input data-k="min" type="number" step="any" value="${q.min??0}" ${fixed?'readonly':''}></label><label>Valor máximo<input data-k="max" type="number" step="any" value="${q.max??10}" ${fixed?'readonly':''}></label></div>
+ <label data-ee-visible="options" ${show(choice)}>Alternativas configuradas (una por línea)<textarea data-k="options">${safe(options.join('\n'))}</textarea></label>
+ <label data-ee-visible="correct" ${show(q.type==='knowledge')}>Respuesta correcta<input data-k="correct" value="${safe(q.correct||'')}"></label>
+ <label><input data-k="required" type="checkbox" ${q.required?'checked':''}> Pregunta obligatoria</label>
+ <details class="ee-question-settings"><summary>⚙ Configuración de esta pregunta</summary>
+ <div data-ee-visible="numeric" ${show(numeric)}><p class="muted">Personaliza el texto debajo de la escala. Si lo dejas vacío, se sugiere automáticamente.</p><div class="grid"><label>Etiqueta inferior<input data-k="minLabel" maxlength="120" placeholder="Ej. Nada satisfecho" value="${safe(q.minLabel||'')}"></label><label>Etiqueta superior<input data-k="maxLabel" maxlength="120" placeholder="Ej. Muy satisfecho" value="${safe(q.maxLabel||'')}"></label></div><label><input data-k="hideScaleLabels" type="checkbox" ${q.hideScaleLabels?'checked':''}> Ocultar etiquetas de la escala</label></div>
+ <label data-ee-visible="reverse" ${show(q.type==='scale')}><input data-k="reverse" type="checkbox" ${q.reverse?'checked':''}> Invertir escala (un número alto significa mayor dificultad)</label>
+ <div data-ee-visible="scoring" ${show(scored)}><label><input data-k="scoreEnabled" type="checkbox" ${scoring.enabled?'checked':''}> Asignar valores a las opciones de respuesta</label><div class="triple"><label>Mínimo<input data-k="scoreMin" type="number" step="any" value="${scoring.min??0}"></label><label>Máximo<input data-k="scoreMax" type="number" step="any" value="${scoring.max??10}"></label><label>Mejor resultado<select data-k="scoreDirection"><option value="higher"${scoring.direction!=='lower'?' selected':''}>Valor alto</option><option value="lower"${scoring.direction==='lower'?' selected':''}>Valor bajo</option></select></label></div><div data-ee-score-rows>${(candidates.length?candidates:['','']).map(o=>eeInlineScoreRow(o,scoring.options?.find(v=>v.option===o)?.value??'')).join('')}</div><button type="button" class="secondary" onclick="eeAddInlineScore(this)">+ Añadir opción</button><p class="muted">Los valores son internos y no se muestran a quienes responden.</p></div>
+ <label>Identificador<input data-k="id" value="${safe(q.id)}" ${locked?'readonly':''}></label></details>`;
+}
+function eeInlineScoreRow(option='',value=''){return `<div class="grid" data-option-score><label>Opción<input data-option-text value="${safe(option)}" maxlength="5000"></label><label>Valor interno${value!==''?': '+safe(value):''}<input data-option-value type="number" step="any" value="${safe(value)}"></label><button type="button" class="secondary" onclick="this.closest('[data-option-score]').remove()">Quitar opción</button></div>`;}
+function eeAddInlineScore(button){const el=document.createElement('div');el.innerHTML=eeInlineScoreRow();button.closest('[data-ee-question]').querySelector('[data-ee-score-rows]').append(el.firstElementChild);}
+function eeReadQuestionCard(el,prior={}){
+ const get=k=>el.querySelector('[data-k="'+k+'"]'),value=k=>get(k).value.trim(),checked=k=>get(k).checked;
+ const q={...prior,id:value('id'),label:value('label'),type:value('type'),required:checked('required'),dimension:value('dimension'),reverse:false};
+ if(!q.label||q.label.length>2000)throw Error('Escribe un texto de hasta 2000 caracteres.');
+ const numeric=['scale','nps','cnps'].includes(q.type),choices=['choice','knowledge'].includes(q.type);
+ if(numeric){q.min=q.type==='scale'?Number(value('min')):0;q.max=q.type==='scale'?Number(value('max')):10;if(q.type==='scale'&&(!value('min')||!value('max')))throw Error('Completa el mínimo y el máximo.');q.reverse=q.type==='scale'&&checked('reverse');for(const key of ['minLabel','maxLabel']){if(value(key))q[key]=value(key);else delete q[key];}if(checked('hideScaleLabels'))q.hideScaleLabels=true;else delete q.hideScaleLabels;}
+ else for(const key of ['min','max','minLabel','maxLabel','hideScaleLabels'])delete q[key];
+ if(choices){q.options=value('options').split('\n').map(v=>v.trim()).filter(Boolean);if(q.type==='knowledge')q.correct=value('correct');else delete q.correct;}else{delete q.options;delete q.correct;}
+ if(!choices||!q.options?.some(v=>/^Completar opción\b/i.test(v)))delete q.missingChoiceOptions;
+ if(q.type!=='choice')delete q.priorityRandomized;
+ if(['text','choice'].includes(q.type)&&checked('scoreEnabled')){
+ const options=[...el.querySelectorAll('[data-option-score]')].flatMap(row=>{const option=row.querySelector('[data-option-text]').value.trim(),raw=row.querySelector('[data-option-value]').value.trim();if(!raw)return [];if(!option)throw Error('Escribe el texto de cada opción con valor.');return [{option,value:Number(raw)}];});
+ if(!value('scoreMin')||!value('scoreMax'))throw Error('Completa la escala de valores por opción.');
+ q.optionScoring={enabled:true,min:Number(value('scoreMin')),max:Number(value('scoreMax')),direction:value('scoreDirection'),options};
+ }else if(prior.optionScoring&&['text','choice'].includes(q.type))q.optionScoring={...prior.optionScoring,enabled:false};else delete q.optionScoring;
+ EE.validateQuestions([q]);return q;
+}
+function eeQuestionEditor(q,i){return `<details class="ee-question ee-question-fold" name="ee-question-editor" data-ee-question ontoggle="eeQuestionToggled(this)"><summary><strong>${String(i+1).padStart(2,'0')} · ${safe(String(q.label||'').trim()||'Pregunta sin título')}</strong><span>Editar</span></summary><div class="ee-question-fields">${eeQuestionFields(q,null)}</div><div class="ee-q-actions"><button class="secondary" type="button" onclick="this.closest('[data-ee-question]').remove();eeRefreshQuestionHeadings()">Quitar pregunta</button></div></details>`;}
 function eeRefreshQuestionHeadings(){
  const container=document.getElementById("ee-questions");if(!container)return;
  const questions=container.querySelectorAll("details[data-ee-question]");
@@ -145,7 +183,7 @@ function eeRefreshQuestionHeadings(){
 }
 function eeQuestionToggled(question){
  if(!question)return;
- const action=question.querySelector(':scope > summary span');if(action)action.textContent=question.open?'Cerrar':'Editar';
+ const action=question.querySelector(':scope > summary span');if(action)action.textContent=question.open?'Cerrar':question.classList.contains('ee-locked-question')?'Ver detalle':'Editar';
  if(!question.open)return;
  const container=question.closest('#ee-questions');if(!container)return;
  container.querySelectorAll('details[data-ee-question]').forEach(other=>{if(other!==question)other.open=false;});
@@ -159,6 +197,8 @@ function eeUpdateQuestionFields(question){
  show('options',['choice','knowledge'].includes(type));
  show('correct',type==='knowledge');
  show('reverse',type==='scale');
+ show('scoring',['text','choice'].includes(type));
+ const fixed=['nps','cnps'].includes(type);for(const k of ['min','max']){const input=question.querySelector('[data-k="'+k+'"]');if(input)input.readOnly=fixed;}
  const reverse=question.querySelector('[data-k="reverse"]');
  if(reverse&&type!=='scale')reverse.checked=false;
  const caption=question.querySelector('[data-ee-settings-summary]');
@@ -173,7 +213,7 @@ function eeAddQuestion(){const s=eeSurvey();if(s.status!=='draft')return;const e
 function eeClearDesignFeedback(form){if(eeSaveNotice.status==='success'||eeSaveNotice.status==='error'){const el=form.querySelector('#ee-save-feedback');if(el){el.textContent='';el.dataset.status='';}eeSaveNotice={surveyId:'',message:'',status:''};}}
 function eeDesignInvalid(input){const s=eeSurvey(),card=input.closest('[data-ee-question]');if(card)card.open=true;eeSaveFeedback(input.validationMessage||'Revisa los campos del diseño.','error',s?.id);}
 function eeSaveDesign(e){e.preventDefault();const s=eeSurvey();if(!s||s.status!=='draft'||s.responses.length)return false;try{const f=new FormData(e.target);const title=String(f.get('title')||'').trim();if(!title)throw Error('Escribe el nombre del instrumento.');let qs;
- qs=[...e.target.querySelectorAll('[data-ee-question]')].map(el=>{const get=k=>el.querySelector(`[data-k="${k}"]`);let q={id:get('id').value.trim(),label:get('label').value.trim(),type:get('type').value,required:get('required').checked,dimension:get('dimension').value.trim(),reverse:get('reverse').checked};if(['scale','nps','cnps'].includes(q.type)){q.min=Number(get('min').value);q.max=Number(get('max').value);}if(['choice','knowledge'].includes(q.type))q.options=get('options').value.split('\n').map(s=>s.trim()).filter(Boolean);if(q.type==='knowledge')q.correct=get('correct').value.trim();const prior=s.questions.find(v=>v.id===q.id);if(prior?.optionScoring&&['text','choice'].includes(q.type))q.optionScoring=structuredClone(prior.optionScoring);if(prior?.priorityRandomized&&q.type==='choice')q.priorityRandomized=true;if(prior?.missingChoiceOptions&&q.options?.some(v=>/^Completar opción\b/i.test(v)))q.missingChoiceOptions=true;return q;});
+ qs=[...e.target.querySelectorAll('[data-ee-question]')].map((el,i)=>{try{return eeReadQuestionCard(el,s.questions.find(v=>v.id===el.querySelector('[data-k="id"]').value.trim())||{});}catch(err){el.open=true;throw Error('Pregunta '+(i+1)+': '+err.message);}});
  const cards=[...e.target.querySelectorAll('[data-ee-question]')],ids=new Set();if(Array.isArray(qs))qs.forEach((q,i)=>{try{EE.validateQuestions([q]);if(ids.has(q.id))throw Error('El identificador de la pregunta está repetido.');ids.add(q.id);}catch(err){if(cards[i])cards[i].open=true;throw Error('Pregunta '+(i+1)+': '+err.message);}});EE.validateQuestions(qs);if(eeIsPriority(s))qs.forEach(q=>{if(q.type==='choice')q.priorityRandomized=true;});Object.assign(s,{title,description:f.get('description'),questions:qs,updatedAt:EE.now()});save();eeDesignOpen='questions';render();void eeVerifySave('Diseño',s.id);return true;}catch(err){eeSaveFeedback('No se guardó el diseño. '+err.message,'error',s.id);return false;}}
 
 function eeRestoreCnpsBank(){
@@ -438,39 +478,17 @@ function eeImportHistory(s){const history=s.importHistory||[];if(!history.length
 function eeMomentEditor(s){const values=[...new Set([s.wave||'Base',...s.responses.map(r=>r.wave||'Base')])];return `<details><summary>Definir o cambiar momento / categoría</summary><p class="muted">Etiqueta esta medición para contrastarla con otras: Diagnóstico inicial, después de formación, resultado final u otra categoría propia.</p><form onsubmit="eeSaveMoment(event)"><label>Momento / categoría actual<select name="previous">${eeOptions(values,s.wave||'Base')}</select></label><label>Nuevo momento / categoría<input name="moment" required maxlength="80" placeholder="Ej. Diagnóstico inicial · octubre 2026"></label><p class="muted">Se cambiará la etiqueta de las respuestas de ese grupo. Los demás grupos se conservan. Para registrar una medición posterior, importa sus respuestas con otra etiqueta.</p><button class="primary">Guardar momento / categoría</button></form></details>`;}
 async function eeSaveMoment(e){e.preventDefault();const s=eeSurvey(),x=current();if(!s)return;const fd=new FormData(e.target),previous=String(fd.get('previous')||'Base'),moment=String(fd.get('moment')||'').trim();if(!moment||moment.length>80)return eeMsg('Escribe una categoría de hasta 80 caracteres.',true);if(moment===previous)return eeMsg('La categoría ya tiene ese nombre.');try{if((s.wave||'Base')===previous&&s.publication){const snapshot={...eePublicSnapshot(s),wave:moment};const {error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id);if(error)throw error;}if(!EE.init(x).includes(s))return;let count=0;for(const r of s.responses)if((r.wave||'Base')===previous){r.wave=moment;count++;}if((s.wave||'Base')===previous)s.wave=moment;if(s.baselineMoment===previous)s.baselineMoment=moment;if(s.momentSettings?.[previous]){s.momentSettings[moment]=s.momentSettings[previous];delete s.momentSettings[previous];}s.momentHistory ||= [];s.momentHistory.push({previous,current:moment,count,changedAt:EE.now()});x.changeCapacityInputs=EE.simulation(x);if(eeFilter.wave===previous)eeFilter.wave=moment;save();render();eeMsg('Momento / categoría actualizado en '+count+' respuestas.');}catch(err){eeMsg('No se pudo cambiar la categoría: '+err.message,true);}}
 
-function eeLockedQuestion(s,q,i){
- const options=['choice','knowledge'].includes(q.type)?Array.isArray(q.options)?q.options:[]:[];
- const c=q.optionScoring?.enabled?q.optionScoring:null;
- const scoreFor=option=>c?.options?.find(item=>item.option===option)?.value;
- const typeName={scale:'Escala numérica',nps:'NPS',cnps:'CNPS',choice:'Selección única',knowledge:'Conocimiento',text:'Respuesta abierta'}[q.type]||q.type;
- const optionsPanel=options.length?'<div class="ee-locked-options"><h4>Alternativas configuradas</h4>'+
-  options.map((option,j)=>{
-   const score=scoreFor(option);
-   return '<div class="ee-locked-option"><span class="ee-locked-dot" aria-hidden="true"></span><span>'+safe(option)+'</span>'+
-     (Number.isFinite(score)?'<small title="Valor interno, no visible en la encuesta">Valor interno: '+safe(score)+'</small>':'')+'</div>';
-  }).join('')+'</div>':'';
- const scalePanel=['scale','nps','cnps'].includes(q.type)?
-   '<div class="ee-locked-scale">Escala de '+safe(q.min??0)+' a '+safe(q.max??10)+
-   (q.reverse?' · sentido invertido':'')+'</div>':'';
- return '<details class="ee-locked-question" name="ee-locked-question">'+
-  '<summary><strong>'+String(i+1).padStart(2,'0')+' · '+safe(q.label)+'</strong><span>Ver detalle</span></summary>'+
-  '<div class="ee-locked-question-body">'+
-  '<label>Texto de la pregunta<textarea name="question_'+i+'" required maxlength="2000">'+safe(q.label)+'</textarea></label>'+
-  '<div class="ee-locked-meta"><span>'+safe(typeName)+'</span><span>'+safe(q.dimension||'Sin dimensión')+'</span>'+
-  '<span>Pregunta '+(q.required?'obligatoria':'opcional')+'</span></div>'+
-  optionsPanel+scalePanel+
-  (c?'<p class="muted ee-locked-note">Las puntuaciones se utilizan en el análisis y no se muestran a quienes responden.</p>':'')+
-  '</div></details>';
-}
+function eeLockedQuestion(s,q,i){return `<details class="ee-locked-question" name="ee-locked-question" data-ee-question ontoggle="eeQuestionToggled(this)"><summary><strong>${String(i+1).padStart(2,'0')} · ${safe(q.label)}</strong><span>Ver detalle</span></summary><div class="ee-locked-question-body">${eeQuestionFields(q,s,true)}<div class="ee-q-actions"><button class="primary" type="submit">Guardar cambios</button>${!s.responses.length&&!s.publication?'<button class="secondary" type="button" onclick="eeRemoveUnpublishedQuestion(this)">Quitar pregunta</button>':''}</div><p class="muted">Los cambios se validan con las respuestas registradas antes de guardarse.</p></div></details>`;}
+function eeRemoveUnpublishedQuestion(button){const s=eeSurvey();if(!s||s.publication||s.responses.length)return;const card=button.closest('[data-ee-question]');if(card&&confirm('¿Quitar esta pregunta del instrumento?')){card.remove();eeRefreshQuestionHeadings();}}
 function eeLockedDesigner(s){
- return '<section class="panel ee-locked-designer"><div class="ee-locked-header"><div><h3>Banco de preguntas · '+s.questions.length+'</h3>'+
+ return '<section class="panel ee-locked-designer"><div class="ee-locked-header"><div><h3 id="ee-question-count">Banco de preguntas · '+s.questions.length+'</h3>'+
  '<p class="muted">Abre una pregunta para revisar su texto, alternativas y configuración. Solo una permanece abierta a la vez.</p></div>'+
- '<span class="ee-locked-active">Instrumento '+safe(s.status)+'</span></div>'+
- '<form onsubmit="eeSaveQuestionTexts(event)">'+
- s.questions.map((q,i)=>eeLockedQuestion(s,q,i)).join('')+
- '<div class="ee-locked-actions"><button class="primary" type="submit">Guardar cambios de texto</button>'+
+ '<span class="ee-locked-active">Instrumento '+safe(({active:'activo',closed:'cerrado',draft:'borrador'})[s.status]||s.status)+'</span></div>'+
+ '<form onsubmit="eeSaveQuestionTexts(event)" oninput="eeClearDesignFeedback(this)"><div id="ee-questions">'+
+ s.questions.map((q,i)=>eeLockedQuestion(s,q,i)).join('')+'</div>'+
+ '<div class="ee-locked-actions"><button class="primary" type="submit">Guardar cambios</button><span id="ee-save-feedback" class="ee-save-inline" role="status"></span>'+
  '<button type="reset" class="secondary">Descartar cambios</button></div></form>'+
- '<p class="muted ee-locked-note">Por seguridad, en un instrumento activo puedes corregir los textos. Para modificar tipos, alternativas o puntuaciones se requiere una nueva versión y conservar la comparabilidad de las respuestas.</p>'+
+ '<p class="muted ee-locked-note">Puedes editar el texto, tipo y configuración de cada pregunta. Para quitar una pregunta publicada o con respuestas, crea una nueva versión y conserva el histórico.</p>'+
  '<details class="ee-locked-history"><summary>Historial de edición de preguntas</summary>'+
  (s.questionTextHistory||[]).slice().reverse().map(entry=>'<article class="ee-question"><small>'+safe(new Date(entry.changedAt).toLocaleString('es-CO',{timeZone:'America/Bogota'}))+' · Colombia</small>'+
  entry.changes.map(change=>'<p><b>'+safe(change.questionId)+'</b> · Anterior: '+safe(change.previous)+' · Actual: '+safe(change.current)+'</p>').join('')+'</article>').join('')+
@@ -480,8 +498,32 @@ function eeLockedDesigner(s){
   '<button class="secondary" type="button" onclick="eeStatus(&quot;active&quot;)">Reabrir captura</button>')+
  '</div></section>';
 }
-async function eeSaveQuestionTexts(e){e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;try{const fd=new FormData(e.target),changes=[],questions=s.questions.map((q,i)=>{const label=String(fd.get('question_'+i)||'').trim();if(!label||label.length>2000)throw Error('Cada pregunta requiere un texto de hasta 2000 caracteres.');if(label!==q.label)changes.push({questionId:q.id,previous:q.label,current:label});return {...q,label};});if(!changes.length)return eeMsg('No hay cambios en las preguntas.');EE.validateQuestions(questions);if(s.publication){const snapshot={...eePublicSnapshot(s),questions:questions.map(q=>{const publicQuestion={...q};delete publicQuestion.correct;delete publicQuestion.optionScoring;delete publicQuestion.missingChoiceOptions;return publicQuestion;})};const {error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id);if(error)throw error;}if(!EE.init(x).includes(s))return;s.questions=questions;s.updatedAt=EE.now();s.questionTextHistory ||= [];s.questionTextHistory.push({changedAt:s.updatedAt,changes});save();render();eeMsg('Preguntas actualizadas. Respuestas y escalas conservadas.');}catch(err){eeMsg('No se pudieron guardar las preguntas: '+err.message,true);}}
-
+async function eeSaveQuestionTexts(e){
+ e.preventDefault();const x=current(),s=eeSurvey();if(!s)return;const form=e.target;if(form.dataset.saving==='true')return;const buttons=[...form.querySelectorAll('button[type="submit"]')];form.dataset.saving='true';buttons.forEach(b=>b.disabled=true);
+ try{
+ const cards=[...form.querySelectorAll('[data-ee-question]')],previous=s.questions,changes=[],types=[],directions=[],scores=[],stamp=EE.now();
+ const questions=cards.map((el,i)=>{try{
+ const id=el.querySelector('[data-k="id"]').value.trim(),prior=previous.find(q=>q.id===id);if(!prior)throw Error('Pregunta no encontrada.');const next=eeReadQuestionCard(el,prior);
+ if(next.type!==prior.type||next.min!==prior.min||next.max!==prior.max||JSON.stringify(next.options)!==JSON.stringify(prior.options)){
+ const baseline={...s,questions:previous.map(q=>q.id===id?{...q,reverse:false}:q)};
+ eeQuestionsWithType(baseline,id,next.type,{min:next.min,max:next.max,options:next.options,correct:next.correct});}
+ if(next.label!==prior.label)changes.push({questionId:id,previous:prior.label,current:next.label});
+ if(next.type!==prior.type)types.push({questionId:id,previous:prior.type,type:next.type,changedAt:stamp});
+ if(!!next.reverse!==!!prior.reverse)directions.push({questionId:id,previous:!!prior.reverse,reverse:!!next.reverse,changedAt:stamp});
+ if(JSON.stringify(next.optionScoring)!==JSON.stringify(prior.optionScoring))scores.push({questionId:id,changedAt:stamp,config:structuredClone(next.optionScoring||{enabled:false})});
+ if(eeIsPriority(s)&&next.type==='choice')next.priorityRandomized=true;return next;
+ }catch(err){el.open=true;throw Error('Pregunta '+(i+1)+': '+err.message);}});
+ if((s.responses.length||s.publication)&&previous.some(q=>!questions.some(v=>v.id===q.id)))throw Error('No se pueden eliminar preguntas publicadas o con respuestas.');
+ EE.validateQuestions(questions);
+ if(eeHasUnfinishedChoices({...s,questions})&&s.publication)throw Error('Completa las opciones pendientes antes de actualizar el instrumento publicado.');
+ if(s.publication){const snapshot=eePublicSnapshot({...s,questions});const {data,error}=await sb.from('ee_publications').update({snapshot}).eq('id',s.publication.id).select('id');if(error)throw error;if(!data?.length)throw Error('El servidor no confirmó el cambio del formulario publicado.');}
+ if(!EE.init(x).includes(s))return;s.questions=questions;s.compositionConfig ||= {};
+ for(const q of questions){const prior=previous.find(v=>v.id===q.id);if(prior?.type!==q.type&&['nps','cnps'].includes(q.type))s.compositionConfig.referenceId=q.id;if(s.compositionConfig.referenceId===q.id&&!['nps','cnps'].includes(q.type))s.compositionConfig.referenceId='__none__';}
+ if(Array.isArray(s.compositionConfig.questionIds)){s.compositionConfig.questionIds=s.compositionConfig.questionIds.filter(id=>questions.some(q=>q.id===id&&q.type!=='nps'));for(const q of questions)if(q.optionScoring?.enabled&&!previous.find(v=>v.id===q.id)?.optionScoring?.enabled&&!s.compositionConfig.questionIds.includes(q.id))s.compositionConfig.questionIds.push(q.id);}
+ if(changes.length){s.questionTextHistory ||= [];s.questionTextHistory.push({changedAt:stamp,changes});}if(types.length){s.questionTypeHistory ||= [];s.questionTypeHistory.push(...types);}if(directions.length){s.questionDirectionHistory ||= [];s.questionDirectionHistory.push(...directions);}if(scores.length){s.optionScoringHistory ||= [];s.optionScoringHistory.push(...scores);}
+ s.updatedAt=stamp;eeIntegrate(x,s);save();eeDesignOpen='questions';render();void eeVerifySave('Diseño',s.id);
+ }catch(err){eeSaveFeedback('No se guardaron los cambios. '+err.message,'error',s.id);}finally{delete form.dataset.saving;buttons.forEach(b=>b.disabled=false);}
+}
 function eeCompositionCards(c,m,title,explanation){if(title==='NPS'&&!m.questionIds.length)return '<h3>NPS</h3><div class="ee-metrics"><article class="ee-metric"><strong class="ee-tone-empty">0</strong><span>Sin pregunta configurada</span></article></div>';const fmt=v=>v===null?'—':Number(v).toLocaleString('es-CO',{maximumFractionDigits:2}),signed=v=>v===null?'—':(v>0?'+':'')+fmt(v);return `<h3>${safe(title)}</h3><details><summary>Cómo se calcula</summary><p class="muted">${safe(explanation)}</p></details><div class="ee-metrics"><article class="ee-metric"><span>${title==='Global'?'NPS consolidado del instrumento':'NPS de referencia'} · índice de −100 a 100</span><strong class="${eeTone(m.balance,{unit:'puntos'}).cls}">${signed(m.balance)}<small> índice</small></strong><span class="ee-reading ${eeTone(m.balance,{unit:'puntos'}).cls}">${eeTone(m.balance,{unit:'puntos'}).label}</span><small>Personas que respondieron: ${m.n} participantes de ${c.totalRows} filas</small><small>${c.totalRows-m.n} registros sin las respuestas requeridas para este cálculo</small><small>Promedio: ${fmt(m.mean)} / 10 · ${m.questionIds.length} preguntas</small></article>${[['Promotores ≥9',m.promoters,m.promotersPercent,'ee-positive'],['Pasivos ≥7 y <9',m.passives,m.passivesPercent,''],['Detractores <7',m.detractors,m.detractorsPercent,'ee-negative']].map(([label,n,percent,cls])=>`<article class="ee-metric"><span>${safe(label)}</span><strong class="${cls}">${n}</strong><small>${n} de ${m.n} personas · ${fmt(percent)}${percent===null?'':'%'}</small></article>`).join('')}</div><details><summary>Ver cálculo y preguntas incluidas</summary><p>${m.n?`(${m.promoters} − ${m.detractors}) ÷ ${m.n} × 100 = <b>${signed(m.balance)}</b>`:'Sin base válida para calcular este resultado.'}</p>${title==='Global'?`<p class="muted">${c.allowPartial?'Se admiten respuestas parciales.':'Se incluyen solo participantes con todas las preguntas seleccionadas respondidas.'} La clasificación usa el índice sin redondearlo. El bloque NPS de referencia y este Global pueden tener bases distintas.</p>`:''}<p class="muted">Preguntas incluidas: ${m.questionIds.map(id=>safe(c.questions.find(q=>q.questionIds[0]===id)?.label||id)).join(' · ')||'Ninguna'}</p></details>`;}
 
 let eeEvolutionMetric='evo:global';

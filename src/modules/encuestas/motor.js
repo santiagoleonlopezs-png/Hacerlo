@@ -25,7 +25,7 @@ const EE = (() => {
      const n=min+i;
      return '<label class="ee-scale-option"><input type="radio" '+attrs+' value="'+n+'" '+(q.required?'required':'')+'><span>'+n+'</span></label>';
     }).join('')+'</div>'+
-   '<div class="ee-scale-ends"><span>'+esc(labels[0])+'</span><span>'+esc(labels[1])+'</span></div>'+
+   (q.hideScaleLabels?'':'<div class="ee-scale-ends"><span>'+esc(labels[0])+'</span><span>'+esc(labels[1])+'</span></div>')+
   '</div>';
  }
  function template(kind){

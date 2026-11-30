@@ -489,3 +489,16 @@
 .ee-public .logo{font-weight:700}
 .ee-public #form-root h1{font-weight:600;line-height:1.25}
 .ee-public #form-root p:not(.ee-response-question-label){font-weight:400}
+
+/* Edición contextual de preguntas */
+.ee-question-fields{padding:16px 17px}
+.ee-question-fields>label,.ee-locked-question-body>label{display:block;margin:12px 0;font-weight:400}
+.ee-question-fields textarea[data-k="label"],.ee-locked-question-body textarea[data-k="label"]{width:100%;min-height:70px;resize:vertical}
+.ee-question-fields [data-ee-visible][hidden],.ee-locked-question-body [data-ee-visible][hidden]{display:none!important}
+.ee-question-settings{border:1px solid #315569;border-radius:10px;margin:14px 0;padding:12px;background:transparent}
+.ee-question-settings>summary{cursor:pointer;color:#aacbd7;font-size:13px;font-weight:500}
+.ee-question-settings[open]>summary{margin-bottom:12px}
+.ee-question-settings label{font-weight:400}
+.ee-question-settings [data-option-score]{align-items:end;margin:8px 0}
+.ee-locked-question-body .ee-q-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.ee-locked-question-body .ee-q-actions button{width:auto}
