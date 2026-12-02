@@ -186,10 +186,10 @@ function renderAdoptionGraphPage(a,head,x){
  <details class="panel"><summary><b>+ Crear nodo</b></summary><form onsubmit="addNode(event)"><label>Nombre<input name="name" placeholder="Persona, equipo, tecnología, proceso…" required></label><label>Tipo<select name="type" onchange="graphNodeTypeChanged(this)">${graphTypeOptions('Equipo')}</select></label><p class="muted graph-link-hint">Puedes vincular audiencias existentes con el formulario superior.</p><button class="primary">Agregar nodo</button></form></details>
  ${graphEditorPanel(x,ns)}
  <details class="panel"><summary><b>+ Crear relación</b></summary>
- <form onsubmit="addEdge(event)">
-  <label>Origen<select name="source" required>${ns.map((n,i)=>`<option value="${i}">${safe(n.name)}</option>`).join('')}</select></label>
+ <form id="hcg-connect-form" onsubmit="graphSubmitConnection(event)">
+  <label>Origen<select name="source" required><option value="">Selecciona el nodo de origen</option>${ns.map((n,i)=>`<option value="${i}">${safe(n.name)}</option>`).join('')}</select></label>
   <label>Relación<select name="relation" required onchange="updateRelationMeasure(this)"><option value="" selected disabled>Selecciona una relación</option>${relationOptions}</select></label>
-  <label>Destino<select name="target" required>${ns.map((n,i)=>`<option value="${i}">${safe(n.name)}</option>`).join('')}</select></label>
+  <label>Destino<select name="target" required><option value="">Selecciona el nodo de destino</option>${ns.map((n,i)=>`<option value="${i}">${safe(n.name)}</option>`).join('')}</select></label>
   <label class="custom-relation" hidden>Nombre de la relación<input name="customRelation" disabled placeholder="Ej. transfiere conocimiento a"></label>
   <div class="relation-measure" hidden style="border:1px solid #2c566e;border-radius:10px;padding:10px">
    <input type="hidden" name="measureType" disabled>
@@ -198,7 +198,7 @@ function renderAdoptionGraphPage(a,head,x){
    <p class="muted scale-help" hidden>1 = baja · 3 = media · 5 = muy alta.</p>
   </div>
   <label>Evidencia<select name="evidence"><option>Registrada</option><option>Observada</option><option selected>Declarada</option><option>Estimada</option><option>Hipotética</option></select></label>
-  <button class="secondary" ${ns.length<2?'disabled':''}>Conectar</button>
+  <button class="primary" ${ns.length<2?'disabled':''}>Guardar relación</button>
  </form></details>
  <details class="panel"><summary><b>Nodos registrados (${ns.length})</b></summary><div>${ns.map((n,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #20435a;padding:8px 0"><span><b>${safe(n.name)}</b> <span class="muted">· ${safe(n.type||'Nodo')}</span>${n.sourceKind?'<small class="muted"> · Vinculado</small>':''}</span><div style="display:flex;gap:5px"><button type="button" class="secondary" style="width:auto;padding:6px" onclick="graphOpenNodeEditor(${i})">Editar</button><button type="button" class="secondary" style="width:auto;padding:6px" onclick="deleteGraphNode(${i})">Eliminar</button></div></div>`).join('')||'<p class="muted">Aún no hay nodos.</p>'}</div></details>
  <details class="panel" style="margin-top:12px"><summary><b>Relaciones registradas (${all.length})</b></summary><div>${all.map((e)=>`<div style="border-top:1px solid #20435a;padding:9px 0"><b>${safe(ns[e.s]?.name||'Origen')} → ${safe(ns[e.t]?.name||'Destino')}</b> · ${safe(edgeRelation(e))}<br><span class="muted">${safe(ns[e.s]?.name||'Origen')} → ${safe(ns[e.t]?.name||'Destino')}${measureText(e)?' · '+safe(measureText(e)):''} · ${safe(e.evidence||'Sin clasificar')}</span> <button type="button" class="secondary" style="width:auto;padding:4px 8px;margin-left:6px" onclick="graphOpenEdgeEditor(${all.indexOf(e)})">Editar</button> ${graphFactorBadges(e.graphFactors,'edge',all.indexOf(e))} <button type="button" class="secondary" style="width:auto;padding:4px 8px;margin-left:6px" onclick="deleteGraphEdge(${all.indexOf(e)})">Eliminar conexión</button></div>`).join('')||'<div class="empty">Aún no hay relaciones registradas.</div>'}</div>
@@ -211,7 +211,7 @@ function renderAdoptionGraphPage(a,head,x){
  <svg viewBox="0 0 600 420" role="img" aria-label="Grafo de nodos y conexiones"><defs>
   <marker id="edgeArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker>
   <marker id="edgeArrowStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 10 0 L 0 5 L 10 10 z" fill="context-stroke"/></marker>
- </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphOpenNodeEditor(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphOpenNodeEditor(${i})}" style="cursor:pointer" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" style="cursor:pointer;pointer-events:none">${safe(String(n.name||'').slice(0,25))}</text>`).join('')}</svg>
+ </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphCanvasNodeClick(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphCanvasNodeClick(${i})}" style="cursor:pointer" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" style="cursor:pointer" onclick="graphCanvasNodeClick(${i})">${safe(String(n.name||'').slice(0,25))}</text>`).join('')}</svg>
  <div class="graph-legend"><span><i style="background:#17b3d2"></i>Equipos</span><span><i style="background:#8855ce"></i>Personas</span><span><i style="background:#e9a52e"></i>Barreras</span><span><i style="background:#20b789"></i>Facilitadores</span><span>⚠ Alerta en relación</span></div>
  <label style="display:flex;align-items:center;gap:9px;font-size:13px"><input type="checkbox" style="width:auto" ${x.graphShowAlerts===false?'':'checked'} onchange="graphToggleAlerts(this)"> Mostrar alertas y facilitadores en las conexiones</label><p class="muted">${ns.length} nodos · ${edges.length} aristas en ${filter==='Todas'?'la vista global':'la capa '+safe(filter)}</p>
  <p class="muted" style="font-size:11px;line-height:1.25;margin-top:4px;opacity:.72">→ dirigida · ↔ recíproca · ━ observada/registrada/estimada · ┄ declarada/hipotética</p>
@@ -290,12 +290,51 @@ function graphMetricButton(label){return `<button type="button" class="graph-met
 
 
 // Workspace presentation only: original graph records, forms and analysis remain shared.
-let graphWorkspaceUI={initiative:null,panel:'',view:null};
+let graphWorkspaceUI={initiative:null,panel:'',view:null,connectionOrigin:null};
 function graphWorkspaceReady(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
 function graphWorkspaceOpen(panel){
  if(!graphWorkspaceReady())return;
- const x=current();graphWorkspaceUI.panel=graphWorkspaceUI.panel===panel?'':panel;x.graphSelectedNode=null;x.graphSelectedEdge=null;render();
+ const x=current();graphWorkspaceUI.connectionOrigin=null;graphWorkspaceUI.panel=graphWorkspaceUI.panel===panel?'':panel;x.graphSelectedNode=null;x.graphSelectedEdge=null;render();
  const first=document.querySelector('.hcg-drawer:not([hidden]) input:not([type="hidden"]),.hcg-drawer:not([hidden]) select');first?.focus({preventScroll:true});
+}
+// Select endpoints on the canvas or in the existing relationship form.
+function graphWorkspaceStartConnection(index){
+ if(!graphWorkspaceReady())return;
+ const x=current();if((x.nodes||[]).length<2||!x.nodes[index])return;
+ graphWorkspaceUI.connectionOrigin=index;graphWorkspaceUI.panel='connect';
+ x.graphSelectedNode=null;x.graphSelectedEdge=null;render();
+}
+function graphConnectionRefresh(form){
+ if(!form)return;
+ const source=form.elements.source.value,target=form.elements.target.value;
+ const valid=source!==''&&target!==''&&source!==target;
+ const hint=document.querySelector('.hcg-workspace .hcg-hint');
+ if(hint)hint.textContent=valid?'Define la relación entre los dos nodos y pulsa Guardar relación.':source===''?'Selecciona el nodo de origen en el mapa.':source===target?'Selecciona un destino diferente del origen.':'Selecciona el nodo de destino en el mapa.';
+ form.elements.target.setCustomValidity(source!==''&&source===target?'Selecciona dos nodos diferentes.':'');
+ const submit=form.querySelector('button[type="submit"],button:not([type])');if(submit)submit.disabled=!valid;
+ document.querySelectorAll('#hcg-canvas [data-graph-node]').forEach(node=>{
+  const id=node.dataset.graphNode,selected=id===source||id===target;
+  node.style.stroke=id===source?'#8ff5e1':id===target?'#f4ca77':'';
+  node.style.strokeWidth=selected?'5':'';
+  node.setAttribute('aria-pressed',String(selected));
+  node.setAttribute('aria-label',(id===source?'Origen seleccionado: ':id===target?'Destino seleccionado: ':'Seleccionar nodo: ')+(node.dataset.graphName||id));
+ });
+}
+function graphCanvasNodeClick(index){
+ const form=document.getElementById('hcg-connect-form');
+ if(graphWorkspaceUI.panel!=='connect'||!form){graphOpenNodeEditor(index);return;}
+ const x=current();if(!x.nodes?.[index])return;
+ const id=String(index),source=form.elements.source,target=form.elements.target;
+ if(id===source.value||id===target.value)return;
+ if(source.value==='')source.value=id;else target.value=id;
+ graphConnectionRefresh(form);
+ if(source.value!==''&&target.value!==''&&source.value!==target.value&&!form.elements.relation.value)form.elements.relation.focus();
+}
+function graphSubmitConnection(event){
+ event.preventDefault();const form=event.target,x=current(),source=form.elements.source.value,target=form.elements.target.value;
+ if(source===''||target===''||source===target||!x.nodes?.[Number(source)]||!x.nodes?.[Number(target)]){graphConnectionRefresh(form);return;}
+ graphWorkspaceUI.connectionOrigin=null;graphWorkspaceUI.panel='';x.networkAnalysis=null;
+ addEdge(event);
 }
 function graphWorkspaceZoom(factor){
  const svg=document.getElementById('hcg-canvas');if(!svg)return;
@@ -305,11 +344,11 @@ function graphWorkspaceZoom(factor){
 function graphWorkspaceFit(){graphWorkspaceUI.view=null;document.getElementById('hcg-canvas')?.setAttribute('viewBox','0 0 600 420');}
 function graphWorkspaceMount(root,x){
  const shell=root.querySelector('.hacerlo-graph-shell'),layout=shell?.querySelector('.hacerlo-graph-layout'),config=layout?.querySelector('.hacerlo-graph-config'),map=layout?.querySelector('.graph-map');if(!config||!map)return;
- if(graphWorkspaceUI.initiative!==String(x.id)){graphWorkspaceUI={initiative:String(x.id),panel:'',view:null};}
+ if(graphWorkspaceUI.initiative!==String(x.id)){graphWorkspaceUI={initiative:String(x.id),panel:'',view:null,connectionOrigin:null};}
  if(x.graphSelectedNode!=null||x.graphSelectedEdge!=null)graphWorkspaceUI.panel='editor';else if(graphWorkspaceUI.panel==='editor')graphWorkspaceUI.panel='';
  shell.classList.add('hcg-workspace');
  const toolbar=document.createElement('div');toolbar.className='hcg-toolbar';
- toolbar.innerHTML=`<div class="hcg-tools"><button type="button" class="primary" onclick="graphWorkspaceOpen('add')" aria-expanded="${graphWorkspaceUI.panel==='add'}">＋ Añadir elemento</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('connect')" ${(x.nodes||[]).length<2?'disabled':''} aria-expanded="${graphWorkspaceUI.panel==='connect'}">↗ Conectar</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('layers')" aria-expanded="${graphWorkspaceUI.panel==='layers'}">◉ Capas</button></div><div class="hcg-tools"><button type="button" class="secondary" onclick="graphWorkspaceOpen('records')" aria-expanded="${graphWorkspaceUI.panel==='records'}">☷ Registros</button><button type="button" class="secondary" onclick="document.querySelector('.hacerlo-graph-analysis-bottom').scrollIntoView({behavior:'smooth',block:'start'})">Ver análisis ↓</button></div>`;
+ toolbar.innerHTML=`<div class="hcg-tools"><button type="button" class="primary" onclick="graphWorkspaceOpen('add')" aria-expanded="${graphWorkspaceUI.panel==='add'}">＋ Añadir elemento</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('connect')" ${(x.nodes||[]).length<2?'disabled':''} aria-pressed="${graphWorkspaceUI.panel==='connect'}" aria-expanded="${graphWorkspaceUI.panel==='connect'}" ${graphWorkspaceUI.panel==='connect'?'style="border-color:#8ff5e1;color:#8ff5e1"':''}>↗ Conectar</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('layers')" aria-expanded="${graphWorkspaceUI.panel==='layers'}">◉ Capas</button></div><div class="hcg-tools"><button type="button" class="secondary" onclick="graphWorkspaceOpen('records')" aria-expanded="${graphWorkspaceUI.panel==='records'}">☷ Registros</button><button type="button" class="secondary" onclick="document.querySelector('.hacerlo-graph-analysis-bottom').scrollIntoView({behavior:'smooth',block:'start'})">Ver análisis ↓</button></div>`;
  shell.insertBefore(toolbar,layout);
  const hint=document.createElement('p');hint.className='hcg-hint';hint.textContent=`${(x.nodes||[]).length} nodos · ${(x.edges||[]).length} relaciones · Selecciona un nodo o una conexión para explorar su ficha.`;shell.insertBefore(hint,layout);
  const panels=[...config.querySelector('.hacerlo-graph-config-content').children],details=panels.filter(el=>el.tagName==='DETAILS');
@@ -321,9 +360,18 @@ function graphWorkspaceMount(root,x){
  for(const el of chosen){drawer.append(el);if(graphWorkspaceUI.panel==='connect')el.open=true;}
  const editor=panels.find(el=>el.tagName==='SECTION');if(graphWorkspaceUI.panel==='editor'&&editor)drawer.append(editor);
  const labels=[...map.children].filter(el=>el.tagName==='LABEL');if(graphWorkspaceUI.panel==='layers')labels.forEach(el=>drawer.append(el));else labels.forEach(el=>el.remove());
- if(graphWorkspaceUI.panel==='editor'&&editor){const kind=x.graphSelectedNode!=null?'node':'edge',index=kind==='node'?x.graphSelectedNode:x.graphSelectedEdge,button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=kind==='node'?'Eliminar nodo…':'Eliminar conexión…';button.onclick=()=>kind==='node'?deleteGraphNode(index):deleteGraphEdge(index);drawer.append(button);}
+ if(graphWorkspaceUI.panel==='editor'&&editor){const kind=x.graphSelectedNode!=null?'node':'edge',index=kind==='node'?x.graphSelectedNode:x.graphSelectedEdge,button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=kind==='node'?'Eliminar nodo…':'Eliminar conexión…';button.onclick=()=>kind==='node'?deleteGraphNode(index):deleteGraphEdge(index);if(kind==='node'&&(x.nodes||[]).length>1){const link=document.createElement('button');link.type='button';link.className='primary';link.textContent='↗ Conectar con otro nodo';link.onclick=()=>graphWorkspaceStartConnection(index);drawer.append(link);}drawer.append(button);}
  drawer.hidden=!graphWorkspaceUI.panel;config.replaceWith(drawer);layout.append(drawer);layout.classList.toggle('has-drawer',!drawer.hidden);
  const svg=map.querySelector('svg');svg.id='hcg-canvas';svg.setAttribute('viewBox',(graphWorkspaceUI.view||[0,0,600,420]).join(' '));
+ svg.querySelectorAll('[data-graph-node]').forEach(node=>{node.dataset.graphName=graphResolvedNode(x,x.nodes[Number(node.dataset.graphNode)]).name||'Nodo';});
+ const connectForm=drawer.querySelector('#hcg-connect-form');
+ if(connectForm){
+  const instructions=document.createElement('p');instructions.className='muted';instructions.textContent='Elige dos nodos en el mapa: primero el origen y después el destino. También puedes usar los selectores.';drawer.insertBefore(instructions,drawer.querySelector('details'));
+  if(graphWorkspaceUI.connectionOrigin!=null)connectForm.elements.source.value=String(graphWorkspaceUI.connectionOrigin);
+  graphWorkspaceUI.connectionOrigin=null;
+  connectForm.elements.source.addEventListener('change',()=>graphConnectionRefresh(connectForm));connectForm.elements.target.addEventListener('change',()=>graphConnectionRefresh(connectForm));
+  graphConnectionRefresh(connectForm);
+ }
  const title=map.querySelector('h2');title?.remove();map.querySelectorAll(':scope > p').forEach(el=>el.remove());
  const zoom=document.createElement('div');zoom.className='hcg-zoom';zoom.innerHTML='<button type="button" class="secondary" aria-label="Acercar mapa" onclick="graphWorkspaceZoom(.8)">＋</button><button type="button" class="secondary" aria-label="Alejar mapa" onclick="graphWorkspaceZoom(1.25)">−</button><button type="button" class="secondary" onclick="graphWorkspaceFit()">Ajustar</button>';map.append(zoom);
  if(!(x.nodes||[]).length){const empty=document.createElement('div');empty.className='hcg-empty';empty.innerHTML='<h3>Empieza por quienes hacen parte del cambio</h3><p>Vincula un elemento de HACERLO o añade uno nuevo.</p><button type="button" class="primary" onclick="graphWorkspaceOpen(&quot;add&quot;)">＋ Añadir elemento</button>';map.append(empty);}
