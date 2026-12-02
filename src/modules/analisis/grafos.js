@@ -183,7 +183,7 @@ function renderAdoptionGraphPage(a,head,x){
 @media(max-width:900px){.hacerlo-graph-layout{grid-template-columns:minmax(0,1fr)}.hacerlo-graph-layout .graph-map{grid-column:1;grid-row:2;position:static}.hacerlo-graph-analysis-bottom{grid-column:auto;grid-row:auto}}
 </style><div class="hacerlo-graph-shell"><div class="hacerlo-graph-layout"><details class="panel hacerlo-graph-config" open><summary>⚙ Configuración del grafo · ${ns.length} nodos · ${all.length} relaciones · ${all.reduce((s,e)=>s+(e.graphFactors||[]).length,0)} alertas/facilitadores</summary><div class="hacerlo-graph-config-content">
  <details class="panel"><summary><b>+ Vincular elemento existente</b></summary><p class="muted">Selecciona un registro de HACERLO. Los hallazgos de encuestas aparecen después de interpretarlos o clasificarlos en Diagnóstico. Los factores del diagnóstico pueden aparecer como nodo, característica o alerta.</p><form onsubmit="graphImportExisting(event)"><label>Elemento existente<select name="linked" required onchange="graphLinkedChoiceChanged(this)"><option value="">Seleccionar elemento…</option>${graphCatalog(x).map(o=>`<option value="${safe(o.kind+'|'+o.id)}">${safe(o.type)}${o.classification?' · '+safe(o.classification):''} · ${safe(o.name)}</option>`).join('')}</select></label><div class="graph-factor-options" hidden><label>Representar factor como<select name="mode" onchange="graphFactorModeChanged(this)"><option value="node">Nodo</option><option value="attribute">Característica de un nodo</option><option value="alert">Alerta sobre una relación</option></select></label><label class="factor-node-target" hidden>Nodo asociado<select name="target" disabled><option value="">Seleccionar nodo…</option>${ns.map((n,i)=>`<option value="${i}">${safe(n.name)}</option>`).join('')}</select></label><label class="factor-edge-target" hidden>Relación asociada<select name="target" disabled><option value="">Seleccionar relación…</option>${all.map((r,i)=>`<option value="${i}">${safe(ns[r.s]?.name||'')} → ${safe(ns[r.t]?.name||'')} · ${safe(edgeRelation(r))}</option>`).join('')}</select></label><label>Contexto (opcional)<input name="detail" placeholder="Dónde se presenta y en qué condiciones"></label></div><button class="secondary">Guardar vinculación</button></form></details>
- <details class="panel"><summary><b>+ Crear nodo</b></summary><form onsubmit="addNode(event)"><label>Nombre<input name="name" placeholder="Persona, equipo, tecnología, proceso…" required></label><label>Tipo<select name="type" onchange="graphNodeTypeChanged(this)">${graphTypeOptions('Equipo')}</select></label><p class="muted graph-link-hint">Puedes vincular audiencias existentes con el formulario superior.</p><button class="primary">Agregar nodo</button></form></details>
+ <details class="panel" id="hcg-create-node"><summary><b>+ Crear nodo</b></summary><form onsubmit="addNode(event)"><label>Nombre<input name="name" placeholder="Persona, equipo, tecnología, proceso…" required></label><label>Tipo<select name="type" onchange="graphNodeTypeChanged(this)">${graphTypeOptions('Equipo')}</select></label><p class="muted graph-link-hint">Puedes vincular audiencias existentes con el formulario superior.</p><button class="primary">Agregar nodo</button></form></details>
  ${graphEditorPanel(x,ns)}
  <details class="panel"><summary><b>+ Crear relación</b></summary>
  <form id="hcg-connect-form" onsubmit="graphSubmitConnection(event)">
@@ -297,6 +297,14 @@ function graphWorkspaceOpen(panel){
  const x=current();graphWorkspaceUI.connectionOrigin=null;graphWorkspaceUI.panel=graphWorkspaceUI.panel===panel?'':panel;x.graphSelectedNode=null;x.graphSelectedEdge=null;render();
  const first=document.querySelector('.hcg-drawer:not([hidden]) input:not([type="hidden"]),.hcg-drawer:not([hidden]) select');first?.focus({preventScroll:true});
 }
+// Continue creating nodes without reopening the previous node's editor.
+function graphWorkspaceCreateAnother(){
+ if(!graphWorkspaceReady())return;
+ const x=current();graphWorkspaceUI.connectionOrigin=null;graphWorkspaceUI.panel='add';
+ x.graphSelectedNode=null;x.graphSelectedEdge=null;render();
+ const details=document.getElementById('hcg-create-node');
+ if(details){details.open=true;details.querySelector('input[name="name"]')?.focus({preventScroll:true});}
+}
 // Select endpoints on the canvas or in the existing relationship form.
 function graphWorkspaceStartConnection(index){
  if(!graphWorkspaceReady())return;
@@ -358,7 +366,10 @@ function graphWorkspaceMount(root,x){
  if(graphWorkspaceUI.panel==='actions'&&typeof hxaPanel==='function'){const body=document.createElement('div');body.innerHTML=hxaPanel('graph');drawer.append(body);}
  const chosen=graphWorkspaceUI.panel==='add'?details.slice(0,2):graphWorkspaceUI.panel==='connect'?details.slice(2,3):graphWorkspaceUI.panel==='records'?details.slice(3):[];
  for(const el of chosen){drawer.append(el);if(graphWorkspaceUI.panel==='connect')el.open=true;}
- const editor=panels.find(el=>el.tagName==='SECTION');if(graphWorkspaceUI.panel==='editor'&&editor)drawer.append(editor);
+ const editor=panels.find(el=>el.tagName==='SECTION');if(graphWorkspaceUI.panel==='editor'&&editor){
+  if(x.graphSelectedNode!=null){const another=document.createElement('button');another.type='button';another.className='primary';another.textContent='＋ Crear otro nodo';another.style.marginBottom='14px';another.onclick=graphWorkspaceCreateAnother;drawer.append(another);}
+  drawer.append(editor);
+ }
  const labels=[...map.children].filter(el=>el.tagName==='LABEL');if(graphWorkspaceUI.panel==='layers')labels.forEach(el=>drawer.append(el));else labels.forEach(el=>el.remove());
  if(graphWorkspaceUI.panel==='editor'&&editor){const kind=x.graphSelectedNode!=null?'node':'edge',index=kind==='node'?x.graphSelectedNode:x.graphSelectedEdge,button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=kind==='node'?'Eliminar nodo…':'Eliminar conexión…';button.onclick=()=>kind==='node'?deleteGraphNode(index):deleteGraphEdge(index);if(kind==='node'&&(x.nodes||[]).length>1){const link=document.createElement('button');link.type='button';link.className='primary';link.textContent='↗ Conectar con otro nodo';link.onclick=()=>graphWorkspaceStartConnection(index);drawer.append(link);}drawer.append(button);}
  drawer.hidden=!graphWorkspaceUI.panel;config.replaceWith(drawer);layout.append(drawer);layout.classList.toggle('has-drawer',!drawer.hidden);
