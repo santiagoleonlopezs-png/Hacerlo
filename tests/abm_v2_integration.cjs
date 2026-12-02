@@ -73,6 +73,7 @@ const ctx={console,URLSearchParams,location:{hash:'',search:''},FormData:MockFor
   crypto:{randomUUID:()=> 'uuid-'+(++uuid)},
   window:{supabase:{createClient:()=>mockClient}},
   localStorage:{values:new Map(),setItem(k,v){this.values.set(k,v)},getItem(k){return this.values.get(k)||null}},
+  sessionStorage:{values:new Map(),setItem(k,v){this.values.set(k,v)},getItem(k){return this.values.get(k)||null}},
   document:{getElementById:element,addEventListener(){},querySelector(sel){
     if(sel==='input[name="useCalibrated"]')return element('calibrated-checkbox');
     return null}},
@@ -116,7 +117,7 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync('src/core/personas-audiencias.js','utf8')+'\n'+app+'\n'+evidence+'\n'+sim+'\n'+lab+'\n'+guided,ctx);
 async function main(){
   // Login y carga de pertenencia organizacional antes de empezar el piloto.
-  vm.runInContext("cloudOrgId='org-test';cloudReady=true",ctx);
+  vm.runInContext("cloudUserId='user-test';cloudOrgId='org-test';cloudReady=true",ctx);
   const event=data=>({preventDefault(){},target:{data}});
   const fields={name:{value:'Piloto ficticio: adopción CRM'},
     description:{value:'Prueba técnica automatizada, sin personas reales'},
@@ -196,7 +197,8 @@ async function main(){
   assert.equal(memory.initiatives[0].app_state.modelRuns.length,2);
   assert.equal(memory.initiatives[0].app_state.abmCalibration.result.holdout_mae_pp,6);
   vm.runInContext('db={initiatives:[],selected:null}',ctx);
-  await vm.runInContext('loadCloud()',ctx);
+  await vm.runInContext("loadCloud('user-test')",ctx);
+  assert.equal(vm.runInContext('page',ctx),'Simulación de agentes','Restaurar el módulo activo tras cargar de nuevo');
   assert.equal(current().name,'Piloto ficticio: adopción CRM');
   assert.equal(current().modelRuns.length,2);
   assert.equal(current().abmSensitivity.result.summary.total,9);
