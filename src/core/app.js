@@ -6,6 +6,7 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_LK085bNiIRbeQ0uuMOozWw_jYrAiXuk';
 const HACERLO_INITIAL_AUTH_FLOW=new URLSearchParams(location.hash.replace(/^#/,''))?.get('type')||new URLSearchParams(location.search).get('type')||'';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const HACERLO_ENGINE_URL='https://hacerlo-engine.onrender.com';
+let cloudUserId=null;
 let cloudOrgId=null, cloudReady=false, syncTimer=null, syncing=false, syncPending=false, initiativeDeleteBusy=false;
 let cloudSaveVersion=0, cloudConfirmedVersion=0, cloudFailedVersion=0, cloudSaveError='';
 const $=id=>document.getElementById(id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -44,7 +45,35 @@ async function syncGraphForInitiative(i){
 }
 async function syncAll(){if(!cloudReady||!cloudOrgId)return false;if(syncing||initiativeDeleteBusy){syncPending=true;return false;}syncing=true;syncPending=false;const syncVersion=cloudSaveVersion;setCloudStatus('Guardando…');try{for(const i of db.initiatives){for(const n of (i.nodes||[])){if(!n._cloudNodeId)n._cloudNodeId=crypto.randomUUID()}for(const e of (i.edges||[])){if(!e._cloudEdgeId)e._cloudEdgeId=crypto.randomUUID()}const payload={organization_id:cloudOrgId,name:i.name||'Sin nombre',description:i.description||null,population:Number(i.population)||0,entry_date:i.createdAt||new Date().toISOString().slice(0,10),impact:i.impact||null,effort:i.effort||null,phase:phases[i.phase||0]?.[0]||'R',scope:i.scope||'inside',app_state:labSeparateState(i)};if(i._cloudId){let {data:updated,error}=await sb.from('initiatives').update(payload).eq('id',i._cloudId).select('id');if(error)throw error;if(!updated?.some(row=>String(row.id)===String(i._cloudId)))throw Error('Supabase no confirmó la actualización de '+(i.name||'la iniciativa'))}else{let {data,error}=await sb.from('initiatives').insert(payload).select('id').single();if(error)throw error;i._cloudId=data.id}await syncGraphForInitiative(i)}cloudConfirmedVersion=Math.max(cloudConfirmedVersion,syncVersion);cloudSaveError='';setCloudStatus('Guardado en Supabase ✓');return true}catch(e){console.error(e);cloudFailedVersion=Math.max(cloudFailedVersion,syncVersion);cloudSaveError=e.message;setCloudStatus('Error de sincronización: '+e.message,true);return false}finally{syncing=false;localBackup();if(syncPending&&!initiativeDeleteBusy){clearTimeout(syncTimer);syncTimer=setTimeout(syncAll,450)}}}
 function setCloudStatus(t,err=false,allowRetry=err){const el=document.getElementById('cloud-status');if(el){el.textContent='Centro de Inteligencia · '+t;el.style.color=err?'#f2a2a2':'';el.classList.toggle('hcx-visually-hidden',!err);el.classList.toggle('hcx-cloud-sync-error',err)}const retry=document.getElementById('sync-retry');if(retry)retry.hidden=!allowRetry;}
-async function loadCloud(){let {data:m,error:me}=await sb.from('memberships').select('organization_id,role').limit(1);if(me)throw me;if(!m?.length)throw Error('Tu usuario no tiene una organización asignada.');cloudOrgId=m[0].organization_id;let {data,error}=await sb.from('initiatives').select('*').eq('organization_id',cloudOrgId).order('created_at');if(error)throw error;db={initiatives:(data||[]).map(r=>{let x=r.app_state||{};x.id=x.id||Date.now()+Math.random();x._cloudId=r.id;x.name=r.name;x.description=r.description||'';x.population=r.population||0;x.createdAt=r.entry_date;x.impact=r.impact;x.effort=r.effort;x.scope=r.scope||'inside';x.phase=Math.max(0,phases.findIndex(p=>p[0]===r.phase));return x}),selected:null};db.selected=db.initiatives[0]?.id||null;cloudReady=true;localBackup();setCloudStatus('Supabase conectado ✓');nav();render();trackPlatformUsage('General','login')}
+// Navigation is personal to the authenticated user, organization and browser tab.
+// Never restore initiative data from browser storage; only match authorized cloud rows.
+function workspacePositionKey(){
+ return cloudUserId&&cloudOrgId?'hacerlo:workspace-position:v1:'+JSON.stringify([String(cloudUserId),String(cloudOrgId)]):null;
+}
+function rememberWorkspacePosition(){
+ if(!cloudReady)return;
+ const key=workspacePositionKey();if(!key)return;
+ const item=current();
+ try{sessionStorage.setItem(key,JSON.stringify({initiative:item?String(item.id):null,cloudId:item?._cloudId?String(item._cloudId):null,page,phase,expandedNavStep}));}catch(e){}
+}
+function restoreWorkspacePosition(){
+ const key=workspacePositionKey();let state=null;
+ if(key)try{state=JSON.parse(sessionStorage.getItem(key)||'null');}catch(e){}
+ page='Inicio';phase=0;expandedNavStep=null;
+ db.selected=db.initiatives[0]?.id??null;
+ if(!state||typeof state!=='object'||Array.isArray(state))return;
+ const item=state.cloudId?db.initiatives.find(i=>String(i._cloudId)===String(state.cloudId)):state.initiative!=null?db.initiatives.find(i=>String(i.id)===String(state.initiative)):null;
+ db.selected=item?.id??null;
+ if((state.cloudId||state.initiative!=null)&&!item){page='Iniciativas';return;}
+ const validPhase=v=>Number.isInteger(v)&&v>=0&&v<phases.length;
+ const globalPage=['Inicio','Iniciativas'].includes(state.page);
+ const knownPage=globalPage||state.page==='RDAIM'||Object.prototype.hasOwnProperty.call(HACERLO_PAGE_PHASE,state.page);
+ page=knownPage&&(item||globalPage)?state.page:item?'RDAIM':'Iniciativas';
+ if(page==='Movilización y refuerzo')page='Centro de activación';
+ phase=HACERLO_PAGE_PHASE[page]??(validPhase(state.phase)?state.phase:0);
+ expandedNavStep=state.expandedNavStep===null?null:validPhase(state.expandedNavStep)?state.expandedNavStep:(page==='RDAIM'||Object.prototype.hasOwnProperty.call(HACERLO_PAGE_PHASE,page)?phase:null);
+}
+async function loadCloud(userId){let {data:m,error:me}=await sb.from('memberships').select('organization_id,role').limit(1);if(me)throw me;if(!m?.length)throw Error('Tu usuario no tiene una organización asignada.');cloudOrgId=m[0].organization_id;let {data,error}=await sb.from('initiatives').select('*').eq('organization_id',cloudOrgId).order('created_at');if(error)throw error;db={initiatives:(data||[]).map(r=>{let x=r.app_state||{};x.id=x.id||Date.now()+Math.random();x._cloudId=r.id;x.name=r.name;x.description=r.description||'';x.population=r.population||0;x.createdAt=r.entry_date;x.impact=r.impact;x.effort=r.effort;x.scope=r.scope||'inside';x.phase=Math.max(0,phases.findIndex(p=>p[0]===r.phase));return x}),selected:null};cloudUserId=userId||null;restoreWorkspacePosition();cloudReady=true;localBackup();setCloudStatus('Supabase conectado ✓');nav();render();if((page==='Laboratorio'||page==='Inteligencia integrada')&&typeof labBridgeLoad==='function')void labBridgeLoad(current(),true);if(page==='Iniciativas'&&typeof prioritySyncPublic==='function')void prioritySyncPublic();trackPlatformUsage('General','login')}
 /* La eliminación se confirma también en Supabase ANTES de quitar la tarjeta.
    Un rechazo de permisos o restricciones deja intacta la iniciativa local. */
 async function deleteInitiative(id){
@@ -114,7 +143,7 @@ async function bootAuth(){
  }
  if(session){
   $('auth-gate').style.display='none';
-  try{await loadCloud()}catch(e){setCloudStatus(e.message,true)}
+  try{await loadCloud(session.user?.id)}catch(e){setCloudStatus(e.message,true)}
  }
 }
 document.addEventListener('DOMContentLoaded',()=>{
@@ -131,12 +160,12 @@ document.addEventListener('DOMContentLoaded',()=>{
   buttons.forEach(button=>button.disabled=true);
   const msg=$('login-msg');msg.textContent='Ingresando…';
   try{
-   const {error}=await sb.auth.signInWithPassword({
+   const {data,error}=await sb.auth.signInWithPassword({
      email:$('login-email').value.trim(),password:$('login-password').value
    });
    if(error){msg.textContent=error.message;return}
    $('auth-gate').style.display='none';msg.textContent='';
-   try{await loadCloud()}catch(x){setCloudStatus(x.message,true)}
+   try{await loadCloud(data?.user?.id||data?.session?.user?.id)}catch(x){setCloudStatus(x.message,true)}
   }catch(error){
    msg.textContent='No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.';
   }finally{
@@ -185,7 +214,8 @@ async function logoutHacerlo(){
   }
   const {error}=await sb.auth.signOut();
   if(error)throw error;
-  clearTimeout(syncTimer);cloudReady=false;cloudOrgId=null;syncPending=false;
+  clearTimeout(syncTimer);cloudReady=false;cloudOrgId=null;cloudUserId=null;syncPending=false;
+   page='Inicio';phase=0;expandedNavStep=null;
   db={initiatives:[],selected:null};
   document.getElementById('auth-gate').style.display='flex';setCloudStatus('Sesión cerrada');
   return true;
@@ -236,6 +266,7 @@ function toggleMobileNav(){
  setMobileNav($('nav-toggle')?.getAttribute('aria-expanded')!=='true');
 }
 function nav(){
+ rememberWorkspacePosition();
  $('nav').innerHTML=`<div class="nav-workspace">${HACERLO_NAV_GROUPS[0].items.map(([n,icon])=>`<button type="button" class="nav nav-child ${page===n?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${icon}</span><span>${n}</span></button>`).join('')}</div><div class="nav-framework-label">Marco RDAIM</div>`+
  HACERLO_NAV_GROUPS.filter(g=>g.step!==undefined).map(group=>{
   const opened=expandedNavStep===group.step;
@@ -305,7 +336,7 @@ function showIntelligenceHome(container) {
  script.onerror=finish;
  document.head.appendChild(script);
 }
-function render(){let x=current(),a=$('app');if(x){x.behaviors=x.behaviors||[];x.audiences=x.audiences||[];x.indicators=x.indicators||[];x.actions=x.actions||[];x.metrics=x.metrics||{};x.metricHistory=x.metricHistory||{};x.measurements=x.measurements||[];x.notes=x.notes||{};x.systemVariables=x.systemVariables||[];x.systemLinks=x.systemLinks||[];x.evidenceRecords=x.evidenceRecords||[];x.modelRuns=x.modelRuns||[];x.scope=x.scope||'inside';}if(page==='Inteligencia integrada'){a.innerHTML=intelligencePage(x);return}if(page==='Inicio'){showIntelligenceHome(a);return}if(page==='Iniciativas'){a.innerHTML=renderInitiativesHome();return}if(page==='Laboratorio'){a.innerHTML=renderLearningLabPage();return}if(page==='Centro de activación'){a.innerHTML=x?renderCentroActivacion(x):'<section class="panel"><h2>Centro de activación</h2><p>Selecciona una iniciativa para comenzar.</p></section>';return}if(page==='Movilización y refuerzo'){a.innerHTML=current()?renderMovilizacionEstudio(current()):'<section class="panel"><h2>Movilización y refuerzo</h2><p>Selecciona una iniciativa para continuar.</p></section>';return}
+function render(){rememberWorkspacePosition();let x=current(),a=$('app');if(x){x.behaviors=x.behaviors||[];x.audiences=x.audiences||[];x.indicators=x.indicators||[];x.actions=x.actions||[];x.metrics=x.metrics||{};x.metricHistory=x.metricHistory||{};x.measurements=x.measurements||[];x.notes=x.notes||{};x.systemVariables=x.systemVariables||[];x.systemLinks=x.systemLinks||[];x.evidenceRecords=x.evidenceRecords||[];x.modelRuns=x.modelRuns||[];x.scope=x.scope||'inside';}if(page==='Inteligencia integrada'){a.innerHTML=intelligencePage(x);return}if(page==='Inicio'){showIntelligenceHome(a);return}if(page==='Iniciativas'){a.innerHTML=renderInitiativesHome();return}if(page==='Laboratorio'){a.innerHTML=renderLearningLabPage();return}if(page==='Centro de activación'){a.innerHTML=x?renderCentroActivacion(x):'<section class="panel"><h2>Centro de activación</h2><p>Selecciona una iniciativa para comenzar.</p></section>';return}if(page==='Movilización y refuerzo'){a.innerHTML=current()?renderMovilizacionEstudio(current()):'<section class="panel"><h2>Movilización y refuerzo</h2><p>Selecciona una iniciativa para continuar.</p></section>';return}
 if(!x){a.innerHTML='<div class="panel">Selecciona o crea una iniciativa desde Iniciativas. <button type="button" class="secondary" onclick="go(\'Iniciativas\')">Ver iniciativas</button></div>';return}
 let showStageSteps=page==='RDAIM';let head=`<section class="panel"><div class="flex" style="justify-content:space-between"><div><h2>${safe(x.name)}</h2><p class="muted">${safe(initiativeContextSummary(x))} · ${x.population} personas</p></div><select style="width:auto" onchange="choose(Number(this.value))">${db.initiatives.map(i=>`<option value="${i.id}" ${i.id===x.id?'selected':''}>${safe(i.name)}</option>`).join('')}</select></div>${showStageSteps?`<div class="steps">${phases.map((p,i)=>`<button class="step ${(page==='RDAIM'?phase:(HACERLO_PAGE_PHASE[page]??phase))===i?'selected':''}" style="--c:${p[2]}" onclick="if(openNavStep(${i})!==false)go('RDAIM')"><b>${p[0]}</b>${p[1]}</button>`).join('')}</div>`:''}</section>`;
 if(page==='Diseño de comportamientos')head=hcxHero('Diseño de comportamientos',x,'Define las acciones observables que producirán el resultado esperado.','RDAIM · DISEÑO','◈');
