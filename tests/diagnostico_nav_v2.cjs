@@ -11,6 +11,8 @@ const c={console,page:'Inicio',phase:0,$:id=>id==='nav'?nav:null,
 vm.createContext(c);
 const start=core.indexOf('const HACERLO_NAV_GROUPS='),end=core.indexOf('function choose(id)',start);
 assert.ok(start>=0&&end>start);
+c.cloudReady=false;
+vm.runInContext(core.slice(core.indexOf('function workspacePositionKey()'),core.indexOf('async function loadCloud(userId)')),c);
 vm.runInContext(core.slice(start,end),c);
 vm.runInContext(dx+'\n'+ee,c);
 c.go('Encuestas y experiencias');
