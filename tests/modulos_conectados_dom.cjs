@@ -8,10 +8,23 @@ for(const path of ['src/modules/analisis/grafos.js','src/modules/analisis/sistem
 const app=d.getElementById('app');w.render=()=>w.renderAdoptionGraphPage(app,'<h1>Grafo</h1>',x);
 const original=JSON.stringify({nodes:x.nodes,edges:x.edges});w.render();assert.equal(saves,0);assert.ok(d.querySelector('.hcg-drawer').hidden);assert.ok(d.getElementById('hcg-canvas'));assert.equal(d.querySelectorAll('circle[data-graph-node]').length,2);
 w.graphWorkspaceOpen('add');assert.equal(d.querySelectorAll('.hcg-drawer details').length,2);assert.ok(d.querySelector('[onsubmit="graphImportExisting(event)"]'));assert.ok(d.querySelector('[onsubmit="addNode(event)"]'));
-w.graphWorkspaceOpen('connect');assert.ok(d.querySelector('[onsubmit="addEdge(event)"]'));assert.equal(d.querySelectorAll('[name="measureValue"]').length,1);
+w.graphWorkspaceOpen('connect');const connection=d.getElementById('hcg-connect-form');assert.ok(connection);assert.equal(d.querySelectorAll('[name="measureValue"]').length,1);
+assert.equal(connection.elements.source.value,'');assert.equal(connection.elements.target.value,'');
+d.querySelector('[data-graph-node="0"]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+assert.equal(connection.elements.source.value,'0');
+d.querySelector('[data-graph-node="0"]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+assert.equal(connection.elements.target.value,'','Do not connect a node to itself');
+d.querySelector('[data-graph-node="1"]').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+assert.equal(connection.elements.target.value,'1');assert.equal(connection.querySelector('button').disabled,false);
+assert.equal(d.querySelector('[data-graph-node="0"]').getAttribute('aria-pressed'),'true');
+assert.equal(d.querySelector('[data-graph-node="1"]').getAttribute('aria-pressed'),'true');assert.equal(saves,0);
 w.graphWorkspaceOpen('layers');assert.ok(d.querySelector('.hcg-drawer select'));w.setGraphRelationFilter('Apoya a');w.graphToggleAlerts({checked:false});assert.equal(saves,0,'Views do not persist graph writes');
 w.graphWorkspaceZoom(.8);assert.notEqual(d.getElementById('hcg-canvas').getAttribute('viewBox'),'0 0 600 420');w.graphWorkspaceFit();assert.equal(d.getElementById('hcg-canvas').getAttribute('viewBox'),'0 0 600 420');
-w.graphOpenNodeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveNode(event)"]'));allow=false;w.graphOpenEdgeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveNode(event)"]'));allow=true;w.graphOpenEdgeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveEdge(event)"]'));assert.equal(x.edges[0].measureValue,4);assert.equal(JSON.stringify({nodes:x.nodes,edges:x.edges}),original);
+w.graphOpenNodeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveNode(event)"]'));
+const another=[...d.querySelectorAll('.hcg-drawer button')].find(b=>b.textContent.includes('Crear otro nodo'));assert.ok(another);another.click();
+assert.equal(x.graphSelectedNode,null);assert.ok(d.getElementById('hcg-create-node').open);
+assert.equal(d.querySelector('#hcg-create-node input[name="name"]').value,'');assert.equal(saves,0);
+w.graphOpenNodeEditor(0);allow=false;w.graphOpenEdgeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveNode(event)"]'));allow=true;w.graphOpenEdgeEditor(0);assert.ok(d.querySelector('[onsubmit="graphSaveEdge(event)"]'));assert.equal(x.edges[0].measureValue,4);assert.equal(JSON.stringify({nodes:x.nodes,edges:x.edges}),original);
 const edgeForm=d.querySelector('[onsubmit="graphSaveEdge(event)"]');edgeForm.elements.description.value='Contexto editado';edgeForm.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.equal(x.edges[0].description,'Contexto editado');assert.equal(x.edges[0].measureValue,4);
 w.graphCloseEditor();assert.ok(d.querySelector('.hcg-drawer').hidden);
 // Keyboard path on actor circles opens the original editor.

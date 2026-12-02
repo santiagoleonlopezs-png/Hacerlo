@@ -29,6 +29,8 @@ assert.match(ctx.atPanel('all'),/^<details/,'Desplegable cerrado por defecto');
 assert.match(ctx.atPanel('all'),/Gantt/);assert.match(ctx.atPanel('all'),/Calendario/);
 ctx.atView('all','calendar');
 assert.match(ctx.atPanel('all'),/data-at-tab="calendar" class="active"/);
+// The fixtures belong to November; the test must not depend on the month it runs.
+vm.runInContext("atState.all.month='2026-11'",ctx);
 ctx.atPick('all','2026-11-03');
 const c=ctx.atCalendar('all');
 assert.match(c,/Preparar/);assert.match(c,/Formar/);

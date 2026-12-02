@@ -26,6 +26,10 @@ assert.equal(elements['recovery-form'].buttons[0].textContent,'Crear contraseña
 ready();
 const navStart=source.indexOf('const HACERLO_NAV_GROUPS='),navEnd=source.indexOf('function choose(id)',navStart);
 Object.assign(context,{phase:0,page:'Inicio',phases:[['R','Resultados'],['D','Diseño'],['A','Análisis'],['I','Implementación'],['M','Medición']],render(){},safe:String});
+const storage=new Map();
+Object.assign(context,{cloudReady:false,cloudUserId:'user-a',cloudOrgId:'org-a',db:{initiatives:[{id:1,_cloudId:'row-a'},{id:2,_cloudId:'row-b'}],selected:2},
+ sessionStorage:{setItem(k,v){storage.set(k,v)},getItem(k){return storage.get(k)??null}},current(){return context.db.initiatives.find(i=>i.id===context.db.selected)}});
+vm.runInContext(source.slice(source.indexOf('function workspacePositionKey()'),source.indexOf('async function loadCloud(userId)')),context);
 vm.runInContext(source.slice(navStart,navEnd),context);
 context.toggleNavStep(0);
 assert.equal(vm.runInContext('expandedNavStep',context),0);
@@ -38,6 +42,16 @@ elements.nav.closest=()=>sidebar;
 context.toggleMobileNav();assert.equal(elements['nav-toggle'].getAttribute('aria-expanded'),'true');
 context.go('Inicio');assert.equal(elements['nav-toggle'].getAttribute('aria-expanded'),'false');
 assert.equal(sidebar.classList.open,false);assert.equal(elements['nav-toggle'].focused,true);
+context.cloudReady=true;context.go('Grafo de adopción');
+context.db.selected=1;context.page='Inicio';context.restoreWorkspacePosition();
+assert.equal(context.db.selected,2,'Restaurar la segunda iniciativa');
+assert.equal(context.page,'Grafo de adopción');assert.equal(context.phase,2);
+context.db.initiatives.reverse();context.db.initiatives[0].id=22;context.restoreWorkspacePosition();
+assert.equal(context.db.selected,22,'Conservar identidad de la fila en la nube');
+context.cloudUserId='user-b';context.restoreWorkspacePosition();assert.equal(context.page,'Inicio','Separar usuarios');
+context.cloudUserId='user-a';context.cloudOrgId='org-b';context.restoreWorkspacePosition();assert.equal(context.page,'Inicio','Separar organizaciones');
+context.cloudOrgId='org-a';context.db.initiatives=context.db.initiatives.filter(i=>i._cloudId!=='row-b');
+context.restoreWorkspacePosition();assert.equal(context.page,'Iniciativas');assert.equal(context.db.selected,null,'No abrir otro proyecto si desaparece el guardado');
 (async()=>{
  const event={preventDefault(){},target:elements['login-form']};
  const pending=elements['login-form'].submit(event);
