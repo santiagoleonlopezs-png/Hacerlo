@@ -137,17 +137,111 @@ function graphFactorBadges(items,kind,index){return (items||[]).map((v,i)=>`<spa
 function graphEditorPanel(x,ns){let ni=x.graphSelectedNode,ei=x.graphSelectedEdge,ev=['Registrada','Observada','Declarada','Estimada','Hipotética'];if(ni!=null&&ns[ni]){let n=ns[ni],original=x.nodes[ni];return `<section class="panel" style="margin-top:14px"><button type="button" class="secondary" style="width:auto" onclick="graphCloseEditor()">← Cerrar ficha</button><h3>Editar nodo · ${safe(n.name)}</h3><form onsubmit="graphSaveNode(event)"><input type="hidden" name="index" value="${ni}"><label>Nombre<input name="name" value="${safe(n.name)}" ${original.sourceKind?'readonly':''} required></label><label>Tipo<select name="type" ${original.sourceKind?'disabled':''}>${graphTypeOptions(n.type)}</select></label>${original.sourceKind?`<p class="muted">Vinculado a ${safe(original.sourceKind)}. Nombre y categoría se actualizan desde el registro de origen.</p>`:''}<label>Descripción contextual<textarea name="description">${safe(original.description||'')}</textarea></label><label>¿Dónde se presenta o aplica?<input name="context" value="${safe(original.context||'')}" placeholder="Ej. equipo, proceso, lugar o situación"></label><label>Notas y evidencia contextual<textarea name="notes">${safe(original.notes||'')}</textarea></label><button class="primary">Guardar cambios</button></form><h4>Factores asociados</h4>${graphFactorBadges(original.graphFactors,'node',ni)||'<p class="muted">Sin factores asociados.</p>'}<h4>Conexiones</h4>${(x.edges||[]).map((r,j)=>r.s===ni||r.t===ni?`<p><button type="button" class="secondary" style="width:auto" onclick="graphOpenEdgeEditor(${j})">${safe(ns[r.s]?.name||'')} → ${safe(ns[r.t]?.name||'')} · ${safe(edgeRelation(r))}</button></p>`:'').join('')||'<p class="muted">Sin conexiones.</p>'}</section>`}
 if(ei!=null&&x.edges?.[ei]){let r=x.edges[ei];return `<section class="panel" style="margin-top:14px"><button type="button" class="secondary" style="width:auto" onclick="graphCloseEditor()">← Cerrar ficha</button><h3>Editar relación</h3><p>${safe(ns[r.s]?.name||'Origen')} → ${safe(ns[r.t]?.name||'Destino')}</p><form onsubmit="graphSaveEdge(event)"><input type="hidden" name="index" value="${ei}"><label>Relación (libre, sin restricciones)<input name="relation" value="${safe(edgeRelation(r))}" required></label><label>Evidencia<select name="evidence">${ev.map(v=>`<option ${v===r.evidence?'selected':''}>${v}</option>`).join('')}</select></label><label>Descripción y contexto<textarea name="description">${safe(r.description||'')}</textarea></label><button class="primary">Guardar relación</button></form><h4>Alertas y facilitadores de esta conexión</h4>${graphFactorBadges(r.graphFactors,'edge',ei)||'<p class="muted">Sin alertas.</p>'}</section>`}return ''}
 
+// Positions are presentation metadata on each node, saved with the initiative.
+function graphStoredPosition(n){const p=n?.graphPosition;return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)?{x:p.x,y:p.y}:null;}
+function graphAutoPosition(i,count){return {x:300+218*Math.cos(i*2*Math.PI/Math.max(count,1)),y:205+142*Math.sin(i*2*Math.PI/Math.max(count,1))};}
+function graphLayoutPositions(nodes){
+ const stored=nodes.map(graphStoredPosition);
+ if(!stored.some(Boolean))return nodes.map((_,i)=>graphAutoPosition(i,nodes.length));
+ // New nodes use available space; existing manually placed nodes do not move.
+ const used=stored.filter(Boolean);
+ return stored.map((p,i)=>{
+  if(p)return p;
+  const candidates=[graphAutoPosition(i,nodes.length),...Array.from({length:24},(_,j)=>graphAutoPosition(j,24))];
+  const distance=q=>Math.min(...used.map(r=>Math.hypot(q.x-r.x,q.y-r.y)));
+  const next=candidates.reduce((best,q)=>distance(q)>distance(best)?q:best);used.push(next);return next;
+ });
+}
+function graphEdgeGeometry(p,q){
+ const dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,r=Math.min(16,len/2);
+ return {x1:p.x+dx/len*r,y1:p.y+dy/len*r,x2:q.x-dx/len*r,y2:q.y-dy/len*r};
+}
+function graphUpdateCanvasPositions(svg,positions){
+ for(const el of svg.querySelectorAll('[data-graph-node],[data-graph-label]')){
+  const p=positions[Number(el.dataset.graphNode??el.dataset.graphLabel)];if(!p)continue;
+  if(el.hasAttribute('data-graph-node')){el.setAttribute('cx',p.x);el.setAttribute('cy',p.y);}
+  else{el.setAttribute('x',p.x);el.setAttribute('y',p.y+27);}
+ }
+ for(const el of svg.querySelectorAll('[data-graph-from][data-graph-to]')){
+  const p=positions[Number(el.dataset.graphFrom)],q=positions[Number(el.dataset.graphTo)];if(!p||!q)continue;
+  const g=graphEdgeGeometry(p,q);
+  if(el.tagName.toLowerCase()==='line')for(const [key,value] of Object.entries(g))el.setAttribute(key,value);
+  else el.setAttribute('transform','translate('+((g.x1+g.x2)/2)+' '+((g.y1+g.y2)/2+Number(el.dataset.graphOffset||0))+')');
+ }
+}
+function graphClampPosition(p){return {x:Math.max(24,Math.min(576,p.x)),y:Math.max(24,Math.min(376,p.y))};}
+function graphCommitPositions(x,positions){
+ if(current()!==x||positions.length!==(x.nodes||[]).length)return false;
+ positions.forEach((p,i)=>{x.nodes[i].graphPosition={x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10};});
+ save();return true;
+}
+function graphAutoArrange(){
+ const x=current(),nodes=x?.nodes||[],svg=document.getElementById('hcg-canvas');
+ if(!nodes.some(graphStoredPosition)||!svg)return;
+ if(!confirm('¿Volver a la distribución automática? Solo cambiará la ubicación de los nodos.'))return;
+ nodes.forEach(n=>delete n.graphPosition);
+ graphUpdateCanvasPositions(svg,graphLayoutPositions(nodes));
+ graphWorkspaceFit();save();
+}
+function graphCanvasNodeKey(event,index){
+ if(event.key==='Enter'||event.key===' '){event.preventDefault();graphCanvasNodeClick(index);return;}
+ const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+ if(!delta||graphWorkspaceUI.panel==='connect')return;
+ const x=current(),svg=document.getElementById('hcg-canvas'),positions=graphLayoutPositions(x.nodes||[]),p=positions[index];if(!svg||!p)return;
+ event.preventDefault();const step=event.shiftKey?25:5;positions[index]=graphClampPosition({x:p.x+delta[0]*step,y:p.y+delta[1]*step});
+ graphUpdateCanvasPositions(svg,positions);graphCommitPositions(x,positions);
+}
+function graphCanvasPoint(svg,event){
+ const matrix=svg.getScreenCTM?.();
+ if(matrix&&svg.createSVGPoint){const point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;return point.matrixTransform(matrix.inverse());}
+ const rect=svg.getBoundingClientRect(),v=(svg.getAttribute('viewBox')||'0 0 600 420').split(/\s+/).map(Number),scale=Math.min(rect.width/v[2],rect.height/v[3]);
+ if(!scale||!Number.isFinite(scale))return null;
+ return {x:v[0]+(event.clientX-rect.left-(rect.width-v[2]*scale)/2)/scale,y:v[1]+(event.clientY-rect.top-(rect.height-v[3]*scale)/2)/scale};
+}
+function graphEnableNodeDrag(svg,x){
+ let drag=null,suppressClick=false;
+ svg.addEventListener('pointerdown',event=>{
+  if(drag||event.button!==0||event.isPrimary===false)return;
+  suppressClick=false;
+  const el=event.target.closest?.('[data-graph-node],[data-graph-label]');if(!el||graphWorkspaceUI.panel==='connect')return;
+  const index=Number(el.dataset.graphNode??el.dataset.graphLabel),positions=graphLayoutPositions(x.nodes||[]),start=graphCanvasPoint(svg,event);
+  if(!positions[index]||!start)return;
+  drag={id:event.pointerId,index,el,start,clientX:event.clientX,clientY:event.clientY,positions,initial:positions[index],moved:false};
+  el.setPointerCapture?.(event.pointerId);
+ });
+ svg.addEventListener('pointermove',event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  if(!drag.moved&&Math.hypot(event.clientX-drag.clientX,event.clientY-drag.clientY)<5)return;
+  const p=graphCanvasPoint(svg,event);if(!p)return;
+  drag.moved=true;svg.classList.add('hcg-node-dragging');
+  drag.positions[drag.index]=graphClampPosition({x:drag.initial.x+p.x-drag.start.x,y:drag.initial.y+p.y-drag.start.y});
+  graphUpdateCanvasPositions(svg,drag.positions);
+ });
+ const finish=(event,cancel)=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  const active=drag;drag=null;svg.classList.remove('hcg-node-dragging');
+  if(active.moved){
+   suppressClick=true;
+   if(cancel||!graphCommitPositions(x,active.positions))graphUpdateCanvasPositions(svg,graphLayoutPositions(x.nodes||[]));
+  }
+  if(active.el.hasPointerCapture?.(event.pointerId))active.el.releasePointerCapture(event.pointerId);
+ };
+ svg.addEventListener('pointerup',event=>finish(event,false));
+ svg.addEventListener('pointercancel',event=>finish(event,true));
+ svg.addEventListener('lostpointercapture',event=>finish(event,true));
+ svg.addEventListener('click',event=>{if(suppressClick){suppressClick=false;event.preventDefault();event.stopImmediatePropagation();}},true);
+}
 function renderAdoptionGraphPage(a,head,x){
  if(graphSyncAudiences(x))save();
  migrateLegacyGraphEdges(x);
  const ns=(x.nodes||[]).map(n=>graphResolvedNode(x,n)),all=x.edges||[],types=[...new Set(all.map(edgeRelation).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
  const filter=x.networkRelationFilter||'Todas';
  const edges=all.filter(e=>filter==='Todas'||normalizeRelation(edgeRelation(e))===filter);
- const coords=ns.map((n,i)=>({x:300+218*Math.cos(i*2*Math.PI/Math.max(ns.length,1)),y:205+142*Math.sin(i*2*Math.PI/Math.max(ns.length,1))}));
+ const coords=graphLayoutPositions(x.nodes||[]);
  const key=(e)=>`${e.s}|${e.t}|${normalizeRelation(edgeRelation(e))}`;
  const done=new Set(),draw=[];
  for(const e of edges){const k=key(e);if(done.has(k))continue;const rk=`${e.t}|${e.s}|${normalizeRelation(edgeRelation(e))}`,rev=edges.find(q=>key(q)===rk);draw.push({e,rev:rev&&e.s!==e.t?rev:null});done.add(k);if(rev)done.add(rk)}
- const line=(e,rev)=>{let p=coords[e.s],q=coords[e.t];if(!p||!q)return '';let dashed=evidenceDash(e),both=!!rev,dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,r=16,x1=p.x+ux*r,y1=p.y+uy*r,x2=q.x-ux*r,y2=q.y-uy*r;return `<line tabindex="0" role="button" aria-label="Abrir relación ${safe(ns[e.s]?.name||'Origen')} → ${safe(ns[e.t]?.name||'Destino')} · ${safe(edgeRelation(e))}" onclick="graphOpenEdgeEditor(${all.indexOf(e)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphOpenEdgeEditor(${all.indexOf(e)})}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${both?'#53cdb5':'#8fc7d8'}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="${dashed}" ${both?'marker-start="url(#edgeArrowStart)"':''} marker-end="url(#edgeArrow)"><title>${safe(ns[e.s]?.name||'Origen')} ${both?'↔':'→'} ${safe(ns[e.t]?.name||'Destino')} · ${safe(edgeRelation(e))}</title></line>${x.graphShowAlerts===false?'':[e,rev].filter(Boolean).flatMap((edge)=> (edge.graphFactors||[]).map((factor,j)=>{const mx=(x1+x2)/2,my=(y1+y2)/2+j*34,isFacilitator=factor.role==='Facilitador',label=isFacilitator?'Facilitador':'Alerta';return `<g transform="translate(${mx} ${my})" role="button" tabindex="0" aria-label="${label}: ${safe(factor.name)}. Abrir relación" style="cursor:pointer" onclick="graphOpenEdgeEditor(${all.indexOf(edge)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphOpenEdgeEditor(${all.indexOf(edge)})}"><circle cx="0" cy="0" r="15" fill="transparent" pointer-events="all"/><g transform="scale(0.64)">${graphEdgeFactorIcon(factor)}</g><title>${label}: ${safe(factor.name)} · Clic para ver relación</title></g>`})).join('')}`};
+ const line=(e,rev)=>{let p=coords[e.s],q=coords[e.t];if(!p||!q)return '';let dashed=evidenceDash(e),both=!!rev,{x1,y1,x2,y2}=graphEdgeGeometry(p,q);return `<line data-graph-from="${e.s}" data-graph-to="${e.t}" tabindex="0" role="button" aria-label="Abrir relación ${safe(ns[e.s]?.name||'Origen')} → ${safe(ns[e.t]?.name||'Destino')} · ${safe(edgeRelation(e))}" onclick="graphOpenEdgeEditor(${all.indexOf(e)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphOpenEdgeEditor(${all.indexOf(e)})}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${both?'#53cdb5':'#8fc7d8'}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="${dashed}" ${both?'marker-start="url(#edgeArrowStart)"':''} marker-end="url(#edgeArrow)"><title>${safe(ns[e.s]?.name||'Origen')} ${both?'↔':'→'} ${safe(ns[e.t]?.name||'Destino')} · ${safe(edgeRelation(e))}</title></line>${x.graphShowAlerts===false?'':[e,rev].filter(Boolean).flatMap((edge)=> (edge.graphFactors||[]).map((factor,j)=>{const mx=(x1+x2)/2,my=(y1+y2)/2+j*34,isFacilitator=factor.role==='Facilitador',label=isFacilitator?'Facilitador':'Alerta';return `<g data-graph-from="${e.s}" data-graph-to="${e.t}" data-graph-offset="${j*34}" transform="translate(${mx} ${my})" role="button" tabindex="0" aria-label="${label}: ${safe(factor.name)}. Abrir relación" style="cursor:pointer" onclick="graphOpenEdgeEditor(${all.indexOf(edge)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphOpenEdgeEditor(${all.indexOf(edge)})}"><circle cx="0" cy="0" r="15" fill="transparent" pointer-events="all"/><g transform="scale(0.64)">${graphEdgeFactorIcon(factor)}</g><title>${label}: ${safe(factor.name)} · Clic para ver relación</title></g>`})).join('')}`};
  const relationOptions=GRAPH_RELATIONS.map(r=>`<option value="${safe(r)}">${safe(r)}</option>`).join('');
  const filterOptions=['Todas',...types].map(r=>`<option value="${safe(r)}" ${r===filter?'selected':''}>${safe(r)}</option>`).join('');
  a.innerHTML=head+`<style>
@@ -211,7 +305,7 @@ function renderAdoptionGraphPage(a,head,x){
  <svg viewBox="0 0 600 420" role="img" aria-label="Grafo de nodos y conexiones"><defs>
   <marker id="edgeArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker>
   <marker id="edgeArrowStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 10 0 L 0 5 L 10 10 z" fill="context-stroke"/></marker>
- </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphCanvasNodeClick(${i})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();graphCanvasNodeClick(${i})}" style="cursor:pointer" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" style="cursor:pointer" onclick="graphCanvasNodeClick(${i})">${safe(String(n.name||'').slice(0,25))}</text>`).join('')}</svg>
+ </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphCanvasNodeClick(${i})" onkeydown="graphCanvasNodeKey(event,${i})" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text data-graph-label="${i}" x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" onclick="graphCanvasNodeClick(${i})">${safe(String(n.name||'').slice(0,25))}</text>`).join('')}</svg>
  <div class="graph-legend"><span><i style="background:#17b3d2"></i>Equipos</span><span><i style="background:#8855ce"></i>Personas</span><span><i style="background:#e9a52e"></i>Barreras</span><span><i style="background:#20b789"></i>Facilitadores</span><span>⚠ Alerta en relación</span></div>
  <label style="display:flex;align-items:center;gap:9px;font-size:13px"><input type="checkbox" style="width:auto" ${x.graphShowAlerts===false?'':'checked'} onchange="graphToggleAlerts(this)"> Mostrar alertas y facilitadores en las conexiones</label><p class="muted">${ns.length} nodos · ${edges.length} aristas en ${filter==='Todas'?'la vista global':'la capa '+safe(filter)}</p>
  <p class="muted" style="font-size:11px;line-height:1.25;margin-top:4px;opacity:.72">→ dirigida · ↔ recíproca · ━ observada/registrada/estimada · ┄ declarada/hipotética</p>
@@ -358,7 +452,7 @@ function graphWorkspaceMount(root,x){
  const toolbar=document.createElement('div');toolbar.className='hcg-toolbar';
  toolbar.innerHTML=`<div class="hcg-tools"><button type="button" class="primary" onclick="graphWorkspaceOpen('add')" aria-expanded="${graphWorkspaceUI.panel==='add'}">＋ Añadir elemento</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('connect')" ${(x.nodes||[]).length<2?'disabled':''} aria-pressed="${graphWorkspaceUI.panel==='connect'}" aria-expanded="${graphWorkspaceUI.panel==='connect'}" ${graphWorkspaceUI.panel==='connect'?'style="border-color:#8ff5e1;color:#8ff5e1"':''}>↗ Conectar</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('layers')" aria-expanded="${graphWorkspaceUI.panel==='layers'}">◉ Capas</button></div><div class="hcg-tools"><button type="button" class="secondary" onclick="graphWorkspaceOpen('records')" aria-expanded="${graphWorkspaceUI.panel==='records'}">☷ Registros</button><button type="button" class="secondary" onclick="document.querySelector('.hacerlo-graph-analysis-bottom').scrollIntoView({behavior:'smooth',block:'start'})">Ver análisis ↓</button></div>`;
  shell.insertBefore(toolbar,layout);
- const hint=document.createElement('p');hint.className='hcg-hint';hint.textContent=`${(x.nodes||[]).length} nodos · ${(x.edges||[]).length} relaciones · Selecciona un nodo o una conexión para explorar su ficha.`;shell.insertBefore(hint,layout);
+ const hint=document.createElement('p');hint.className='hcg-hint';hint.textContent=`${(x.nodes||[]).length} nodos · ${(x.edges||[]).length} relaciones · Arrastra un nodo para moverlo o haz clic para abrir su ficha.`;shell.insertBefore(hint,layout);
  const panels=[...config.querySelector('.hacerlo-graph-config-content').children],details=panels.filter(el=>el.tagName==='DETAILS');
  const drawer=document.createElement('section');drawer.className='hcg-drawer';drawer.setAttribute('aria-label','Herramientas del grafo');
  const close=document.createElement('button');close.className='secondary hcg-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Cerrar herramientas');close.onclick=()=>graphWorkspaceOpen('');drawer.append(close);
@@ -375,6 +469,7 @@ function graphWorkspaceMount(root,x){
  drawer.hidden=!graphWorkspaceUI.panel;config.replaceWith(drawer);layout.append(drawer);layout.classList.toggle('has-drawer',!drawer.hidden);
  const svg=map.querySelector('svg');svg.id='hcg-canvas';svg.setAttribute('viewBox',(graphWorkspaceUI.view||[0,0,600,420]).join(' '));
  svg.querySelectorAll('[data-graph-node]').forEach(node=>{node.dataset.graphName=graphResolvedNode(x,x.nodes[Number(node.dataset.graphNode)]).name||'Nodo';});
+ graphEnableNodeDrag(svg,x);
  const connectForm=drawer.querySelector('#hcg-connect-form');
  if(connectForm){
   const instructions=document.createElement('p');instructions.className='muted';instructions.textContent='Elige dos nodos en el mapa: primero el origen y después el destino. También puedes usar los selectores.';drawer.insertBefore(instructions,drawer.querySelector('details'));
@@ -384,7 +479,7 @@ function graphWorkspaceMount(root,x){
   graphConnectionRefresh(connectForm);
  }
  const title=map.querySelector('h2');title?.remove();map.querySelectorAll(':scope > p').forEach(el=>el.remove());
- const zoom=document.createElement('div');zoom.className='hcg-zoom';zoom.innerHTML='<button type="button" class="secondary" aria-label="Acercar mapa" onclick="graphWorkspaceZoom(.8)">＋</button><button type="button" class="secondary" aria-label="Alejar mapa" onclick="graphWorkspaceZoom(1.25)">−</button><button type="button" class="secondary" onclick="graphWorkspaceFit()">Ajustar</button>';map.append(zoom);
+ const zoom=document.createElement('div');zoom.className='hcg-zoom';zoom.innerHTML='<button type="button" class="secondary" aria-label="Acercar mapa" onclick="graphWorkspaceZoom(.8)">＋</button><button type="button" class="secondary" aria-label="Alejar mapa" onclick="graphWorkspaceZoom(1.25)">−</button><button type="button" class="secondary" onclick="graphWorkspaceFit()">Ajustar</button><button type="button" class="secondary" onclick="graphAutoArrange()" title="Recuperar distribución circular">Organizar</button>';map.append(zoom);
  if(!(x.nodes||[]).length){const empty=document.createElement('div');empty.className='hcg-empty';empty.innerHTML='<h3>Empieza por quienes hacen parte del cambio</h3><p>Vincula un elemento de HACERLO o añade uno nuevo.</p><button type="button" class="primary" onclick="graphWorkspaceOpen(&quot;add&quot;)">＋ Añadir elemento</button>';map.append(empty);}
  if(typeof hxaOpen==='function'){const footer=document.createElement('div');footer.className='hxa-footer';footer.innerHTML='<button type="button" class="hxa-link" onclick="hxaOpen(&quot;graph&quot;)">＋ Explorar acciones</button>';map.append(footer);}
  // Pan and zoom affect only the viewport, never the underlying graph.

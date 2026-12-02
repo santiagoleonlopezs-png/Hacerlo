@@ -29,6 +29,24 @@ const edgeForm=d.querySelector('[onsubmit="graphSaveEdge(event)"]');edgeForm.ele
 w.graphCloseEditor();assert.ok(d.querySelector('.hcg-drawer').hidden);
 // Keyboard path on actor circles opens the original editor.
 d.querySelector('[data-graph-node="1"]').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.equal(x.graphSelectedNode,1);
+// Dragging moves a node, its label and its connections without opening its editor.
+w.graphCloseEditor();w.graphToggleAlerts({checked:true});
+let svg=d.getElementById('hcg-canvas'),node=d.querySelector('circle[data-graph-node="0"]');
+svg.getBoundingClientRect=()=>({left:0,top:0,width:600,height:420});
+const edge=d.querySelector('line[data-graph-from="0"]'),alert=d.querySelector('g[data-graph-from="0"]'),oldEdge=edge.getAttribute('x1'),oldAlert=alert.getAttribute('transform'),beforeDrag=saves;
+function pointer(target,type,cx,cy,id=1){const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,button:0,clientX:cx,clientY:cy});Object.defineProperty(event,'pointerId',{value:id});target.dispatchEvent(event);}
+pointer(node,'pointerdown',518,205);pointer(node,'pointermove',410,145);
+assert.equal(Number(node.getAttribute('cx')),410);assert.equal(Number(d.querySelector('[data-graph-label="0"]').getAttribute('y')),172);
+assert.notEqual(edge.getAttribute('x1'),oldEdge);assert.notEqual(alert.getAttribute('transform'),oldAlert);assert.equal(saves,beforeDrag);
+pointer(node,'pointerup',410,145);node.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+assert.equal(x.graphSelectedNode,null);assert.equal(saves,beforeDrag+1);assert.equal(x.nodes[0].graphPosition.x,410);
+assert.equal(x.edges[0].measureValue,4);
+w.render();assert.equal(Number(d.querySelector('circle[data-graph-node="0"]').getAttribute('cx')),410,'Persisted position is rendered again');
+svg=d.getElementById('hcg-canvas');svg.getBoundingClientRect=()=>({left:0,top:0,width:600,height:420});node=d.querySelector('circle[data-graph-node="0"]');
+pointer(node,'pointerdown',410,145);pointer(node,'pointermove',330,90);pointer(node,'pointercancel',330,90);assert.equal(Number(node.getAttribute('cx')),410);assert.equal(saves,beforeDrag+1);
+node.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));assert.equal(x.nodes[0].graphPosition.x,405);
+const frozen=JSON.stringify(x.nodes[0].graphPosition);x.nodes.push({name:'Nuevo',type:'Tecnología'});w.render();assert.equal(JSON.stringify(x.nodes[0].graphPosition),frozen);x.nodes.pop();w.render();
+w.graphAutoArrange();assert.ok(x.nodes.every(n=>!n.graphPosition));assert.equal(Number(d.querySelector('circle[data-graph-node="0"]').getAttribute('cx')),518);
 w.render=()=>w.sdxRender(app,x);w.render();w.sdxOpen('variable');assert.ok(!d.querySelector('.sdx-source-picker').open,'Source picker starts collapsed');let form=d.querySelector('.sdx-detail form');assert.equal(form.elements.sourceRef.value,'');form.elements.name.value='Tiempo disponible';form.dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));assert.equal(w.sdxModel(x).variables[0].sourceRef,'','Free variables remain available');
 w.sdxOpen('variable');form=d.querySelector('.sdx-detail form');form.elements.sourceRef.value='finding:f1';w.sdxSourceChoice(form.elements.sourceRef);assert.equal(form.elements.name.value,'Se duplican los registros');form.elements.name.value='Cantidad de registros duplicados';form.dispatchEvent(new w.Event('submit',{cancelable:true,bubbles:true}));const variable=w.sdxModel(x).variables.at(-1);assert.equal(variable.sourceRef,'finding:f1');x.diagnosisFindings[0].text='Duplicación de registros';w.render();assert.match(d.querySelector('.sdx-origin').textContent,/Duplicación de registros/);assert.equal(w.sdxModel(x).variables.at(-1).name,'Cantidad de registros duplicados');x.diagnosisFindings=[];w.render();assert.match(d.querySelector('.sdx-origin').textContent,/ya no está disponible/);assert.equal(d.querySelector('[name="sourceRef"]').value,'finding:f1');
 w.sdxOpen('variable');form=d.querySelector('.sdx-detail form');form.elements.sourceRef.value='node:n1';w.sdxSourceChoice(form.elements.sourceRef);assert.equal(form.elements.name.value,'','Actor context is not a variable by itself');

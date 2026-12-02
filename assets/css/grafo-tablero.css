@@ -30,3 +30,9 @@
  .hcg-workspace .hacerlo-graph-layout.has-drawer>.graph-map{grid-column:1;grid-row:2}
  .hcg-workspace .hcg-toolbar{padding:12px}.hcg-workspace .hcg-hint{padding:12px}.hcg-workspace .hcg-tools button{font-size:13px;padding:10px}
 }
+
+/* Node movement and connection selection are distinct gestures. */
+.hcg-workspace svg [data-graph-node],.hcg-workspace svg [data-graph-label]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.hcg-workspace svg.hcg-node-dragging,.hcg-workspace svg.hcg-node-dragging [data-graph-node],.hcg-workspace svg.hcg-node-dragging [data-graph-label]{cursor:grabbing}
+.hcg-workspace:has(#hcg-connect-form) svg [data-graph-node],.hcg-workspace:has(#hcg-connect-form) svg [data-graph-label]{cursor:crosshair}
+.hcg-workspace .hcg-zoom{max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:flex-end}
