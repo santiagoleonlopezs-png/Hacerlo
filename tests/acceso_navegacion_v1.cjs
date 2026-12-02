@@ -42,6 +42,7 @@ elements.nav.closest=()=>sidebar;
 context.toggleMobileNav();assert.equal(elements['nav-toggle'].getAttribute('aria-expanded'),'true');
 context.go('Inicio');assert.equal(elements['nav-toggle'].getAttribute('aria-expanded'),'false');
 assert.equal(sidebar.classList.open,false);assert.equal(elements['nav-toggle'].focused,true);
+context.sb.rpc=async()=>({error:null});
 context.cloudReady=true;context.go('Grafo de adopción');
 context.db.selected=1;context.page='Inicio';context.restoreWorkspacePosition();
 assert.equal(context.db.selected,2,'Restaurar la segunda iniciativa');
