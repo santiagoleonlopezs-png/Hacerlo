@@ -93,7 +93,7 @@ function eeRemoveSegmentField(button){
 }
 function eeSegmentInputs(s){
  const fields=eeSegmentQuestions(s);if(!fields.length)return '';
- return '<div class="ee-response-meta"><p class="muted">Datos de segmentación · opcionales</p>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
+ return '<div class="ee-response-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos son opcionales y ayudan a analizar las respuestas por grupos.</small></div>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
 }
 function eeIdentityControls(form){
  const mode=form?.elements?.namedItem('anonymous')?.value;
