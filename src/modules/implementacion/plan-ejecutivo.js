@@ -128,14 +128,9 @@ function planExecMakeSlides(x){
  const prepared=activities.reduce((sum,a)=>sum+a.prepared,0);
  const laboratory=activities.filter(a=>a.lab).length;
  const titled=(label,text)=>'<div class="plan-section-caption">'+label+'</div><div class="plan-statement">'+text+'</div>';
- const cover='<div class="plan-cover-layout"><div class="plan-cover-eyebrow">HACERLO · FÁBRICA DEL COMPORTAMIENTO</div>'+
+ const cover='<div class="plan-cover-layout">'+
   '<h2>'+planExecEsc(x.name||'Iniciativa de cambio')+'</h2>'+
-  '<p class="plan-cover-sub">Plan ejecutivo de cambio comportamental</p>'+
-  '<div class="plan-cover-rule"></div><p class="plan-cover-objective">'+
-  (result.title?planExecEsc(result.title):'Resultado global pendiente de formulación')+'</p>'+
-  '<div class="plan-cover-bottom"><span>RDAIM · Implementación</span><span>'+
-  ((x.scope==='outside')?'Usuarios y mercado':'Organización y colaboradores')+
-  '</span></div></div>';
+  '<p class="plan-cover-sub">Plan de cambio</p></div>';
  const direction='<div class="plan-two-columns">'+
   '<div class="plan-highlight">'+titled('RESULTADO GLOBAL',planExecText(result.title,'Resultado global no registrado'))+
   '<div class="plan-metric-row">'+planExecMetricCell('Línea base',planExecNumber(result.baseline))+
@@ -205,13 +200,12 @@ function planExecMakeSlides(x){
 function planExecSlideHTML(slide,index,total,options={}){
  return '<article class="plan-slide '+(slide.mode==='cover'?'plan-slide-cover':'')+' plan-theme-'+planExecEsc(slide.planTheme||'oceano')+
   '" data-plan-slide="'+index+'" aria-label="Diapositiva '+(index+1)+' de '+total+'">'+
-  '<div class="plan-slide-top"><span class="plan-slide-kicker">'+planExecEsc(slide.eyebrow)+'</span>'+
-  '<span class="plan-slide-index">'+String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'</span></div>'+
+  (slide.mode==='cover'?'':'<div class="plan-slide-top"><span class="plan-slide-kicker">'+planExecEsc(slide.eyebrow)+'</span>'+
+  '<span class="plan-slide-index">'+String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'</span></div>')+
   (typeof planNarrativeSlideBackground==='function'?planNarrativeSlideBackground(slide):'')+
   (slide.mode==='cover'?'':'<h2 class="plan-slide-title">'+planExecEsc(slide.title)+'</h2>')+
   '<div class="plan-slide-body">'+slide.html+'</div>'+
-  '<footer class="plan-slide-foot"><span>HACERLO · Fábrica del Comportamiento</span>'+
-  '<span>Plan de cambio · '+planExecEsc(slide.label)+'</span></footer></article>';
+  (slide.mode==='cover'?'':'<footer class="plan-slide-foot"><span>Plan de cambio · '+planExecEsc(slide.label)+'</span></footer>')+'</article>';
 }
 function planExecPreviewPage(x){
  const slides=planExecMakeSlides(x);
