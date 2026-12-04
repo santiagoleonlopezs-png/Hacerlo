@@ -65,7 +65,7 @@ async function load(){
     '<p class="ee-public-intro">Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación no solicita nombre ni correo.')+'</p>'+
     '<form id="response-form">'+(s.anonymous===false?'<label>'+esc(s.identityLabel||'Nombre o identificación')+'<input name="respondent" maxlength="100" autocomplete="off" required></label>':'')+
     publicApplicationFields(s)+
-    (s.questions.some(q=>q.segmentField)?'<div class="ee-public-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos son opcionales y ayudan a analizar las respuestas por grupos.</small></div>'+s.questions.filter(q=>q.segmentField).map(q=>'<label>'+esc(q.label)+'<select name="'+esc(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select></label>').join('')+'</div>':'')+
+    (s.questions.some(q=>q.segmentField)?'<div class="ee-public-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos nos ayudarán a comprender mejor las experiencias de cada grupo y a orientar las acciones de mejora.</small></div>'+s.questions.filter(q=>q.segmentField).map(q=>'<label>'+esc(q.label)+'<select name="'+esc(q.id)+'" required><option value="" disabled selected>Selecciona una opción</option>'+[...new Set([...q.options,'Prefiero no responder'])].map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select></label>').join('')+'</div>':'')+
     s.questions.filter(q=>!q.segmentField).map(q=>'<div class="ee-response-question"><p class="ee-response-question-label">'+esc(q.label)+(q.required?' <span aria-hidden="true">*</span>':'')+'</p>'+responseControl(q)+'</div>').join('')+
     '<div class="ee-public-submit">'+
     '<p class="muted" id="ee-submit-notice">Al enviar tus respuestas, aceptas que se utilicen para el análisis de esta iniciativa.</p>'+
@@ -77,7 +77,14 @@ async function load(){
 async function submit(e){
  e.preventDefault();if(submitting)return;
  const data=Object.fromEntries(new FormData(e.target));
- const v=EE.validateResponse(formDefinition,data),msg=document.getElementById('response-message');
+ // Los enlaces publicados antes del cambio admitían la abstención como campo vacío.
+ // Exigir una elección explícita en el formulario sin invalidar esos enlaces.
+ const msg=document.getElementById('response-message');
+ for(const q of formDefinition.questions.filter(q=>q.segmentField)){
+  if(!data[q.id]){msg.textContent=q.label+': selecciona una opción.';return;}
+  if(data[q.id]==='Prefiero no responder'&&!q.options.includes(data[q.id])&&!q.required)delete data[q.id];
+ }
+ const v=EE.validateResponse(formDefinition,data);
  if(v.errors.length){msg.textContent=v.errors.join('; ');return;}
  submitting=true;document.getElementById('submit-response').disabled=true;
  const key='ee-pending:'+token;let id;

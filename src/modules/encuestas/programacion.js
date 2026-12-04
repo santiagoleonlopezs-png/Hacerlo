@@ -56,7 +56,7 @@ function eeSegmentFields(s){
 }
 function eeSegmentQuestions(s){
  if(s.anonymous===false||s.segmentedIdentity!==true)return [];
- return eeSegmentFields(s).map(f=>({id:f.id,label:f.label,type:'choice',required:false,segmentField:f.key,options:s.segmentOptions?.[f.key]||[]})).filter(q=>q.options.length);
+ return eeSegmentFields(s).filter(f=>s.segmentOptions?.[f.key]?.length).map(f=>({id:f.id,label:f.label,type:'choice',required:true,segmentField:f.key,options:[...new Set([...s.segmentOptions[f.key],'Prefiero no responder'])]}));
 }
 function eeSegmentValues(answers){
  const entries=EE_SEGMENT_FIELDS.map(f=>[f.key,answers?.[f.id]]);
@@ -93,7 +93,7 @@ function eeRemoveSegmentField(button){
 }
 function eeSegmentInputs(s){
  const fields=eeSegmentQuestions(s);if(!fields.length)return '';
- return '<div class="ee-response-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos son opcionales y ayudan a analizar las respuestas por grupos.</small></div>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
+ return '<div class="ee-response-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos nos ayudarán a comprender mejor las experiencias de cada grupo y a orientar las acciones de mejora.</small></div>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'" required><option value="" disabled selected>Selecciona una opción</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
 }
 function eeIdentityControls(form){
  const mode=form?.elements?.namedItem('anonymous')?.value;
@@ -121,7 +121,7 @@ function eeAppConfigPanel(x,s){
  '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · segmentada</option>'+
  '<option value="false"'+(s.anonymous===false?' selected':'')+'>Identificada · solicitar un dato</option></select></label>'+
  '<label data-ee-identity-field '+(s.anonymous!==false?'hidden':'')+'>Nombre del dato a solicitar<input name="identityLabel" maxlength="80" value="'+safe(s.identityLabel||'Nombre o identificación')+'" '+(s.anonymous===false?'required':'')+' placeholder="Ej. Nombre, cédula o código"></label></div>'+
- '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No solicites nombres, correos ni otros identificadores personales. Los campos serán opcionales al responder.</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
+ '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No solicites nombres, correos ni otros identificadores personales. Cada campo requiere elegir una opción. Se incluirá automáticamente «Prefiero no responder».</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
  '<div data-ee-extra-list>'+eeSegmentFields(s).slice(EE_SEGMENT_FIELDS.length).map(f=>eeExtraSegmentMarkup(f,s.segmentOptions?.[f.key]||[],s.anonymous!==false&&s.segmentedIdentity===true)).join('')+'</div>'+
  '<button type="button" class="secondary" data-ee-extra-add onclick="eeAddSegmentField(this)" '+(eeSegmentFields(s).length>=EE_SEGMENT_FIELDS.length+EE_SEGMENT_EXTRA_LIMIT?'disabled':'')+'>+ Agregar campo de segmentación</button><p class="muted">Hasta 3 campos adicionales. Solo se mostrarán los que configures.</p></div>'+
  '<fieldset class="ee-app-audiences"><legend>Audiencias de la aplicación</legend>'+
