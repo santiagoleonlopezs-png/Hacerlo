@@ -84,7 +84,7 @@ function eeAppConfigPanel(x,s){
  '<label>Ola<select name="waveMode">'+options.map(w=>'<option value="'+safe(w)+'"'+(w===mode?' selected':'')+'>'+safe(w)+'</option>').join('')+'</select></label></div>'+
  '<div class="ee-app-identity"><label>Identificación de respuestas<select name="anonymous" onchange="eeIdentityControls(this.form)">'+
  '<option value="true"'+(s.anonymous!==false&&s.segmentedIdentity!==true?' selected':'')+'>Anónima · no solicitar identificación</option>'+
- '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · por vicepresidencia y dirección</option>'+
+ '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · segmentada</option>'+
  '<option value="false"'+(s.anonymous===false?' selected':'')+'>Identificada · solicitar un dato</option></select></label>'+
  '<label data-ee-identity-field '+(s.anonymous!==false?'hidden':'')+'>Nombre del dato a solicitar<input name="identityLabel" maxlength="80" value="'+safe(s.identityLabel||'Nombre o identificación')+'" '+(s.anonymous===false?'required':'')+' placeholder="Ej. Nombre, cédula o código"></label></div>'+
  '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No se solicita nombre ni correo; ambos campos serán opcionales al responder.</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div></div>'+
