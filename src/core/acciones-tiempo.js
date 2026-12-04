@@ -47,3 +47,31 @@ function atView(scope,view){if(!['gantt','calendar'].includes(view))return;atSta
 function atMove(scope,delta){const s=atState[scope],m=s.month||atMonth(),d=new Date(+m.slice(0,4),+m.slice(5)-1+delta,1);s.month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');s.day=null;atRefresh(scope)}
 function atToday(scope){atState[scope].month=atMonth();atState[scope].day=null;atRefresh(scope)}
 function atPick(scope,day){atState[scope].day=day;atRefresh(scope)}
+
+
+/* Plan de cambio: vista de las mismas acciones, agrupadas por dimensión. */
+function atChangePlanGroups(x){
+ const dimensions=Array.from(new Set(dims));
+ const normalize=value=>String(value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
+ const canonical=new Map(dimensions.map(d=>[normalize(d),d]));
+ const groups=new Map(dimensions.map(d=>[d,[]]));
+ (x.actions||[]).forEach((action,index)=>{
+  const raw=String(action.dimension||'').trim();
+  const key=canonical.get(normalize(raw))||raw||'Sin dimensión';
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push({action,index});
+ });
+ return [...groups].map(([dimension,rows])=>({dimension,rows}));
+}
+function atChangePlanPanel(x){
+ if(!x)return '';
+ const groups=atChangePlanGroups(x),total=(x.actions||[]).length;
+ const columns=groups.map(({dimension,rows})=>{
+  const cards=rows.map(({action:a,index})=>{
+   const status=String(a.status||'Pendiente'),done=status==='Completada'||status==='Completado';
+   return '<li><button type="button" class="at-plan-action'+(done?' at-plan-done':'')+'" data-at-id="'+safe(x.id)+'" data-at-index="'+index+'" onclick="atOpen(this.dataset.atId,this.dataset.atIndex)"><span class="at-plan-name">'+safe(a.name||'Acción sin nombre')+'</span><small><i aria-hidden="true"></i>'+safe(status)+'</small></button></li>';
+  }).join('');
+  return '<section class="at-plan-column"><h4>'+safe(dimension)+' <span>'+rows.length+'</span></h4>'+(rows.length?'<ul>'+cards+'</ul>':'<p class="at-plan-empty">Sin acciones</p>')+'</section>';
+ }).join('');
+ return '<details class="at-panel at-change-plan"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Plan de cambio por dimensiones</strong><small>Iniciativa seleccionada · '+total+' '+(total===1?'acción':'acciones')+' organizadas por dimensión</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body"><p class="at-note at-plan-intro">Consulta las acciones de cada dimensión. Selecciona una acción para verla en el tablero.</p><div class="at-plan-scroll" role="region" aria-label="Plan de cambio por dimensiones" tabindex="0"><div class="at-plan-grid" style="--at-plan-columns:'+groups.length+'">'+columns+'</div></div></div></details>';
+}
