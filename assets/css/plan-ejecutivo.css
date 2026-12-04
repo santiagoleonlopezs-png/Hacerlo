@@ -218,3 +218,59 @@ body.plan-exec-active{overflow:hidden}
 .plan-slide-cover:has(.plan-guide-background) .plan-cover-layout{max-width:52%;text-shadow:0 2px 12px rgba(0,0,0,.7)}
 .plan-slide-cover:has(.plan-guide-background) .plan-cover-layout h2{font-size:clamp(24px,3.4vw,50px)}
 .plan-slide-foot{justify-content:flex-end}
+
+/* Resumen ejecutivo RDAIM: jerarquía editorial, datos breves y aire visual. La portada conserva su composición aprobada. */
+.plan-slide-summary,.plan-slide-concept{container-type:inline-size}
+.plan-slide-summary .plan-slide-title,.plan-slide-concept .plan-slide-title{font-size:clamp(19px,3.1cqw,40px);font-weight:680;letter-spacing:-.55px;line-height:1.16}
+.plan-slide-summary .plan-slide-top,.plan-slide-concept .plan-slide-top{font-weight:650;font-size:clamp(10px,1.05cqw,13px)}
+.plan-slide-summary .plan-slide-body,.plan-slide-concept .plan-slide-body{display:flex;flex-direction:column;justify-content:center;gap:1.4cqw;padding:2.6% 4.2%;min-height:0}
+.plan-slide-summary .plan-section-caption{font-weight:650;font-size:clamp(10px,1.03cqw,13px);letter-spacing:.7px;margin:0;color:#92dcd3}
+.plan-slide-summary .plan-slide-foot,.plan-slide-concept .plan-slide-foot{font-size:clamp(8px,.85cqw,11px);opacity:.8}
+.plan-slide-concept .plan-narrative-concept{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);align-items:center;gap:4%;height:100%;min-height:0}
+.plan-slide-concept .plan-narrative-concept:not(:has(.plan-concept-art)){grid-template-columns:1fr}
+.plan-slide-concept .plan-concept-main:empty{display:none}
+.plan-slide-concept .plan-narrative-concept:has(.plan-concept-main:empty){grid-template-columns:1fr}
+.plan-slide-concept .plan-concept-main{gap:1.8cqw;justify-content:center}
+.plan-concept-phrase{margin:0;color:#f4fbff;font-size:clamp(16px,2.35cqw,30px);font-weight:580;line-height:1.3;overflow-wrap:anywhere}
+.plan-concept-support{margin:0;padding-left:1.15cqw;border-left:2px solid #85d3cb;color:#b6d1dc;font-size:clamp(12px,1.5cqw,19px);font-weight:400;line-height:1.45;overflow-wrap:anywhere}
+.plan-slide-concept .plan-concept-art{height:auto;max-height:100%;aspect-ratio:16/9;border:0;background:transparent;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.plan-slide-concept .plan-concept-art img{object-fit:contain;width:100%;height:100%;max-height:100%}
+.plan-slide-concept .plan-narrative-concept:has(.plan-concept-main:empty) .plan-concept-art{height:100%;width:100%;aspect-ratio:auto}
+.plan-exec-direction{display:flex;flex-direction:column;gap:1.3cqw;min-height:0}
+.plan-exec-hero-text{font-size:clamp(16px,2.55cqw,34px);line-height:1.22;font-weight:650;color:#f4fbff;overflow-wrap:anywhere}
+.plan-slide-summary .plan-metric-row{margin:0;gap:1.1cqw}
+.plan-slide-summary .plan-result-metric{padding:1.2cqw 1.5cqw;background:#123449;border:1px solid #31566c}
+.plan-slide-summary .plan-result-metric strong{font-size:clamp(16px,2.65cqw,34px);font-weight:680}
+.plan-slide-summary .plan-result-metric span{font-size:clamp(10px,1.1cqw,14px)}
+.plan-exec-behavior{border-left:3px solid #80d8cf;padding:.5cqw 1.35cqw;display:flex;flex-direction:column;gap:.65cqw}
+.plan-exec-behavior strong{font-size:clamp(13px,1.8cqw,23px);font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.plan-focus-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.35cqw;align-items:stretch}
+.plan-focus-grid:has(>:only-child){grid-template-columns:1fr}
+.plan-focus-grid:has(>:nth-child(2)):not(:has(>:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-focus-card{display:flex;flex-direction:column;gap:1.4cqw;min-width:0;padding:2.1cqw;border-radius:13px;background:linear-gradient(145deg,#13394b,#102c40);border:1px solid #355a6d;overflow:hidden}
+.plan-focus-card>strong{font-size:clamp(14px,1.9cqw,24px);font-weight:590;line-height:1.3;color:#f2faff;overflow-wrap:anywhere}
+.plan-focus-card small,.plan-exec-detail{font-size:clamp(10px,1.05cqw,13px);line-height:1.4;color:#a7c3ce;overflow-wrap:anywhere;margin:0}
+.plan-design-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5cqw;min-height:0}
+.plan-exec-list{display:flex;flex-direction:column;gap:.75cqw}
+.plan-exec-list>div{display:flex;flex-direction:column;gap:.3cqw;border-top:1px solid #365669;padding:.75cqw 0}
+.plan-exec-list>div strong{font-size:clamp(12px,1.5cqw,19px);font-weight:540;line-height:1.3;overflow-wrap:anywhere}
+.plan-exec-stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.2cqw}
+.plan-exec-stat-strip .plan-kpi{padding:.8cqw 1.3cqw;gap:.25cqw;border:0;background:rgba(118,193,199,.08)}
+.plan-exec-stat-strip .plan-kpi strong{font-size:clamp(16px,2.2cqw,28px);font-weight:680}
+.plan-exec-stat-strip .plan-kpi span{font-size:clamp(10px,1.05cqw,13px)}
+.plan-exec-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.15cqw}
+.plan-exec-action-card{background:#123347;border:1px solid #36586c;border-radius:11px;padding:1.15cqw 1.5cqw;display:flex;flex-direction:column;gap:.7cqw;min-width:0}
+.plan-exec-action-top{display:flex;justify-content:space-between;align-items:center;gap:.7cqw}
+.plan-exec-action-top .plan-section-caption{font-size:clamp(9px,.85cqw,11px);overflow-wrap:anywhere}
+.plan-exec-action-card>strong{font-weight:600;font-size:clamp(12px,1.5cqw,20px);line-height:1.3;overflow-wrap:anywhere}
+.plan-exec-action-card>small{font-size:clamp(10px,1cqw,13px);color:#abc8d3;overflow-wrap:anywhere}
+.plan-indicator-current{display:flex;flex-direction:column;gap:.35cqw;margin:auto 0 0}
+.plan-indicator-current span,.plan-indicator-compare span{font-size:clamp(10px,1.15cqw,14px);color:#b7cfd9}
+.plan-indicator-current b{font-size:clamp(22px,4cqw,50px);line-height:1.05;color:#8ee0d5;font-weight:680;font-variant-numeric:tabular-nums}
+.plan-indicator-compare{display:grid;grid-template-columns:1fr 1fr;gap:.9cqw;border-top:1px solid #3b5c6c;padding-top:1cqw}
+.plan-indicator-compare b{display:block;font-size:clamp(14px,1.75cqw,22px);color:#f0faff;margin-top:.4cqw;font-weight:600}
+.plan-exec-decisions{gap:1.4cqw;margin:0}
+.plan-exec-decisions .plan-decision{align-items:center;padding:1.3cqw 1.6cqw;background:#123449;border-radius:10px;border-bottom:0}
+.plan-exec-decisions .plan-decision p{font-size:clamp(13px,1.85cqw,23px);font-weight:500;line-height:1.35}
+.plan-exec-decisions .plan-decision span{font-size:clamp(12px,1.4cqw,18px);font-weight:650}
+@media print{.plan-slide-summary,.plan-slide-concept{container-type:inline-size}}

@@ -1,6 +1,6 @@
 /* HACERLO | Narrativa del Plan de cambio.
    Configuración propia de la iniciativa; los datos RDAIM permanecen como fuente única. */
-const PLAN_NARRATIVE_SLIDE_IDS=['portada','concepto','norte','diagnostico','audiencias','acciones','ruta','medicion','decisiones'];
+const PLAN_NARRATIVE_SLIDE_IDS=['portada','concepto','norte','diagnostico','audiencias','analisis','acciones','ruta','medicion','decisiones'];
 const PLAN_NARRATIVE_THEMES=[
  {id:'oceano',label:'Oceánica',note:'Azules profundos · verde agua'},
  {id:'ambar',label:'Cálida',note:'Azul oscuro · ámbar'},
@@ -23,7 +23,9 @@ function planNarrativeConfig(x){
 }
 function planNarrativeValidOrder(order){
  const saved=Array.isArray(order)?order.filter(id=>PLAN_NARRATIVE_SLIDE_IDS.includes(id)&&id!=='portada'):[];
- return ['portada',...new Set([...saved,...PLAN_NARRATIVE_SLIDE_IDS.filter(id=>id!=='portada')])];
+ const merged=[...new Set([...saved,...PLAN_NARRATIVE_SLIDE_IDS.filter(id=>id!=='portada')])];
+ if(!saved.includes('analisis')){const old=merged.indexOf('analisis');if(old>=0)merged.splice(old,1);const actions=merged.indexOf('acciones');merged.splice(actions<0?merged.length:actions,0,'analisis');}
+ return ['portada',...merged];
 }
 function planNarrativeSafeImage(data){
  const s=String(data||'');
@@ -40,14 +42,15 @@ function planNarrativeApply(x,baseSlides){
    ()=>'<p class="plan-cover-sub">'+planExecEsc(c.title)+'</p>');
  }
  if(c.showConcept&&[c.title,c.metaphor,c.message,c.image].some(Boolean)){
+  const phrase=planExecBrief(c.metaphor||c.message,155);
+  const firstSentence=(String(c.message||'').match(/^[\s\S]*?[.!?](?=\s|$)/)||[])[0]||c.message;
+  const supporting=c.metaphor&&c.message&&c.message!==c.metaphor?planExecBrief(firstSentence,115):'';
   byId.set('concepto',{id:'concepto',label:'Concepto',eyebrow:'CONCEPTO RECTOR',
    title:c.title||'El concepto de nuestro cambio',
    html:'<div class="plan-narrative-concept">'+
     '<div class="plan-concept-main">'+
-    '<span class="plan-section-caption">LA HISTORIA QUE DA SENTIDO AL CAMBIO</span>'+
-    '<h3>'+planExecEsc(c.title||x?.name||'Nuestro cambio')+'</h3>'+
-    (c.metaphor?'<div class="plan-concept-metaphor"><strong>Metáfora o analogía</strong><p>'+planExecEsc(c.metaphor)+'</p></div>':'')+
-    (c.message?'<blockquote>'+planExecEsc(c.message)+'</blockquote>':'')+
+    (phrase?'<p class="plan-concept-phrase">'+planExecEsc(phrase)+'</p>':'')+
+    (supporting?'<p class="plan-concept-support">'+planExecEsc(supporting)+'</p>':'')+
     '</div>'+
     (c.image?'<div class="plan-concept-art"><img alt="Concepto visual de la iniciativa" src="'+planExecEsc(c.image)+'"></div>':'')+
     '</div>',mode:'concept'});
@@ -77,7 +80,7 @@ function planNarrativeEditorUI(x){
  const present=planExecMakeSlides(x);
  const rawIds=planNarrativeValidOrder(c.order);
  const labels={portada:'Portada',concepto:'Concepto rector',norte:'Norte del cambio',diagnostico:'Diagnóstico',
-  audiencias:'Audiencias',acciones:'Intervenciones',ruta:'Ruta de ejecución',medicion:'Medición',decisiones:'Decisiones'};
+  audiencias:'Audiencias y comportamientos',analisis:'Análisis',acciones:'Intervenciones',ruta:'Ruta de ejecución',medicion:'Medición',decisiones:'Decisiones'};
  const input=(label,name,value,placeholder,max=140)=>'<label class="plan-narrative-field"><span>'+label+'</span>'+
   '<input name="'+name+'" maxlength="'+max+'" value="'+planExecEsc(value)+'" placeholder="'+placeholder+'"></label>';
  const select='<label class="plan-narrative-field"><span>Identidad visual</span><select name="theme">'+

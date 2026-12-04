@@ -116,89 +116,122 @@ function planExecDecisions(x,result,diagnosis,activities,indicators){
  }
  return points.slice(0,5);
 }
+// Resumen de lectura: no cambia ni vuelve a guardar los datos de la iniciativa.
+function planExecBrief(value,max=150){
+ const s=String(value??'').replace(/\s+/g,' ').trim();
+ if(s.length<=max)return s;
+ const cut=s.slice(0,max-1),space=cut.lastIndexOf(' ');
+ return (space>max*.65?cut.slice(0,space):cut).trimEnd()+'…';
+}
+function planExecBriefText(value,max=150,fallback='Por definir'){
+ return planExecText(planExecBrief(value,max),fallback);
+}
+function planExecSelectionNote(total,shown,label){
+ return total>shown?'<p class="plan-exec-detail">'+(total-shown)+' '+planExecEsc(label)+' adicionales en la iniciativa.</p>':'';
+}
+function planExecFocusCards(rows){
+ return '<div class="plan-focus-grid">'+rows.map(r=>'<article class="plan-focus-card"><span class="plan-section-caption">'+planExecEsc(r.label)+'</span><strong>'+planExecBriefText(r.title,145,r.empty||'Sin registro')+'</strong>'+(r.detail?'<small>'+planExecEsc(planExecBrief(r.detail,110))+'</small>':'')+'</article>').join('')+'</div>';
+}
+function planExecPrioritizeIndicators(rows){
+ const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const picked=[];
+ for(const type of ['resultado','predictiv','gestion']){
+  const row=rows.find(r=>normalize(r.type).includes(type));
+  if(row&&!picked.includes(row))picked.push(row);
+ }
+ for(const row of rows){if(picked.length>=3)break;if(!picked.includes(row))picked.push(row);}
+ return picked.slice(0,3);
+}
+function planExecAnalysis(x){
+ const nodes=Array.isArray(x.nodes)?x.nodes:[],edges=Array.isArray(x.edges)?x.edges:[];
+ const models=Object.values(x.systemDynamicsV1?.models||{}).filter(m=>m&&Array.isArray(m.variables)&&m.variables.length);
+ let loopCount=0,loopNames=[],loopTruncated=false;
+ for(const m of models){
+  if(typeof sdxCycles==='function'){
+   try{const found=sdxCycles(m,30);loopTruncated=loopTruncated||!!found.truncated;for(const loop of found.cycles||[]){
+    loopCount++;const name=m.loopNames?.[loop.id]?.name;
+    if(name)loopNames.push(name);
+   }}catch(e){/* Un modelo anterior puede no tener el formato actual. */}
+  }
+ }
+ const run=(x.modelRuns||[]).filter(r=>r.engine==='abm-v1'&&r.result?.final).slice(-1)[0];
+ const f=run?.result?.final||{},p=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))?planExecNumber(Number(v)*100)+'%':'—';
+ const comparison=run?'Sin intervención: '+p(f.baseline?.mean)+' · Con intervención: '+p(f.intervention?.mean):'';
+ return planExecFocusCards([
+  {label:'Grafo de adopción',title:nodes.length?nodes.length+' nodos · '+edges.length+' conexiones':'Sin grafo registrado',detail:nodes.length?'Relaciones registradas, no efectos demostrados':''},
+  {label:'Pensamiento sistémico',title:models.length?(typeof sdxCycles==='function'?(loopTruncated?'Al menos ':'')+loopCount+' bucles identificados':models.length+' modelos registrados'):'Sin modelo sistémico registrado',detail:loopNames[0]|| (models.length?'Revisar relaciones y palancas en el modelo':'')},
+  {label:'Simulación de agentes',title:run?(run.behavior||'Último experimento'):'Sin simulación registrada',detail:comparison}
+ ])+'<p class="plan-exec-detail">Las conexiones, los bucles y las simulaciones orientan decisiones; no son evidencia de impacto real.</p>';
+}
 function planExecMakeSlides(x){
  if(!x)return [];
  const result=planExecResult(x),objective=planExecObjective(x),diagnosis=planExecDiagnosis(x);
- const audiences=x.audiences||[],activities=planExecActivities(x),indicators=planExecIndicators(x);
+ const audiences=x.audiences||[],behaviors=x.behaviors||[],activities=planExecActivities(x),indicators=planExecIndicators(x);
  const completed=activities.filter(a=>a.status==='Completada').length;
  const active=activities.filter(a=>a.status==='En ejecución').length;
- const hasTarget=result.target!==undefined&&result.target!==null&&String(result.target).trim()!=='';
  const ordered=activities.slice().sort((a,b)=>String(a.start||a.end||'9999').localeCompare(String(b.start||b.end||'9999')));
- const activated=activities.reduce((sum,a)=>sum+a.declared,0);
- const prepared=activities.reduce((sum,a)=>sum+a.prepared,0);
- const laboratory=activities.filter(a=>a.lab).length;
- const titled=(label,text)=>'<div class="plan-section-caption">'+label+'</div><div class="plan-statement">'+text+'</div>';
  const cover='<div class="plan-cover-layout">'+
   '<h2>'+planExecEsc(x.name||'Iniciativa de cambio')+'</h2>'+
   '<p class="plan-cover-sub">Plan de cambio</p></div>';
- const direction='<div class="plan-two-columns">'+
-  '<div class="plan-highlight">'+titled('RESULTADO GLOBAL',planExecText(result.title,'Resultado global no registrado'))+
+ const direction='<div class="plan-exec-direction"><div class="plan-section-caption">RESULTADO GLOBAL</div>'+
+  '<div class="plan-exec-hero-text">'+planExecBriefText(result.title,240,'Resultado global no registrado')+'</div>'+
   '<div class="plan-metric-row">'+planExecMetricCell('Línea base',planExecNumber(result.baseline))+
-  planExecMetricCell('Meta',planExecNumber(result.target))+planExecMetricCell('Fecha objetivo',result.dueDate?planExecDate(result.dueDate):'—')+
-  '</div><div class="plan-small-context">'+planExecText(result.measureType,'Tipo de medición sin definir')+
-  (result.unit?' · '+planExecEsc(result.unit):'')+'</div></div>'+
-  '<div class="plan-column-card">'+titled('COMPORTAMIENTO OBJETIVO',planExecText(objective,'Comportamiento objetivo no registrado'))+
-  '<div class="plan-focus-note">El comportamiento es el puente entre la intervención y el resultado esperado.</div></div></div>';
- const diagnosisBody='<div class="plan-three-grid"><div class="plan-column-card"><div class="plan-section-caption">BARRERAS IDENTIFICADAS</div>'+
-  planExecList(diagnosis.barriers.map(a=>a.label),5)+'</div>'+
-  '<div class="plan-column-card"><div class="plan-section-caption">FACILITADORES</div>'+
-  planExecList(diagnosis.facilitators.map(a=>a.label),5)+'</div>'+
-  '<div class="plan-column-card"><div class="plan-section-caption">HALLAZGOS REGISTRADOS</div>'+
-  (diagnosis.evidence.length?'<div class="plan-evidence">'+diagnosis.evidence.slice(0,3).map(e=>
-   '<div><p>'+planExecEsc(e.text)+'</p>'+(e.source?'<small>'+planExecEsc(e.source)+'</small>':'')+'</div>').join('')+'</div>':
-   planExecEmpty('No se han registrado hallazgos'))+'</div></div>'+
-  '<p class="plan-note">Factores y hallazgos registrados; su clasificación no equivale necesariamente a una causa comprobada.</p>';
- const groupCount=audiences.filter(a=>a.kind==='Grupo').length;
- const audienceBody='<div class="plan-audience-intro">'+
-  planExecKpi(audiences.length,'Audiencias registradas')+planExecKpi((x.audiencePeople||[]).length,'Personas con registro individual')+
-  planExecKpi((x.behaviors||[]).length,'Comportamientos diseñados')+'</div>'+
-  '<div class="plan-section-caption">AUDIENCIAS DEL CAMBIO</div>'+
-  (audiences.length?'<div class="plan-audience-grid">'+audiences.slice(0,8).map(a=>
-   '<div class="plan-audience"><strong>'+planExecEsc(a.name||'Audiencia')+'</strong>'+
-   '<small>'+planExecEsc(a.kind||'Audiencia')+(a.kind==='Grupo'&&a.population?' · '+planExecEsc(a.population)+' registrados en el grupo':'')+
-   '</small></div>').join('')+'</div>'+ (audiences.length>8?'<small class="plan-more">+'+(audiences.length-8)+' audiencias adicionales</small>':''):
-   planExecEmpty('Registra audiencias en Diseño para incorporarlas al plan'))+
-  '<p class="plan-note">Los registros individuales y las poblaciones de grupos son cifras distintas; no se suman como personas únicas.</p>';
- const actionBody='<div class="plan-activity-stats">'+
-  planExecKpi(activities.length,'Acciones')+planExecKpi(active,'En ejecución')+planExecKpi(completed,'Completadas')+'</div>'+
-  (ordered.length?'<div class="plan-action-table"><div class="plan-action-head"><span>ACCIÓN</span><span>RESPONSABLE</span><span>ESTADO</span></div>'+
-  ordered.slice(0,6).map(a=>'<div class="plan-action-line"><div><strong>'+planExecEsc(a.name)+'</strong>'+
-   (a.mechanisms.length?'<small>'+planExecEsc(a.mechanisms.join(' · '))+'</small>':'')+'</div>'+
-   '<span>'+planExecText(a.owner,'Pendiente')+'</span>'+planExecStatus(a.status)+'</div>').join('')+
-   '</div>'+(ordered.length>6?'<small class="plan-more">+'+(ordered.length-6)+' acciones adicionales en Intervenciones</small>':''):
-   planExecEmpty('Aún no se han registrado acciones en Intervenciones'))+
-  '<p class="plan-note">Los estados representan ejecución de acciones, no adopción conductual ni impacto.</p>';
- const routeBody='<div class="plan-two-columns"><div class="plan-column-card"><div class="plan-section-caption">CALENDARIO DE EJECUCIÓN</div>'+
-  planExecAgenda(activities)+'</div><div class="plan-column-card"><div class="plan-section-caption">MECANISMOS VINCULADOS</div>'+
-  '<div class="plan-mechanism-kpis">'+planExecKpi(prepared,'Piezas preparadas')+
-  planExecKpi(activated,'Ejecuciones declaradas')+planExecKpi(laboratory,'Experiencias de laboratorio asignadas')+'</div>'+
-  '<p class="plan-note">Los datos de activación son registros de preparación o ejecución declarada, no pruebas de recepción o cambio de conducta.</p></div></div>';
- const metricBody='<div class="plan-metrics-heading">'+planExecKpi(indicators.length,'Indicadores registrados')+
-  '<div class="plan-metrics-heading-copy">La lectura ejecutiva utiliza la línea base, meta y último valor registrado de cada indicador.</div></div>'+
-  (indicators.length?'<div class="plan-measures"><div class="plan-measures-head"><span>INDICADOR</span><span>BASE</span><span>ACTUAL</span><span>META</span></div>'+
-   indicators.slice(0,6).map(m=>'<div class="plan-measures-row"><span><strong>'+planExecEsc(m.name)+'</strong>'+
-    (m.type?'<small>'+planExecEsc(m.type)+'</small>':'')+'</span>'+
-   '<span>'+planExecNumber(m.baseline)+'</span><span>'+planExecNumber(m.current)+'</span><span>'+planExecNumber(m.target)+'</span></div>').join('')+
-   '</div>'+(indicators.length>6?'<small class="plan-more">+'+(indicators.length-6)+' indicadores adicionales en HACERLO</small>':''):
-   planExecEmpty('No hay indicadores registrados'))+
-  '<p class="plan-note">Los valores se muestran en su unidad original; no se promedian escalas heterogéneas.</p>';
- const decisions=planExecDecisions(x,result,diagnosis,activities,indicators);
- const decisionBody='<div class="plan-decision-card"><div class="plan-section-caption">TEMAS PARA LA CONVERSACIÓN CON LÍDERES</div>'+
-  '<div class="plan-decision-list">'+decisions.map((d,i)=>'<div class="plan-decision"><span>'+String(i+1).padStart(2,'0')+'</span><p>'+planExecEsc(d)+'</p></div>').join('')+
-  '</div><p class="plan-note">Puntos de revisión derivados de registros del plan; no equivalen a acuerdos aprobados por los líderes.</p></div>';
+  planExecMetricCell('Meta',planExecNumber(result.target))+planExecMetricCell('Fecha objetivo',result.dueDate?planExecDate(result.dueDate):'—')+'</div>'+
+  (result.unit?'<small class="plan-exec-detail">'+planExecEsc(result.unit)+'</small>':'')+
+  '<div class="plan-exec-behavior"><span class="plan-section-caption">COMPORTAMIENTO OBJETIVO</span><strong>'+planExecBriefText(objective,220,'Comportamiento objetivo no registrado')+'</strong></div></div>';
+ const diagnosticRows=[
+  ...diagnosis.barriers.map(z=>({label:'Barrera'+(z.dimension?' · '+z.dimension:''),title:z.label})),
+  ...diagnosis.facilitators.map(z=>({label:'Facilitador'+(z.dimension?' · '+z.dimension:''),title:z.label})),
+  ...diagnosis.evidence.map(z=>({label:'Hallazgo registrado',title:z.text,detail:z.source}))
+ ];
+ const chosen=[];
+ for(const prefix of ['Barrera','Facilitador','Hallazgo']){const row=diagnosticRows.find(z=>z.label.startsWith(prefix));if(row)chosen.push(row);}
+ for(const row of diagnosticRows){if(chosen.length>=3)break;if(!chosen.includes(row))chosen.push(row);}
+ const diagnosisBody=(chosen.length?planExecFocusCards(chosen):planExecEmpty('No se han registrado barreras, facilitadores o hallazgos'))+
+  '<p class="plan-exec-detail">Selección de registros por tipo. Las causas aún deben contrastarse.</p>'+
+  planExecSelectionNote(diagnosis.barriers.length+diagnosis.facilitators.length+diagnosis.findingsCount,chosen.length,'registros');
+ const audienceOrder=audiences.slice().sort((a,b)=>Number(b.kind==='Grupo')-Number(a.kind==='Grupo'));
+ const selectedBehaviors=behaviors.slice(0,2).map(b=>String(b.name||b.behavior||'').trim()).filter(Boolean);
+ const audienceBody='<div class="plan-design-grid"><div class="plan-focus-card"><span class="plan-section-caption">AUDIENCIAS · '+audiences.length+'</span>'+
+  (audiences.length?'<div class="plan-exec-list">'+audienceOrder.slice(0,4).map(z=>'<div><strong>'+planExecBriefText(z.name,82,'Audiencia')+'</strong>'+
+  (z.kind==='Grupo'&&z.population?'<small>'+planExecEsc(z.population)+' personas</small>':'')+'</div>').join('')+'</div>':planExecEmpty('Registra audiencias en Diseño'))+
+  planExecSelectionNote(audiences.length,4,'audiencias')+'</div><div class="plan-focus-card"><span class="plan-section-caption">COMPORTAMIENTOS DISEÑADOS</span>'+
+  (selectedBehaviors.length?'<div class="plan-exec-list">'+selectedBehaviors.map(v=>'<div><strong>'+planExecBriefText(v,140)+'</strong></div>').join('')+'</div>':'<strong>'+planExecBriefText(objective,180,'Sin comportamiento definido')+'</strong>')+
+  planExecSelectionNote(behaviors.length,selectedBehaviors.length,'comportamientos')+'</div></div>';
+ const actions=ordered.slice(0,4);
+ const actionBody='<div class="plan-exec-stat-strip">'+planExecKpi(activities.length,'Acciones')+planExecKpi(active,'En ejecución')+planExecKpi(completed,'Completadas')+'</div>'+
+  (actions.length?'<div class="plan-exec-action-grid">'+actions.map(v=>'<article class="plan-exec-action-card"><div class="plan-exec-action-top"><span class="plan-section-caption">'+planExecEsc(planExecBrief(x.actions[v.index]?.dimension||'Acción',38))+'</span>'+planExecStatus(v.status)+'</div>'+
+  '<strong>'+planExecBriefText(v.name,105)+'</strong><small>'+planExecBriefText(v.owner,65,'Responsable por definir')+'</small></article>').join('')+'</div>':planExecEmpty('Aún no se han registrado acciones en Intervenciones'))+
+  planExecSelectionNote(activities.length,actions.length,'acciones');
+ const prepared=activities.reduce((sum,v)=>sum+v.prepared,0),activated=activities.reduce((sum,v)=>sum+v.declared,0),laboratory=activities.filter(v=>v.lab).length;
+ const dated=ordered.filter(v=>v.start||v.end);
+ const routeBody='<div class="plan-design-grid"><div class="plan-focus-card"><span class="plan-section-caption">PRÓXIMAS FECHAS REGISTRADAS</span>'+
+  (dated.length?'<div class="plan-exec-list">'+dated.slice(0,3).map(v=>'<div><small>'+planExecEsc(planExecDate(v.start||v.end))+'</small><strong>'+planExecBriefText(v.name,90)+'</strong></div>').join('')+'</div>':planExecEmpty('No hay acciones programadas con fechas'))+
+  planExecSelectionNote(dated.length,3,'acciones con fecha')+'</div><div class="plan-focus-card"><span class="plan-section-caption">ACTIVACIÓN</span><div class="plan-exec-list">'+
+  '<div><strong>'+prepared+'</strong><small>Piezas preparadas</small></div><div><strong>'+activated+'</strong><small>Ejecuciones declaradas</small></div><div><strong>'+laboratory+'</strong><small>Experiencias de laboratorio asignadas</small></div></div></div></div>'+
+  '<p class="plan-exec-detail">Actividad registrada; no equivale a adopción del cambio.</p>';
+ const selectedIndicators=planExecPrioritizeIndicators(indicators);
+ const metricBody=(selectedIndicators.length?'<div class="plan-focus-grid plan-indicator-grid">'+selectedIndicators.map(v=>'<article class="plan-focus-card"><span class="plan-section-caption">'+planExecEsc(v.type||'Indicador')+'</span>'+
+  '<strong>'+planExecBriefText(v.name,105)+'</strong><div class="plan-indicator-current"><span>Actual</span><b>'+planExecNumber(v.current)+'</b></div>'+
+  '<div class="plan-indicator-compare"><span>Base <b>'+planExecNumber(v.baseline)+'</b></span><span>Meta <b>'+planExecNumber(v.target)+'</b></span></div>'+
+  (v.unit?'<small>'+planExecEsc(planExecBrief(v.unit,60))+'</small>':'')+'</article>').join('')+'</div>':planExecEmpty('No hay indicadores registrados'))+
+  planExecSelectionNote(indicators.length,selectedIndicators.length,'indicadores');
+ const decisions=planExecDecisions(x,result,diagnosis,activities,indicators).slice(0,3);
+ const decisionBody='<div class="plan-decision-list plan-exec-decisions">'+decisions.map((v,i)=>'<div class="plan-decision"><span>'+String(i+1).padStart(2,'0')+'</span><p>'+planExecBriefText(v,170)+'</p></div>').join('')+'</div><p class="plan-exec-detail">Puntos para validar con el equipo; no acuerdos aprobados.</p>';
  return planNarrativeApply(x,[
-  {id:'portada',label:'Portada',eyebrow:'01 · PROPÓSITO',title:'Plan de cambio',html:cover,mode:'cover'},
-  {id:'norte',label:'Norte del cambio',eyebrow:'02 · RESULTADOS',title:'Qué queremos lograr',html:direction},
-  {id:'diagnostico',label:'Diagnóstico',eyebrow:'03 · EVIDENCIA',title:'Qué está influyendo',html:diagnosisBody},
-  {id:'audiencias',label:'Audiencias',eyebrow:'04 · DISEÑO',title:'A quiénes movilizamos',html:audienceBody},
-  {id:'acciones',label:'Intervenciones',eyebrow:'05 · IMPLEMENTACIÓN',title:'Qué vamos a hacer',html:actionBody},
-  {id:'ruta',label:'Ruta de ejecución',eyebrow:'06 · ACTIVACIÓN',title:'Cuándo y cómo actuaremos',html:routeBody},
-  {id:'medicion',label:'Medición',eyebrow:'07 · MEDICIÓN',title:'Cómo conoceremos el avance',html:metricBody},
-  {id:'decisiones',label:'Decisiones',eyebrow:'08 · GOBERNANZA',title:'Qué debemos acordar',html:decisionBody}
+  {id:'portada',label:'Portada',eyebrow:'PROPÓSITO',title:'Plan de cambio',html:cover,mode:'cover'},
+  {id:'norte',label:'Norte del cambio',eyebrow:'RESULTADOS',title:'Qué queremos lograr',html:direction},
+  {id:'diagnostico',label:'Diagnóstico',eyebrow:'RESULTADOS · DIAGNÓSTICO',title:'Qué está influyendo',html:diagnosisBody},
+  {id:'audiencias',label:'Audiencias y comportamientos',eyebrow:'DISEÑO',title:'A quiénes movilizamos',html:audienceBody},
+  {id:'analisis',label:'Análisis',eyebrow:'ANÁLISIS',title:'Qué nos ayuda a decidir',html:planExecAnalysis(x)},
+  {id:'acciones',label:'Intervenciones',eyebrow:'IMPLEMENTACIÓN',title:'Qué vamos a hacer',html:actionBody},
+  {id:'ruta',label:'Ruta de ejecución',eyebrow:'IMPLEMENTACIÓN',title:'Cómo activaremos el cambio',html:routeBody},
+  {id:'medicion',label:'Medición',eyebrow:'MEDICIÓN',title:'Cómo conoceremos el avance',html:metricBody},
+  {id:'decisiones',label:'Decisiones',eyebrow:'PRÓXIMOS PASOS',title:'Qué debemos acordar',html:decisionBody}
  ]);
 }
 function planExecSlideHTML(slide,index,total,options={}){
- return '<article class="plan-slide '+(slide.mode==='cover'?'plan-slide-cover':'')+' plan-theme-'+planExecEsc(slide.planTheme||'oceano')+
+ return '<article class="plan-slide '+(slide.mode==='cover'?'plan-slide-cover':slide.mode==='concept'?'plan-slide-concept':'plan-slide-summary')+' plan-theme-'+planExecEsc(slide.planTheme||'oceano')+
   '" data-plan-slide="'+index+'" aria-label="Diapositiva '+(index+1)+' de '+total+'">'+
   (slide.mode==='cover'?'':'<div class="plan-slide-top"><span class="plan-slide-kicker">'+planExecEsc(slide.eyebrow)+'</span>'+
   '<span class="plan-slide-index">'+String(index+1).padStart(2,'0')+' / '+String(total).padStart(2,'0')+'</span></div>')+
