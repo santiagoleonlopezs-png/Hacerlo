@@ -208,3 +208,13 @@ body.plan-exec-active{overflow:hidden}
 .plan-narrative-concept:not(:has(.plan-concept-art)){grid-template-columns:1fr}
 @media(max-width:800px){.plan-narrative-editor-grid{grid-template-columns:1fr}.plan-order-list{grid-template-columns:1fr}}
 @media(max-width:470px){.plan-narrative-details>summary{align-items:flex-start;flex-direction:column}.plan-narrative-inner{padding:0 14px 16px}.plan-order-item{flex-wrap:wrap}.plan-order-actions{margin-left:auto}}
+
+/* Portada limpia: el arte de la iniciativa es protagonista. */
+.plan-slide-cover .plan-slide-body{display:flex;align-items:center;padding:5% 4.2%}
+.plan-cover-layout{min-height:0;max-width:76%;gap:8px}
+.plan-cover-layout h2{font-size:clamp(26px,3.8vw,56px);font-weight:700;line-height:1.12;letter-spacing:-.8px}
+.plan-cover-sub{font-size:clamp(14px,1.6vw,23px);font-weight:450;margin:4px 0 0;color:#e3eef4}
+.plan-slide-cover:has(.plan-guide-background) .plan-slide-body{align-items:flex-end;padding:4.2%}
+.plan-slide-cover:has(.plan-guide-background) .plan-cover-layout{max-width:52%;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+.plan-slide-cover:has(.plan-guide-background) .plan-cover-layout h2{font-size:clamp(24px,3.4vw,50px)}
+.plan-slide-foot{justify-content:flex-end}
