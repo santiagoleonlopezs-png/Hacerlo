@@ -123,7 +123,7 @@ function eePage(x){
      '</div>':
     eeTab==='responder'?eeResponsePanel(x,s):
     eeTab==='importar'?eeImportPanel(s):
-    eeTab==='resultados'?(eeIsPriority(s)&&typeof prioritySurveyResults==='function'?prioritySurveyResults(x,s):'')+eeResultsAudienceScope(x,s)+eeResults(x,s):eeSharePanel(s)):
+    eeTab==='resultados'?(eeIsPriority(s)&&typeof prioritySurveyResults==='function'?prioritySurveyResults(x,s):'')+eeResponseManagement(x,s)+eeResultsAudienceScope(x,s)+eeResults(x,s):eeSharePanel(s)):
     '<section class="panel empty"><h2>Empieza con un instrumento</h2>'+
       '<p>Carga un archivo Excel o crea una encuesta SENTIR, NPS, CNPS, Conocimiento o Libre.</p></section>';
  return '<section class="panel ee-hero"><div class="flex" style="justify-content:space-between">'+
@@ -281,6 +281,49 @@ function eeIntegrate(x,s){
  x.changeCapacityInputs=EE.simulation(x);if(eeIsPriority(s)&&typeof priorityApplySummary==='function')priorityApplySummary(x);s.syncedAt=stamp;
 }
 function eeResults(x,s){if(!eeFilter.wave)return eeEvolutionResults(x,s);const a=EE.summarize(s,eeFilter),waves=[...new Set(s.responses.map(r=>r.wave))];return `<section class="panel"><div class="flex" style="justify-content:space-between"><h3>Resultados · ${a.n} respuestas</h3><div class="flex"><button class="secondary" onclick="eeExportResponses()">↓ Respuestas CSV</button><button class="secondary" onclick="eeExportSummary()">↓ Resultados JSON</button></div></div><div class="grid"><label>Momento / categoría<select onchange="eeFilter.wave=this.value;render()"><option value="">Todos los momentos / categorías</option>${eeOptions(waves,eeFilter.wave)}</select></label><label>Audiencia de la respuesta<select ${!eeHasResponseAudiences(s)?'disabled ':''}onchange="eeFilter.audienceId=this.value;render()">${eeResultAudienceOptions(x,s)}</select></label></div><details class="ee-results-group" open><summary>Resultados, distribuciones y gráficos</summary>${eeDetailedPanel(x,s)}</details><details><summary>Resumen original del instrumento y comparación temporal</summary><div class="ee-metrics">${a.metrics.map(m=>`<article class="ee-metric"><span>${safe(m.label)}</span><strong>${m.value??'—'}<small>${m.unit}</small></strong><small>n = ${m.n} · ${m.direction==='lower'?'Mayor = más desgaste':'Mayor = más favorable'}</small>${m.unit==='puntos'?`<small>Promotores ${m.promoters} · Pasivos ${m.passives} · Detractores ${m.detractors}</small>`:`<div class="bar"><span style="width:${m.value??0}%;${m.direction==='lower'?'background:#efac73':''}"></span></div>`}</article>`).join('')||'<p>Esta encuesta recoge experiencias cualitativas.</p>'}</div></details>${eeDistributionSelector(s)}<details><summary>Cómo calculamos los resultados</summary><p class="muted">No se imputan respuestas faltantes. En los niveles nuevos cada participante tiene igual peso. El resumen original conserva su cálculo por ítem respondido, por compatibilidad con mediciones previas. Conocimiento = porcentaje de aciertos. NPS/CNPS: 9–10 promotores, 7–8 pasivos, 0–6 detractores; rango −100 a 100.</p></details><div class="flex"><button class="secondary" onclick="go('Diagnóstico')">Ver Diagnóstico</button><button class="secondary" onclick="go('Indicadores')">Ver Indicadores</button><button class="secondary" onclick="eeExportSimulation()">↓ Entradas para simulación</button></div></section>`;}
+let eeResponseManagerSurvey='',eeResponseManagerOpen=false,eeResponseManagerLimit=20,eeDeletingResponse=false;
+function eeResponseManagement(x,s){
+ if(eeResponseManagerSurvey!==s.id){eeResponseManagerSurvey=s.id;eeResponseManagerOpen=false;eeResponseManagerLimit=20;}
+ const rows=s.responses.map((r,i)=>({r,i})).reverse().slice(0,eeResponseManagerLimit),fields=eeSegmentExportFields(s);
+ return '<section class="panel ee-manage-responses"><details '+(eeResponseManagerOpen?'open':'')+' ontoggle="eeResponseManagerOpen=this.open"><summary>Gestionar respuestas <small>· '+s.responses.length+'</small></summary><p class="muted">Consulta o elimina una respuesta de prueba sin cambiar el instrumento, sus preguntas ni su enlace.</p>'+
+ (rows.length?'<div class="ee-response-manager-list">'+rows.map(({r,i})=>{
+  const d=new Date(r.date),date=Number.isFinite(d.getTime())?d.toLocaleString('es-CO',{timeZone:'America/Bogota',dateStyle:'medium',timeStyle:'short'}):'Sin fecha';
+  const scope=[r.wave,x.audiences?.find(a=>String(a.id)===String(r.audienceId))?.name,...fields.map(f=>r.segments?.[f.key])].filter(Boolean);
+  return '<article class="ee-response-manager-row"><details><summary>Respuesta '+(i+1)+' <small>· '+safe(date)+'</small></summary><p class="muted">'+safe([r.source==='public'?'Enlace público':r.source==='import'?'Importada':'Captura interna',...scope].join(' · '))+'</p>'+
+   (r.respondent?'<p>Identificación: '+safe(r.respondent)+'</p>':'')+
+   '<dl>'+fields.filter(f=>r.segments?.[f.key]).map(f=>'<dt>'+safe(f.label)+'</dt><dd>'+safe(r.segments[f.key])+'</dd>').join('')+
+   s.questions.map(q=>'<dt>'+safe(q.label)+'</dt><dd>'+safe(r.answers?.[q.id]??'Sin respuesta')+'</dd>').join('')+'</dl></details>'+
+   '<button type="button" class="secondary ee-response-delete" data-response-id="'+safe(r.id)+'" onclick="eeDeleteResponse(this.dataset.responseId)" '+(eeDeletingResponse?'disabled':'')+'>Eliminar respuesta</button></article>';
+ }).join('')+'</div>':'<p class="muted">Este instrumento no tiene respuestas registradas.</p>')+
+ (s.responses.length>rows.length?'<button type="button" class="secondary" onclick="eeResponseManagerLimit+=20;eeResponseManagerOpen=true;render()">Ver más respuestas</button>':'')+'</details></section>';
+}
+function eeRemoveResponseLocal(x,s,id){
+ const key='ee:'+s.id+':text:'+id+':';
+ s.responses=s.responses.filter(r=>String(r.id)!==String(id));
+ x.diagnosisFindings=(x.diagnosisFindings||[]).filter(f=>!(f.surveyId===s.id&&String(f.sourceKey||'').startsWith(key)));
+}
+async function eeDeleteResponse(id){
+ const x=current(),s=eeSurvey(),r=s?.responses.find(v=>String(v.id)===String(id));
+ if(!x||!r||eeDeletingResponse)return;
+ if(eePulling)return eeMsg('Se están sincronizando las respuestas. Vuelve a intentar cuando termine.',true);
+ if(typeof cloudReady==='undefined'||!cloudReady||!cloudOrgId)return eeMsg('Conéctate a HACERLO antes de eliminar una respuesta.',true);
+ if(!confirm('¿Eliminar esta respuesta de «'+s.title+'» de forma permanente? Se recalcularán los resultados. Las demás respuestas, las preguntas y el enlace se conservarán.'))return;
+ eeDeletingResponse=true;
+ try{
+  const {data:allowed,error:permissionError}=await sb.rpc('can_edit_org',{p_org:cloudOrgId});
+  if(permissionError||allowed!==true)throw Error('No tienes permiso para eliminar respuestas de esta organización.');
+  if(r.source==='public'){
+   if(!s.publication?.id)throw Error('No se encontró la publicación de esta respuesta.');
+   const {data:removed,error}=await sb.from('ee_submissions').delete().eq('publication_id',s.publication.id).eq('id',r.id).select('id');
+   if(error)throw Error(error.message);
+   if(removed?.length!==1)throw Error('No se pudo confirmar la eliminación en el servidor. Actualiza las respuestas y revisa tus permisos.');
+  }
+  eeRemoveResponseLocal(x,s,r.id);eeIntegrate(x,s);save();
+  if(current()?.id===x.id&&eeSurvey()?.id===s.id){eeResponseManagerOpen=true;eeDeletingResponse=false;render();eeMsg('Respuesta eliminada. Resultados recalculados.');}
+  if(typeof eeVerifySave==='function')await eeVerifySave('Eliminación de respuesta',s.id);
+ }catch(err){eeMsg('No se pudo eliminar la respuesta: '+err.message,true);}
+ finally{eeDeletingResponse=false;}
+}
 function eeFilteredResponses(s){return s.responses.filter(r=>(!eeFilter.wave||r.wave===eeFilter.wave)&&(!eeFilter.audienceId||r.audienceId===eeFilter.audienceId));}
 function eeExportResponses(){const s=eeSurvey(),fields=eeSegmentExportFields(s),keys=['response_id','fecha','codigo','audiencia_id','ola','importado_el','lote_importacion',...fields.map(f=>f.key.startsWith('extra_')?'segmento: '+f.label:f.key),...s.questions.map(q=>q.id)];eeDownload('respuestas-'+s.id+'.csv',EE.csv([keys,...eeFilteredResponses(s).map(r=>[r.id,r.date,r.respondent,r.audienceId,r.wave,r.importedAt||'',r.importBatchId||'',...fields.map(f=>r.segments?.[f.key]||''),...s.questions.map(q=>r.answers[q.id]??'')])]),'text/csv;charset=utf-8');}
 function eeExportSummary(){const s=eeSurvey();eeDownload('resultados-'+s.id+'.json',JSON.stringify({initiativeId:current().id,surveyId:s.id,version:s.version,filters:eeFilter,analysisAudienceIds:s.analysisAudienceIds??null,readingScale:eeBalanceRanges(),evolution:EE.evolution(s,eeFilter.audienceId),linkedSurveys:eeChainMembers(current(),s).map(z=>({id:z.id,title:z.title,moment:eeChainMoment(z)})),importHistory:s.importHistory||[],...EE.summarize(s,eeFilter),detailed:EE.detailed(s,eeFilter),composition:EE.composition(s,eeFilter)},null,2),'application/json');}
@@ -438,9 +481,23 @@ async function eePublish(){
 async function eeCopyLink(button){const input=button?.closest('.ee-share-link')?.querySelector('input');if(!input)return;try{await navigator.clipboard.writeText(input.value);eeMsg('Enlace de aplicación copiado.');}catch{input.select();eeMsg('Selecciona y copia el enlace.');}}
 async function eeRevoke(){const s=eeSurvey();if(!s.publication)return;try{const token=EE.uid();const {error}=await sb.from('ee_publications').update({active:false,token}).eq('id',s.publication.id);if(error)throw error;s.publication.token=token;s.publication.revoked=true;save();render();eeMsg('Enlace revocado. Todas las respuestas se conservan y pueden recuperarse.');}catch(e){eeMsg(e.message,true);}}
 let eePulling=false;
-async function eePull(quiet=false){const s=eeSurvey(),x=current();if(!s?.publication||eePulling)return;eePulling=true;try{const seen=new Set(s.responses.map(r=>r.id)),rows=[];let start=0;while(true){const {data,error}=await sb.from('ee_submissions').select('id,answers,respondent,created_at,audience_id,wave').eq('publication_id',s.publication.id).order('created_at').order('id').range(start,start+499);if(error)throw error;rows.push(...data);if(data.length<500)break;start+=500;if(start>=100000)throw Error('Más de 100000 respuestas: exporta desde Supabase por lotes.');}
- if(!EE.init(x).some(z=>z.id===s.id))return;let added=0,rejected=0;for(const r of rows){if(seen.has(r.id))continue;const v=EE.validateResponse(s,r.answers);if(v.errors.length){rejected++;continue;}s.responses.push({id:r.id,date:r.created_at,respondent:r.respondent||'',audienceId:r.audience_id||'',wave:r.wave||s.wave,answers:v.answers,segments:eeSegmentValues(r.answers),source:'public'});seen.add(r.id);added++;}
- if(added){eeIntegrate(x,s);save();}if(current()?.id===x.id&&eeSurvey()?.id===s.id&&(!quiet||added||rejected)){render();if(!quiet||added||rejected)eeMsg(`${added} respuestas nuevas · ${rejected} inválidas. ${quiet?'Actualización automática.':''}`);}
+async function eePull(quiet=false){const s=eeSurvey(),x=current();if(!s?.publication||eePulling||eeDeletingResponse)return;eePulling=true;try{const seen=new Set(s.responses.map(r=>r.id)),rows=[];let start=0;while(true){const {data,error}=await sb.from('ee_submissions').select('id,answers,respondent,created_at,audience_id,wave').eq('publication_id',s.publication.id).order('created_at').order('id').range(start,start+499);if(error)throw error;rows.push(...data);if(data.length<500)break;start+=500;if(start>=100000)throw Error('Más de 100000 respuestas: exporta desde Supabase por lotes.');}
+ if(!EE.init(x).some(z=>z.id===s.id))return;let added=0,rejected=0,removed=0;
+ // Reconciliar registros públicos eliminados desde otra sesión, sin tocar capturas internas ni importadas.
+ const live=new Set(rows.map(r=>String(r.id))),missing=s.responses.filter(r=>r.source==='public'&&!live.has(String(r.id)));
+ if(missing.length){
+  const {data:pub,error:pubError}=await sb.from('ee_publications').select('id').eq('id',s.publication.id).maybeSingle();
+  if(!pubError&&pub?.id){
+   for(let offset=0;offset<missing.length;offset+=100){
+    const batch=missing.slice(offset,offset+100),{data:stillPresent,error:checkError}=await sb.from('ee_submissions').select('id').eq('publication_id',s.publication.id).in('id',batch.map(r=>r.id));
+    if(checkError||!Array.isArray(stillPresent))continue;
+    const present=new Set(stillPresent.map(r=>String(r.id)));
+    for(const r of batch)if(!present.has(String(r.id))){eeRemoveResponseLocal(x,s,r.id);removed++;}
+   }
+  }
+ }
+ for(const r of rows){if(seen.has(r.id))continue;const v=EE.validateResponse(s,r.answers);if(v.errors.length){rejected++;continue;}s.responses.push({id:r.id,date:r.created_at,respondent:r.respondent||'',audienceId:r.audience_id||'',wave:r.wave||s.wave,answers:v.answers,segments:eeSegmentValues(r.answers),source:'public'});seen.add(r.id);added++;}
+ if(added||removed){eeIntegrate(x,s);save();}if(current()?.id===x.id&&eeSurvey()?.id===s.id&&(!quiet||added||rejected||removed)){render();if(!quiet||added||rejected||removed)eeMsg(`${added} respuestas nuevas · ${rejected} inválidas${removed?' · '+removed+' eliminadas':''}. ${quiet?'Actualización automática.':''}`);}
  }catch(e){if(!quiet)eeMsg('No se pudieron recuperar respuestas: '+e.message,true);}finally{eePulling=false;}}
 
 function eeWaveComparison(s){

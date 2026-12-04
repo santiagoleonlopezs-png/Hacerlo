@@ -140,3 +140,15 @@ assert.ok(read('src/modules/encuestas/responder.js').includes('type="hidden" nam
 assert.ok(!read('src/modules/encuestas/responder.js').includes('<details><summary>Sobre esta medición'),'No mostrar desplegable innecesario');
 
 console.log('Encuestas: 10 preguntas Excel, programación, 4 olas, selección múltiple y compatibilidad OK.');
+
+// Eliminar una sola respuesta conserva banco, configuración, enlace y demás respuestas.
+const deletionSurvey={...survey,responses:[{id:'test-one',answers:{nps:10}},{id:'real-two',answers:{nps:8}}],publication:{id:'pub-test'},questions:[{id:'nps',type:'nps',min:0,max:10,label:'NPS'}]};
+const deletionInitiative={diagnosisFindings:[{surveyId:deletionSurvey.id,sourceKey:'ee:'+deletionSurvey.id+':text:test-one:nps'},{surveyId:deletionSurvey.id,sourceKey:'ee:'+deletionSurvey.id+':text:real-two:nps'},{surveyId:'other',sourceKey:'manual'}]};
+assert.match(ctx.eeResponseManagement(deletionInitiative,deletionSurvey),/Gestionar respuestas/);
+ctx.eeRemoveResponseLocal(deletionInitiative,deletionSurvey,'test-one');
+assert.equal(deletionSurvey.responses.length,1);
+assert.equal(deletionSurvey.responses[0].id,'real-two');
+assert.equal(deletionSurvey.publication.id,'pub-test');
+assert.equal(deletionSurvey.questions.length,1);
+assert.equal(deletionInitiative.diagnosisFindings.length,2);
+assert.match(read('src/modules/encuestas/encuestas.js'),/\.delete\(\)\.eq\('publication_id',s\.publication\.id\)\.eq\('id',r\.id\)/,'Eliminación pública acotada a una publicación y respuesta');

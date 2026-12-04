@@ -526,3 +526,6 @@
 
 /* Texto de ayuda neutro hasta elegir un segmento. */
 .ee-public-meta select.ee-segment-select:invalid,.ee-response-meta select.ee-segment-select:invalid{color:#8b98a5}.ee-public-meta select.ee-segment-select,.ee-response-meta select.ee-segment-select{color-scheme:dark}.ee-segment-select option{color:#e5eff7;background-color:#102637}.ee-segment-select option[value=""]{color:#8b98a5}
+
+/* Gestión individual de respuestas */
+.ee-manage-responses summary{cursor:pointer}.ee-manage-responses>details>summary{font-weight:500}.ee-manage-responses summary small{font-weight:400;opacity:.8}.ee-response-manager-list{display:grid;gap:8px;margin:12px 0}.ee-response-manager-row{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #31576e;border-radius:10px}.ee-response-manager-row>details{flex:1;min-width:0}.ee-response-manager-row dt{font-size:12px;color:#afc9d8;margin-top:12px}.ee-response-manager-row dd{margin:4px 0;overflow-wrap:anywhere}.ee-response-delete{color:#f1a2a2!important;border-color:#9e5e64!important;white-space:nowrap}@media(max-width:580px){.ee-response-manager-row{flex-direction:column}.ee-response-delete{align-self:flex-end}}
