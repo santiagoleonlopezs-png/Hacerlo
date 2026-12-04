@@ -76,7 +76,7 @@ assert.doesNotMatch(resultHTML,/Fábrica del Comportamiento/);
 const empty={name:'Plan & <ideas>',actions:[],audiences:[],indicators:[],behaviors:[]};
 const emptyBefore=JSON.stringify(empty);
 const missing=c.planExecMakeSlides(empty);
-assert.equal(missing.length,8);
+assert.equal(missing.length,9);
 assert.match(missing[1].html,/Resultado global no registrado/);
 assert.match(missing[5].html,/Aún no se han registrado acciones/);
 assert.match(missing[7].html,/No hay indicadores registrados/);
