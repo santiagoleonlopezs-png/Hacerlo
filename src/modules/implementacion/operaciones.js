@@ -91,19 +91,52 @@ function addBehavior(e){
  }
  behaviorDesignFormOpen=false;save();render();
 }
-function removeBehavior(i){if(confirm('¿Eliminar este comportamiento? Los indicadores ya creados se conservarán.')){let x=current(),b=x.behaviors[i];linkBehaviorIndicators(x,b,[]);x.behaviors.splice(i,1);save();render()}}
+function removeBehavior(i){if(confirm('¿Eliminar este comportamiento? Los indicadores ya creados se conservarán.')){let x=current(),b=x.behaviors[i];linkBehaviorIndicators(x,b,[]);for(const a of x.actions||[]){if(Array.isArray(a.behaviorIds))a.behaviorIds=a.behaviorIds.filter(id=>String(id)!==String(b.id));}x.behaviors.splice(i,1);save();render()}}
 function addSystemVariable(e){e.preventDefault();current().systemVariables.push(Object.fromEntries(new FormData(e.target)));save();render()}
 function addSystemLink(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));if(z.from===z.to)return alert('Elige dos variables diferentes');current().systemLinks.push({from:Number(z.from),to:Number(z.to),sign:Number(z.sign),delay:!!z.delay,evidence:z.evidence});save();render()}
 function setNote(v){let x=current();x.notes=x.notes||{};x.notes[phase]=v;save()}function xPhase(){current().phase=phase;save();render()}function setDim(d,v){current().dimensions[d]=Number(v);save();render()}
-function addIndicator(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));z.history=z.value!==''?[{date:new Date().toISOString(),value:Number(z.value)}]:[];current().indicators.push(z);save();render()}function updateIndicator(i,v){let z=current().indicators[i];z.value=v;z.history=z.history||[];if(v!=='')z.history.push({date:new Date().toISOString(),value:Number(v)});save();render()}function addAction(e){
+function addIndicator(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));z.history=z.value!==''?[{date:new Date().toISOString(),value:Number(z.value)}]:[];current().indicators.push(z);save();render()}function updateIndicator(i,v){let z=current().indicators[i];z.value=v;z.history=z.history||[];if(v!=='')z.history.push({date:new Date().toISOString(),value:Number(v)});save();render()}
+// Vínculos opcionales de una acción: solo registros de la iniciativa activa.
+function actionLinkRecords(x,key){
+ if(key==='behaviorIds')ensureBehaviorIds(x);
+ return (key==='audienceIds'?x.audiences||[]:x.behaviors||[]).filter(r=>r.id!=null&&String(r.id)!=='');
+}
+function actionLinkIds(x,key,ids){
+ const valid=new Set(actionLinkRecords(x,key).map(r=>String(r.id)));
+ return [...new Set((Array.isArray(ids)?ids:[]).map(String))].filter(id=>valid.has(id));
+}
+function actionLinksEditor(x){
+ const group=(key,label,empty)=>'<div><p><strong>'+label+'</strong></p><div class="association-options">'+(actionLinkRecords(x,key).map(r=>'<label><input type="checkbox" name="'+key+'" value="'+safe(r.id)+'" onchange="actionLinksRefresh(this.form)"><span>'+safe(r.name||'Sin nombre')+'</span></label>').join('')||'<p class="muted">'+empty+'</p>')+'</div></div>';
+ return '<details class="association-picker" data-action-links><summary>Audiencias y comportamientos vinculados (opcional)</summary><div class="grid">'+group('audienceIds','Audiencias','Aún no hay audiencias registradas.')+group('behaviorIds','Comportamientos','Aún no hay comportamientos diseñados.')+'</div><p class="muted">Selecciona uno o varios de cada tipo, o deja ambos sin selección.</p></details>';
+}
+function actionLinksRefresh(form){
+ const panel=form?.querySelector('[data-action-links]');if(!panel)return;
+ const audiences=panel.querySelectorAll('input[name="audienceIds"]:checked').length,behaviors=panel.querySelectorAll('input[name="behaviorIds"]:checked').length;
+ panel.querySelector('summary').textContent='Audiencias y comportamientos vinculados (opcional)'+(audiences||behaviors?' · '+audiences+' audiencias / '+behaviors+' comportamientos':'');
+}
+function actionLinksSet(form,action){
+ const panel=form?.querySelector?.('[data-action-links]');if(!panel)return;
+ for(const key of ['audienceIds','behaviorIds']){
+  const ids=new Set(actionLinkIds(current(),key,action?.[key]));
+  panel.querySelectorAll('input[name="'+key+'"]').forEach(input=>{input.checked=ids.has(String(input.value));});
+ }
+ panel.open=false;
+ actionLinksRefresh(form);
+}
+
+function addAction(e){
  e.preventDefault();
  const x=current(),f=e.target;
  if(!x||!f)return;
- const z=Object.fromEntries(new FormData(f));
+ const fd=new FormData(f),z=Object.fromEntries(fd);
  const rawIndex=String(z.editIndex??'').trim();
  delete z.editIndex; // El índice de edición es estado de UI, no un dato de la acción.
  // Un registro de acción, múltiples mecanismos vinculados.
  const existing=rawIndex!==''?x.actions?.[Number(rawIndex)]:null;
+ if(f.querySelector?.('[data-action-links]')){
+  z.audienceIds=actionLinkIds(x,'audienceIds',fd.getAll('audienceIds'));
+  z.behaviorIds=actionLinkIds(x,'behaviorIds',fd.getAll('behaviorIds'));
+ }
  delete z.mechanisms;
  z.mechanisms=typeof actionMechanismsRead==='function'?actionMechanismsRead(f,existing):Array.isArray(existing?.mechanisms)?existing.mechanisms:['ninguno'];
  z.name=String(z.name||'').trim();
@@ -132,6 +165,7 @@ function editAction(i){
    if(control)control.value=String(action[field]??'');
  }
  if(typeof actionMechanismsSet==='function')actionMechanismsSet(f,action);
+ actionLinksSet(f,action);
  const title=document.getElementById('action-form-title');
  if(title)title.textContent='Editar acción';
  const submit=document.getElementById('action-submit');
@@ -146,6 +180,7 @@ function cancelActionEdit(){
  if(!f)return;
  f.reset();
  if(typeof actionMechanismsSet==='function')actionMechanismsSet(f,null);
+ actionLinksSet(f,null);
  f.elements.namedItem('editIndex').value='';
  const title=document.getElementById('action-form-title');
  if(title)title.textContent='Nueva acción';
