@@ -35,18 +35,9 @@ function planNarrativeApply(x,baseSlides){
  const c=planNarrativeConfig(x);
  const byId=new Map(baseSlides.map(s=>[s.id,s]));
  const cover=byId.get('portada');
- if(cover&&(c.title||c.metaphor||c.message)){
-  const legacy=cover.html;
-  // La narrativa personaliza la portada; el resultado original sigue disponible en la diapositiva de resultados.
-  cover.html=legacy
-   .replace(/<p class="plan-cover-sub">[\s\S]*?<\/p>/,
-    '<p class="plan-cover-sub">'+(c.title?planExecEsc(c.title):'Plan ejecutivo de cambio comportamental')+'</p>')
-   .replace('<div class="plan-cover-rule"></div>',
-    (c.metaphor?'<p class="plan-cover-metaphor">'+planExecEsc(c.metaphor)+'</p>':'')+
-    '<div class="plan-cover-rule"></div>')
-   .replace('<div class="plan-cover-bottom">',
-    (c.message?'<div class="plan-cover-message">'+planExecEsc(c.message)+'</div>':'')+
-    '<div class="plan-cover-bottom">');
+ if(cover&&c.title){
+  cover.html=cover.html.replace(/<p class="plan-cover-sub">[\s\S]*?<\/p>/,
+   ()=>'<p class="plan-cover-sub">'+planExecEsc(c.title)+'</p>');
  }
  if(c.showConcept&&[c.title,c.metaphor,c.message,c.image].some(Boolean)){
   byId.set('concepto',{id:'concepto',label:'Concepto',eyebrow:'CONCEPTO RECTOR',
@@ -69,7 +60,7 @@ function planNarrativeApply(x,baseSlides){
 function planNarrativeSlideBackground(slide){
  const image=planNarrativeSafeImage(slide?.planGuideImage);
  if(!image||slide.id!=='portada')return '';
- return '<div class="plan-guide-background" aria-hidden="true" style="background-image:linear-gradient(90deg,rgba(5,24,38,.91),rgba(5,24,38,.54)),url(&quot;'+
+ return '<div class="plan-guide-background" aria-hidden="true" style="background-image:radial-gradient(ellipse at 0% 100%,rgba(5,24,38,.94) 0%,rgba(5,24,38,.78) 23%,rgba(5,24,38,.16) 53%,transparent 72%),url(&quot;'+
  planExecEsc(image)+'&quot;)"></div>';
 }
 function planNarrativeImageUI(c){
