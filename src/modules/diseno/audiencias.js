@@ -110,6 +110,7 @@ function deleteAudienceV23(id){
   person.audienceId=primary||'';person.additionalAudienceIds=rest;
  }
  (x.behaviors||[]).forEach(b=>{if(Array.isArray(b.audienceIds))b.audienceIds=b.audienceIds.filter(aid=>aid!==id)});
+ for(const action of x.actions||[]){if(Array.isArray(action.audienceIds))action.audienceIds=action.audienceIds.filter(aid=>String(aid)!==String(id));}
  if(audienceEditing===id)audienceEditing=null;if(audienceSelected===id)audienceSelected=null;
  save();render();
 }
