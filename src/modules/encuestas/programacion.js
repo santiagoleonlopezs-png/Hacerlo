@@ -93,7 +93,7 @@ function eeRemoveSegmentField(button){
 }
 function eeSegmentInputs(s){
  const fields=eeSegmentQuestions(s);if(!fields.length)return '';
- return '<div class="ee-response-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos nos ayudarán a comprender mejor las experiencias de cada grupo y a orientar las acciones de mejora.</small></div>'+fields.map(q=>'<label>'+safe(q.label)+'<select class="ee-segment-select" name="'+safe(q.id)+'" required><option value="" disabled selected hidden>Selecciona una opción</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
+ return '<div class="ee-response-meta"><div class="ee-segment-heading"><span>Respuesta anónima · segmentada</span><small>Estos datos nos ayudarán a comprender mejor las experiencias de cada grupo y a orientar las acciones.</small></div>'+fields.map(q=>'<label>'+safe(q.label)+'<select class="ee-segment-select" name="'+safe(q.id)+'" required><option value="" disabled selected hidden>Selecciona una opción</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
 }
 function eeIdentityControls(form){
  const mode=form?.elements?.namedItem('anonymous')?.value;
