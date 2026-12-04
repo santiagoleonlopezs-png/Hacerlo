@@ -123,7 +123,19 @@ assert.ok(publicResponder.includes('Al enviar tus respuestas, aceptas que se uti
 assert.ok(publicResponder.includes('aria-describedby="ee-submit-notice"'));
 assert.ok(!publicResponder.includes('Acepto enviar mis respuestas'),'No se requiere marcar una casilla adicional');
 assert.match(read('src/modules/encuestas/responder.js'),/ee-choice-option/,'Formulario público presenta las opciones');
-assert.ok(read('index.html').includes('programacion.js?v=2.38.0'),'Módulo cargado en la plataforma');
+assert.match(read('index.html'),/src="src\/modules\/encuestas\/programacion\.js\?v=\d+\.\d+\.\d+"/,'Módulo cargado en la plataforma con versión de caché');
+const segmented={...survey,anonymous:true,segmentedIdentity:true,segmentOptions:{vicepresidencia:['Tecnología'],direccion:['Operaciones'],['extra_'+'a'.repeat(32)]:['Medellín']},extraSegmentFields:[{key:'extra_'+'a'.repeat(32),label:'Sede'}]};
+const segmentedSnapshot=ctx.eePublicSnapshot(segmented);
+const segmentQuestions=segmentedSnapshot.questions.filter(q=>q.segmentField);
+assert.equal(segmentQuestions.length,3,'Dos campos base y uno adicional');
+assert.equal(segmentedSnapshot.anonymous,true);
+assert.ok(segmentQuestions.every(q=>q.required&&q.options.includes('Prefiero no responder')),'Cada campo exige una elección y admite abstención');
+assert.equal(segmented.questions.length,10,'Segmentación no modifica el banco CNPS');
+const capture=ctx.eeSegmentInputs(segmented);
+assert.match(capture,/disabled selected hidden>Selecciona una opción/,'Sin respuesta preseleccionada');
+assert.match(capture,/class="ee-segment-select"/,'Placeholder con estilo de segmentación');
+assert.ok(publicResponder.includes('No solicitamos datos de identificación personal.'),'Texto público de anonimato acordado');
+assert.equal(ctx.eePublicSnapshot({...segmented,segmentedIdentity:false}).questions.filter(q=>q.segmentField).length,0,'Sin segmentación cuando está desactivada');
 assert.ok(read('src/modules/encuestas/responder.js').includes('type="hidden" name="_audienceId"'),'La audiencia no se pregunta al usuario');
 assert.ok(!read('src/modules/encuestas/responder.js').includes('<details><summary>Sobre esta medición'),'No mostrar desplegable innecesario');
 
