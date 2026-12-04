@@ -1,7 +1,7 @@
 /* HACERLO: narrativa visual y orden del plan con datos existentes */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8'),html=read('index.html');
-assert.match(html,/plan-narrativa\.js\?v=1\.0\.0/);
+assert.match(html,/plan-narrativa\.js\?v=1\.1\.0/);
 assert.ok(html.indexOf('plan-ejecutivo.js')<html.indexOf('plan-narrativa.js'));
 const ctx={console,Date,Number,Math,hcxHero:()=>'<header>HACERLO</header>'};
 vm.createContext(ctx);
@@ -31,7 +31,8 @@ assert.equal(slides.length,9);
 assert.equal(slides[0].id,'portada');
 assert.equal(slides[1].id,'concepto');
 assert.match(slides[0].html,/Tejiendo una cultura de acuerdos/);
-assert.match(slides[0].html,/Cada hilo construye/);
+assert.doesNotMatch(slides[0].html,/Cada hilo construye|Cada conversación fortalece/);
+assert.match(slides[1].html,/Cada hilo construye/);
 assert.match(slides[1].html,/Cada conversación fortalece/);
 assert.equal(slides[2].id,'norte');
 assert.equal(slides[0].planTheme,'ambar');
@@ -59,7 +60,8 @@ ctx.planNarrativeSetValue({title:attack,metaphor:'<script>bad()</script>'},'test
 slides=ctx.planExecMakeSlides(x);
 assert.doesNotMatch(slides[1].html,/<img src=x/);
 assert.match(slides[1].html,/&lt;img src=x/);
-assert.match(slides[0].html,/&lt;script&gt;/);
+assert.doesNotMatch(slides[0].html,/&lt;script&gt;/);
+assert.match(slides[1].html,/&lt;script&gt;/);
 assert.equal(JSON.stringify(x.globalResult),raw);
 assert.equal(ctx.planNarrativeSafeImage('data:image/svg+xml;base64,PHN2Zz4='),'');
 assert.equal(ctx.planNarrativeSafeImage('javascript:alert(1)'),'');
