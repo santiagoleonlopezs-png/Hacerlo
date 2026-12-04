@@ -152,3 +152,14 @@ assert.equal(deletionSurvey.publication.id,'pub-test');
 assert.equal(deletionSurvey.questions.length,1);
 assert.equal(deletionInitiative.diagnosisFindings.length,2);
 assert.match(read('src/modules/encuestas/encuestas.js'),/\.delete\(\)\.eq\('publication_id',s\.publication\.id\)\.eq\('id',r\.id\)/,'Eliminación pública acotada a una publicación y respuesta');
+
+// Comparación agregada por segmento, misma fórmula NPS, sin modificar los registros.
+const segmentTest={...segmented,questions:[{id:'nps',label:'NPS',type:'nps',min:0,max:10,required:true}],responses:[...Array.from({length:5},(_,i)=>({id:'a'+i,wave:'Antes',answers:{nps:10},segments:{vicepresidencia:'Tecnología'}})),{id:'b',wave:'Después',answers:{nps:0},segments:{vicepresidencia:'Operaciones'}},{id:'c',wave:'Antes',answers:{nps:9},segments:{vicepresidencia:'Prefiero no responder'}},{id:'d',wave:'Antes',answers:{nps:8}}]};
+const groups=ctx.eeSegmentGroupResults(segmentTest,'vicepresidencia',{});
+const tech=groups.find(g=>g.label==='Tecnología'),small=groups.find(g=>g.label==='Operaciones');
+assert.equal(tech.n,5);assert.equal(tech.composition.npsReference.balance,100);
+assert.equal(ctx.eeSegmentGroupCells(tech,'summary')[0].value,100);
+assert.equal(ctx.eeSegmentGroupCells(small,'summary')[0].value,'','No exponer el resultado de base pequeña');
+assert.ok(groups.some(g=>g.kind==='declined'));assert.ok(groups.some(g=>g.kind==='missing'));
+assert.equal(ctx.eeSegmentGroupResults(segmentTest,'vicepresidencia',{wave:'Antes'}).find(g=>g.label==='Tecnología').n,5);
+assert.equal(segmentTest.responses.length,8);assert.match(ctx.eeSegmentResults(x,segmentTest),/Resultados por segmento/);
