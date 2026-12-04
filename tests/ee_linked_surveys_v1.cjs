@@ -12,7 +12,7 @@ const ctx={
  $:()=>({textContent:'',setAttribute(){}})
 };
 vm.createContext(ctx);
-for(const path of ['src/modules/encuestas/motor.js','src/modules/encuestas/encuestas.js','src/modules/encuestas/encadenamiento.js','src/modules/encuestas/comparacion-vinculada.js'])vm.runInContext(read(path),ctx);
+for(const path of ['src/modules/encuestas/motor.js','src/modules/encuestas/programacion.js','src/modules/encuestas/encuestas.js','src/modules/encuestas/encadenamiento.js','src/modules/encuestas/comparacion-vinculada.js'])vm.runInContext(read(path),ctx);
 const create=(title,id,moment,score,qid='q001',scaleMax=10)=>({
  id,title,kind:'SENTIR',status:'active',version:1,createdAt:'2026-11-01T00:00:00Z',
  questions:[{id:qid,label:'Tengo claridad sobre el cambio.',type:'scale',dimension:'Preparación',min:0,max:scaleMax}],
