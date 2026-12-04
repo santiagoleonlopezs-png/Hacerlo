@@ -49,10 +49,28 @@ function eeApplicationWaveOptions(s){
  const waves=eeResponseWaves(s);
  return waves.map(w=>'<option value="'+safe(w)+'">'+safe(w)+'</option>').join('');
 }
+const EE_SEGMENT_FIELDS=[{key:'vicepresidencia',id:'_ee_segment_vp',label:'Vicepresidencia'},{key:'direccion',id:'_ee_segment_dir',label:'Dirección'}];
+function eeSegmentQuestions(s){
+ if(s.anonymous===false||s.segmentedIdentity!==true)return [];
+ return EE_SEGMENT_FIELDS.map(f=>({id:f.id,label:f.label,type:'choice',required:false,segmentField:f.key,options:s.segmentOptions?.[f.key]||[]})).filter(q=>q.options.length);
+}
+function eeSegmentValues(answers){
+ return Object.fromEntries(EE_SEGMENT_FIELDS.map(f=>[f.key,typeof answers?.[f.id]==='string'?answers[f.id]:'']).filter(([,v])=>v));
+}
+function eeSegmentInputs(s){
+ const fields=eeSegmentQuestions(s);if(!fields.length)return '';
+ return '<div class="ee-response-meta"><p class="muted">Datos de tu área · opcionales</p>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
+}
 function eeIdentityControls(form){
- const anonymous=form?.elements?.namedItem('anonymous')?.value!=='false';
+ const mode=form?.elements?.namedItem('anonymous')?.value;
  const label=form?.querySelector('[data-ee-identity-field]');
- if(label){label.hidden=anonymous;const input=label.querySelector('input');if(input)input.required=!anonymous;}
+ if(label){label.hidden=mode!=='false';const input=label.querySelector('input');if(input)input.required=mode==='false';}
+ const segment=form?.querySelector('[data-ee-segment-config]');if(segment){segment.hidden=mode!=='segmented';segment.querySelectorAll('textarea').forEach(t=>{t.required=mode==='segmented';});}
+}
+function eeParseSegmentOptions(value){
+ const options=[...new Set(String(value||'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
+ if(!options.length||options.length>200||options.some(o=>o.length>120))throw Error('Agrega entre 1 y 200 opciones por campo, de máximo 120 caracteres cada una.');
+ return options;
 }
 function eeAppConfigPanel(x,s){
  const ids=eeAssignedAudiences(x,s),all=x.audiences||[],mode=eeApplicationMode(s);
@@ -65,9 +83,11 @@ function eeAppConfigPanel(x,s){
  '<label>Fin de aplicación (Colombia)<input type="datetime-local" name="applicationEnd" value="'+safe(eeLocalApplicationTime(s.applicationEnd))+'"></label>'+
  '<label>Ola<select name="waveMode">'+options.map(w=>'<option value="'+safe(w)+'"'+(w===mode?' selected':'')+'>'+safe(w)+'</option>').join('')+'</select></label></div>'+
  '<div class="ee-app-identity"><label>Identificación de respuestas<select name="anonymous" onchange="eeIdentityControls(this.form)">'+
- '<option value="true"'+(s.anonymous!==false?' selected':'')+'>Anónima · no solicitar identificación</option>'+
+ '<option value="true"'+(s.anonymous!==false&&s.segmentedIdentity!==true?' selected':'')+'>Anónima · no solicitar identificación</option>'+
+ '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · por vicepresidencia y dirección</option>'+
  '<option value="false"'+(s.anonymous===false?' selected':'')+'>Identificada · solicitar un dato</option></select></label>'+
  '<label data-ee-identity-field '+(s.anonymous!==false?'hidden':'')+'>Nombre del dato a solicitar<input name="identityLabel" maxlength="80" value="'+safe(s.identityLabel||'Nombre o identificación')+'" '+(s.anonymous===false?'required':'')+' placeholder="Ej. Nombre, cédula o código"></label></div>'+
+ '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No se solicita nombre ni correo; ambos campos serán opcionales al responder.</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div></div>'+
  '<fieldset class="ee-app-audiences"><legend>Audiencias de la aplicación</legend>'+
  '<label class="ee-audience-toggle"><input type="checkbox" name="collectAudience" value="true" '+(s.collectAudience===true?'checked':'')+
  '><span><strong>Solicitar audiencia a quien responde</strong><small>Opcional. Si está desactivado, se comparte un enlace general y no se pregunta por audiencia.</small></span></label>'+
@@ -89,10 +109,12 @@ async function eeSaveApplication(event){
   const audienceIds=[...new Set(fd.getAll('audienceIds').map(String))];
   if(audienceIds.some(id=>!validIds.has(id)))throw Error('Hay una audiencia que ya no existe.');
   const anonymous=fd.get('anonymous')!=='false';
+  const segmentedIdentity=fd.get('anonymous')==='segmented';
+  const segmentOptions=segmentedIdentity?Object.fromEntries(EE_SEGMENT_FIELDS.map(f=>[f.key,eeParseSegmentOptions(fd.get('segment_'+f.key))])):(s.segmentOptions||{});
   const identityLabel=String(fd.get('identityLabel')||'Nombre o identificación').trim();
   if(!anonymous&&(identityLabel.length<2||identityLabel.length>80))throw Error('Define el nombre del dato que solicitarás a la persona.');
   const collectAudience=fd.get('collectAudience')==='true';
-  const updated={...s,anonymous,identityLabel,collectAudience,audienceIds,audienceId:audienceIds.length===1?audienceIds[0]:'',
+  const updated={...s,anonymous,identityLabel,segmentedIdentity,segmentOptions,collectAudience,audienceIds,audienceId:audienceIds.length===1?audienceIds[0]:'',
     waveMode:mode,wave:mode==='Todas'?(EE_APPLICATION_WAVES.includes(s.wave)?s.wave:'Antes'):mode,
     applicationStart:start,applicationEnd:end,
     updatedAt:EE.now()};

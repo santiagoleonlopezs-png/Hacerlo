@@ -62,10 +62,11 @@ async function load(){
     '<p class="muted">Disponible del '+esc(localPublicTime(s.applicationStart))+' al '+esc(localPublicTime(s.applicationEnd))+' (hora de Colombia).</p>':'';
   root.innerHTML='<h1>'+esc(s.title)+'</h1>'+(String(s.description||'').trim()?'<p class="ee-public-intro">'+esc(s.description)+'</p>':'')+windowText+
 
-    '<p class="ee-public-intro">Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación es anónima.')+'</p>'+
+    '<p class="ee-public-intro">Las respuestas se utilizarán para mejorar el acompañamiento al cambio. '+(s.anonymous===false?'Esta aplicación solicita un dato de identificación.':'Esta aplicación no solicita nombre ni correo.')+'</p>'+
     '<form id="response-form">'+(s.anonymous===false?'<label>'+esc(s.identityLabel||'Nombre o identificación')+'<input name="respondent" maxlength="100" autocomplete="off" required></label>':'')+
     publicApplicationFields(s)+
-    s.questions.map(q=>'<div class="ee-response-question"><p class="ee-response-question-label">'+esc(q.label)+(q.required?' <span aria-hidden="true">*</span>':'')+'</p>'+responseControl(q)+'</div>').join('')+
+    (s.questions.some(q=>q.segmentField)?'<div class="ee-public-meta"><p class="muted">Datos de tu área · opcionales</p>'+s.questions.filter(q=>q.segmentField).map(q=>'<label>'+esc(q.label)+'<select name="'+esc(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select></label>').join('')+'</div>':'')+
+    s.questions.filter(q=>!q.segmentField).map(q=>'<div class="ee-response-question"><p class="ee-response-question-label">'+esc(q.label)+(q.required?' <span aria-hidden="true">*</span>':'')+'</p>'+responseControl(q)+'</div>').join('')+
     '<div class="ee-public-submit">'+
     '<p class="muted" id="ee-submit-notice">Al enviar tus respuestas, aceptas que se utilicen para el análisis de esta iniciativa.</p>'+
     '<button class="primary" type="submit" id="submit-response" aria-describedby="ee-submit-notice">Enviar respuesta</button></div>'+
