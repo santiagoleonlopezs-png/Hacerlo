@@ -523,3 +523,6 @@
 
 /* Campos de segmentación alineados debajo de su encabezado. */
 .ee-public .ee-public-meta:has(>.ee-segment-heading),.ee-response-meta:has(>.ee-segment-heading){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.ee-public .ee-public-meta>.ee-segment-heading,.ee-response-meta>.ee-segment-heading{grid-column:1/-1;margin:0 0 2px}.ee-public .ee-public-meta:has(>.ee-segment-heading)>label,.ee-response-meta:has(>.ee-segment-heading)>label{min-width:0;margin:0}.ee-public .ee-public-meta:has(>.ee-segment-heading) select{width:100%;min-width:0}@media(max-width:580px){.ee-public .ee-public-meta:has(>.ee-segment-heading),.ee-response-meta:has(>.ee-segment-heading){grid-template-columns:minmax(0,1fr)}}
+
+/* Texto de ayuda neutro hasta elegir un segmento. */
+.ee-public-meta select.ee-segment-select:invalid,.ee-response-meta select.ee-segment-select:invalid{color:#8b98a5}.ee-segment-select option{color:initial}.ee-segment-select option[value=""]{color:#8b98a5}
