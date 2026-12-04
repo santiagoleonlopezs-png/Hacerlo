@@ -50,22 +50,56 @@ function eeApplicationWaveOptions(s){
  return waves.map(w=>'<option value="'+safe(w)+'">'+safe(w)+'</option>').join('');
 }
 const EE_SEGMENT_FIELDS=[{key:'vicepresidencia',id:'_ee_segment_vp',label:'Vicepresidencia'},{key:'direccion',id:'_ee_segment_dir',label:'Dirección'}];
+const EE_SEGMENT_EXTRA_LIMIT=3;
+function eeSegmentFields(s){
+ return [...EE_SEGMENT_FIELDS,...(Array.isArray(s?.extraSegmentFields)?s.extraSegmentFields:[]).filter(f=>/^extra_[a-f0-9]{32}$/.test(f.key)&&f.label).slice(0,EE_SEGMENT_EXTRA_LIMIT).map(f=>({key:f.key,id:'_ee_segment_'+f.key,label:f.label}))];
+}
 function eeSegmentQuestions(s){
  if(s.anonymous===false||s.segmentedIdentity!==true)return [];
- return EE_SEGMENT_FIELDS.map(f=>({id:f.id,label:f.label,type:'choice',required:false,segmentField:f.key,options:s.segmentOptions?.[f.key]||[]})).filter(q=>q.options.length);
+ return eeSegmentFields(s).map(f=>({id:f.id,label:f.label,type:'choice',required:false,segmentField:f.key,options:s.segmentOptions?.[f.key]||[]})).filter(q=>q.options.length);
 }
 function eeSegmentValues(answers){
- return Object.fromEntries(EE_SEGMENT_FIELDS.map(f=>[f.key,typeof answers?.[f.id]==='string'?answers[f.id]:'']).filter(([,v])=>v));
+ const entries=EE_SEGMENT_FIELDS.map(f=>[f.key,answers?.[f.id]]);
+ for(const [id,value] of Object.entries(answers||{})){
+  if(/^_ee_segment_extra_[a-f0-9]{32}$/.test(id))entries.push([id.slice('_ee_segment_'.length),value]);
+ }
+ return Object.fromEntries(entries.filter(([,v])=>typeof v==='string'&&v));
+}
+function eeSegmentExportFields(s){
+ const fields=new Map();
+ if(s.segmentedIdentity===true||s.responses.some(r=>Object.keys(r.segments||{}).length)){
+  for(const f of EE_SEGMENT_FIELDS)fields.set(f.key,f);
+  for(const f of [...(s.segmentFieldHistory||[]),...eeSegmentFields(s)])if(/^extra_[a-f0-9]{32}$/.test(f.key))fields.set(f.key,f);
+ }
+ for(const r of s.responses)for(const key of Object.keys(r.segments||{}))if(/^extra_[a-f0-9]{32}$/.test(key)&&!fields.has(key))fields.set(key,{key,label:key});
+ return [...fields.values()];
+}
+function eeExtraSegmentMarkup(f,options=[],active=true){
+ return '<div data-ee-extra-field="'+safe(f.key)+'" class="ee-app-audiences" style="margin-top:10px;padding:12px"><input type="hidden" name="extraSegmentKeys" value="'+safe(f.key)+'"><div class="ee-app-grid"><label>Nombre del campo<input name="segment_label_'+safe(f.key)+'" value="'+safe(f.label||'')+'" maxlength="80" placeholder="Ej. Sede, equipo o región" '+(active?'required':'')+'></label><label>Opciones<textarea name="segment_'+safe(f.key)+'" rows="3" placeholder="Una opción por línea" '+(active?'required':'')+'>'+safe(options.join('\n'))+'</textarea></label></div><button type="button" class="secondary" onclick="eeRemoveSegmentField(this)">Quitar campo</button></div>';
+}
+function eeUpdateSegmentAddButton(form){
+ const list=form?.querySelector('[data-ee-extra-list]'),button=form?.querySelector('[data-ee-extra-add]');
+ if(button&&list)button.disabled=list.querySelectorAll('[data-ee-extra-field]').length>=EE_SEGMENT_EXTRA_LIMIT;
+}
+function eeAddSegmentField(button){
+ const form=button.form,list=form?.querySelector('[data-ee-extra-list]');
+ if(!list||list.querySelectorAll('[data-ee-extra-field]').length>=EE_SEGMENT_EXTRA_LIMIT)return;
+ const key='extra_'+EE.uid().replace(/-/g,'');
+ list.insertAdjacentHTML('beforeend',eeExtraSegmentMarkup({key,label:''}));
+ list.lastElementChild.querySelector('input:not([type=hidden])')?.focus();eeUpdateSegmentAddButton(form);
+}
+function eeRemoveSegmentField(button){
+ const form=button.form;button.closest('[data-ee-extra-field]')?.remove();eeUpdateSegmentAddButton(form);
 }
 function eeSegmentInputs(s){
  const fields=eeSegmentQuestions(s);if(!fields.length)return '';
- return '<div class="ee-response-meta"><p class="muted">Datos de tu área · opcionales</p>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
+ return '<div class="ee-response-meta"><p class="muted">Datos de segmentación · opcionales</p>'+fields.map(q=>'<label>'+safe(q.label)+'<select name="'+safe(q.id)+'"><option value="">Prefiero no responder</option>'+q.options.map(o=>'<option value="'+safe(o)+'">'+safe(o)+'</option>').join('')+'</select></label>').join('')+'</div>';
 }
 function eeIdentityControls(form){
  const mode=form?.elements?.namedItem('anonymous')?.value;
  const label=form?.querySelector('[data-ee-identity-field]');
  if(label){label.hidden=mode!=='false';const input=label.querySelector('input');if(input)input.required=mode==='false';}
- const segment=form?.querySelector('[data-ee-segment-config]');if(segment){segment.hidden=mode!=='segmented';segment.querySelectorAll('textarea').forEach(t=>{t.required=mode==='segmented';});}
+ const segment=form?.querySelector('[data-ee-segment-config]');if(segment){segment.hidden=mode!=='segmented';segment.querySelectorAll('textarea,input[name^="segment_label_"]').forEach(t=>{t.required=mode==='segmented';});}
 }
 function eeParseSegmentOptions(value){
  const options=[...new Set(String(value||'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
@@ -87,7 +121,9 @@ function eeAppConfigPanel(x,s){
  '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · segmentada</option>'+
  '<option value="false"'+(s.anonymous===false?' selected':'')+'>Identificada · solicitar un dato</option></select></label>'+
  '<label data-ee-identity-field '+(s.anonymous!==false?'hidden':'')+'>Nombre del dato a solicitar<input name="identityLabel" maxlength="80" value="'+safe(s.identityLabel||'Nombre o identificación')+'" '+(s.anonymous===false?'required':'')+' placeholder="Ej. Nombre, cédula o código"></label></div>'+
- '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No se solicita nombre ni correo; ambos campos serán opcionales al responder.</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div></div>'+
+ '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No solicites nombres, correos ni otros identificadores personales. Los campos serán opcionales al responder.</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
+ '<div data-ee-extra-list>'+eeSegmentFields(s).slice(EE_SEGMENT_FIELDS.length).map(f=>eeExtraSegmentMarkup(f,s.segmentOptions?.[f.key]||[],s.anonymous!==false&&s.segmentedIdentity===true)).join('')+'</div>'+
+ '<button type="button" class="secondary" data-ee-extra-add onclick="eeAddSegmentField(this)" '+(eeSegmentFields(s).length>=EE_SEGMENT_FIELDS.length+EE_SEGMENT_EXTRA_LIMIT?'disabled':'')+'>+ Agregar campo de segmentación</button><p class="muted">Hasta 3 campos adicionales. Solo se mostrarán los que configures.</p></div>'+
  '<fieldset class="ee-app-audiences"><legend>Audiencias de la aplicación</legend>'+
  '<label class="ee-audience-toggle"><input type="checkbox" name="collectAudience" value="true" '+(s.collectAudience===true?'checked':'')+
  '><span><strong>Solicitar audiencia a quien responde</strong><small>Opcional. Si está desactivado, se comparte un enlace general y no se pregunta por audiencia.</small></span></label>'+
@@ -110,11 +146,20 @@ async function eeSaveApplication(event){
   if(audienceIds.some(id=>!validIds.has(id)))throw Error('Hay una audiencia que ya no existe.');
   const anonymous=fd.get('anonymous')!=='false';
   const segmentedIdentity=fd.get('anonymous')==='segmented';
-  const segmentOptions=segmentedIdentity?Object.fromEntries(EE_SEGMENT_FIELDS.map(f=>[f.key,eeParseSegmentOptions(fd.get('segment_'+f.key))])):(s.segmentOptions||{});
+  let extraSegmentFields=s.extraSegmentFields||[],segmentFieldHistory=s.segmentFieldHistory||[],segmentOptions=s.segmentOptions||{};
+  if(segmentedIdentity){
+   const keys=fd.getAll('extraSegmentKeys').map(String);
+   if(keys.length>EE_SEGMENT_EXTRA_LIMIT||new Set(keys).size!==keys.length||keys.some(k=>!/^extra_[a-f0-9]{32}$/.test(k)))throw Error('Puedes agregar hasta 3 campos adicionales.');
+   extraSegmentFields=keys.map(key=>({key,label:String(fd.get('segment_label_'+key)||'').trim()}));
+   const labels=[...EE_SEGMENT_FIELDS,...extraSegmentFields].map(f=>f.label.toLocaleLowerCase('es'));
+   if(extraSegmentFields.some(f=>f.label.length<2||f.label.length>80)||new Set(labels).size!==labels.length)throw Error('Define nombres distintos para los campos de segmentación (2 a 80 caracteres).');
+   segmentOptions=Object.fromEntries([...EE_SEGMENT_FIELDS,...extraSegmentFields].map(f=>[f.key,eeParseSegmentOptions(fd.get('segment_'+f.key))]));
+   segmentFieldHistory=[...new Map([...segmentFieldHistory,...(s.extraSegmentFields||[]),...extraSegmentFields].map(f=>[f.key,f])).values()];
+  }
   const identityLabel=String(fd.get('identityLabel')||'Nombre o identificación').trim();
   if(!anonymous&&(identityLabel.length<2||identityLabel.length>80))throw Error('Define el nombre del dato que solicitarás a la persona.');
   const collectAudience=fd.get('collectAudience')==='true';
-  const updated={...s,anonymous,identityLabel,segmentedIdentity,segmentOptions,collectAudience,audienceIds,audienceId:audienceIds.length===1?audienceIds[0]:'',
+  const updated={...s,anonymous,identityLabel,segmentedIdentity,segmentOptions,extraSegmentFields,segmentFieldHistory,collectAudience,audienceIds,audienceId:audienceIds.length===1?audienceIds[0]:'',
     waveMode:mode,wave:mode==='Todas'?(EE_APPLICATION_WAVES.includes(s.wave)?s.wave:'Antes'):mode,
     applicationStart:start,applicationEnd:end,
     updatedAt:EE.now()};
