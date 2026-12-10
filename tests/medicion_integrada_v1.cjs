@@ -116,7 +116,7 @@ async function exercise(){
  assert.equal(w.medIndicators(project,project.behaviors[0],0).length,1);
  // Filtrar audiencia afecta encuestas/adopción; los indicadores siguen generales.
  w.medSetFilter('audience','a');
- assert.equal(w.medSurveyEvolution(project.surveys[0],'a').comparisons.find(m=>m.key==='evo:nps').latestValue,100);
+ assert.equal(w.medSurveyEvolution(project.surveys[0],'a').comparisons.find(m=>m.key==='evo:cnps').latestValue,100);
  assert.match(d.querySelector('[data-med-behavior="b1"]').textContent,/Valor general, sin segmentación/);
  assert.equal(d.querySelectorAll('[data-med-behavior]').length,1);
  w.medSetTab('learning');

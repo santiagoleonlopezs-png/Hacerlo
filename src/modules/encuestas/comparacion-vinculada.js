@@ -60,7 +60,7 @@ function eeLinkedSummary(s,audienceId=''){
  const count=(s.responses||[]).filter(r=>!audienceId||String(r.audienceId)===String(audienceId)).length;
  const composition=EE.composition(s,{audienceId});
  return {count,
-  reference:composition.npsReference?.n>0?{value:composition.npsReference.balance,n:composition.npsReference.n,label:composition.npsReference.label}:null,
+  reference:composition.npsReference?.n>0?{value:composition.npsReference.balance,n:composition.npsReference.n,label:composition.npsReference.label}:composition.cnpsReference?.n>0?{value:composition.cnpsReference.balance,n:composition.cnpsReference.n,label:composition.cnpsReference.label}:null,
   global:composition.instrumentGlobal?.n>0?{value:composition.instrumentGlobal.balance,n:composition.instrumentGlobal.n}:null
  };
 }

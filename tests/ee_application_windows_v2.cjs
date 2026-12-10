@@ -163,3 +163,11 @@ assert.equal(ctx.eeSegmentGroupCells(small,'summary')[0].value,'','No exponer el
 assert.ok(groups.some(g=>g.kind==='declined'));assert.ok(groups.some(g=>g.kind==='missing'));
 assert.equal(ctx.eeSegmentGroupResults(segmentTest,'vicepresidencia',{wave:'Antes'}).find(g=>g.label==='Tecnología').n,5);
 assert.equal(segmentTest.responses.length,8);assert.match(ctx.eeSegmentResults(x,segmentTest),/Resultados por segmento/);
+
+// NPS automático, CNPS y Global: una clasificación por persona, sin referencia manual.
+const compose=vm.runInContext('EE.composition',ctx),evolve=vm.runInContext('EE.evolution',ctx);
+const q=(id,type,dimension='Experiencia')=>({id,label:id,type,min:0,max:10,dimension});
+const mixed={kind:'NPS',questions:[q('n1','nps'),q('n2','nps'),q('c','cnps'),q('s','scale')],compositionConfig:{referenceId:'__none__',method:'reference'},responses:[{wave:'Antes',audienceId:'a',answers:{n1:10,n2:8,c:6,s:10}},{wave:'Antes',audienceId:'b',answers:{n1:7,n2:5,c:10,s:10}},{wave:'Después',audienceId:'a',answers:{n1:9,n2:9,c:7,s:7}}]};
+const mc=compose(mixed,{wave:'Antes'});assert.equal(mc.npsReference.n,2);assert.equal(mc.npsReference.promoters,1);assert.equal(mc.npsReference.detractors,1);assert.equal(mc.npsReference.balance,0);assert.equal(mc.instrumentGlobal.balance,50);assert.equal(mc.cnpsReference.balance,0);assert.equal(mc.dimensions[0].questionIds.length,4);assert.equal(compose(mixed,{wave:'Antes',audienceId:'a'}).npsReference.balance,100);assert.equal(evolve(mixed).series[0].global.n,2);assert.equal(evolve(mixed).series[0].cnps.n,2);
+const cnpsScale={kind:'CNPS',questions:[q('a','scale'),q('b','scale')],responses:[{wave:'Antes',answers:{a:10,b:8}}]};const cc=compose(cnpsScale);assert.equal(cc.cnpsReference.balance,100);assert.equal(cc.instrumentGlobal.balance,100);assert.equal(cc.npsReference.n,0);assert.equal(cc.cnpsReference.n,1);
+const npsOnly={kind:'NPS',questions:[q('n','nps')],compositionConfig:{referenceId:'__none__'},responses:[{wave:'Antes',answers:{n:9}}]};assert.equal(compose(npsOnly).npsReference.balance,100);assert.equal(compose(npsOnly).instrumentGlobal.n,0);
