@@ -2,20 +2,21 @@
 const atState={all:{view:'gantt',month:null,day:null},initiative:{view:'gantt',month:null,day:null}};
 function atDate(v){const s=String(v||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';const d=new Date(s+'T12:00:00');return !isNaN(d.getTime())&&d.getFullYear()===+s.slice(0,4)&&d.getMonth()+1===+s.slice(5,7)&&d.getDate()===+s.slice(8)?s:''}
 function atMonth(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
-function atRows(scope){return (scope==='all'?(db.initiatives||[]):[current()].filter(Boolean)).flatMap(i=>(i.actions||[]).flatMap((a,actionIndex)=>{const s=atDate(a.start),e=atDate(a.end);if(!s&&!e)return [];const from=s||e;return [{id:String(i.id),actionIndex,initiative:String(i.name||''),name:String(a.name||'Acción'),owner:String(a.owner||''),status:String(a.status||'Pendiente'),start:from,end:e&&e>=from?e:from,hasStart:!!s}]}))}
+function atRows(scope,filtered=false){return (scope==='all'?(db.initiatives||[]):[current()].filter(Boolean)).flatMap(i=>(filtered&&scope==='initiative'&&typeof ivRows==='function'?ivRows(i):((i.actions||[]).map((action,index)=>({action,index})))).flatMap(({action:a,index:actionIndex})=>{const s=atDate(a.start),e=atDate(a.end);if(!s&&!e)return [];const from=s||e;return [{id:String(i.id),actionIndex,initiative:String(i.name||''),name:String(a.name||'Acción'),owner:String(a.owner||''),status:String(a.status||'Pendiente'),start:from,end:e&&e>=from?e:from,hasStart:!!s}]}))}
 function atLabel(s){return new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',year:'numeric'}).format(new Date(s+'T12:00:00'))}
 function atOpen(id,index){
  const initiative=(db.initiatives||[]).find(item=>String(item.id)===String(id));if(!initiative)return;
  if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
  const previous=db.selected;db.selected=initiative.id;
+ if(index!==undefined&&typeof ivEnsureVisible==='function')ivEnsureVisible(initiative,Number(index));
  if(go('Intervenciones')===false){db.selected=previous;return;}
  const actionIndex=Number(index);
  if(index===undefined||!Number.isInteger(actionIndex)||!initiative.actions?.[actionIndex])return;
  const card=document.querySelector?.('[data-action-index="'+actionIndex+'"]');
  if(card){card.classList.add('at-action-focus');card.scrollIntoView({block:'center',behavior:'instant'});card.focus({preventScroll:true});}
 }
-function atGantt(scope){
- const rows=atRows(scope).sort((a,b)=>a.start.localeCompare(b.start));
+function atGantt(scope,filtered=false){
+ const rows=atRows(scope,filtered).sort((a,b)=>a.start.localeCompare(b.start));
  if(!rows.length)return '<p class="at-empty">No hay acciones con fechas registradas.</p>';
  const lo=rows.reduce((v,r)=>r.start<v?r.start:v,rows[0].start),hi=rows.reduce((v,r)=>r.end>v?r.end:v,rows[0].end);
  const base=new Date(lo+'T12:00:00'),total=Math.max(1,Math.round((new Date(hi+'T12:00:00')-base)/86400000)+1);
@@ -30,8 +31,8 @@ function atGantt(scope){
   return '<button class="at-gantt-row" type="button" data-at-id="'+safe(r.id)+'" data-at-index="'+r.actionIndex+'" onclick="atOpen(this.dataset.atId,this.dataset.atIndex)" aria-label="'+safe(r.name+' · '+r.initiative+' · '+dates+' · '+r.status)+'"><span><strong>'+safe(r.name)+'</strong><small>'+safe(r.initiative)+' · '+safe(r.status)+'</small><small class="at-dates">'+safe(dates)+'</small></span><span class="at-track">'+grid+'<i class="'+(r.status==='Completada'?'at-done':'')+'" style="left:'+(start/total*100)+'%;width:'+(days/total*100)+'%" title="'+safe(dates)+'"></i></span></button>';
  }).join('')+'</div></div><p class="at-note">Cada segmento muestra las fechas programadas de la acción.</p>';
 }
-function atCalendar(scope){
- const state=atState[scope],month=state.month||atMonth(),year=+month.slice(0,4),m=+month.slice(5)-1,first=new Date(year,m,1),gap=(first.getDay()+6)%7,days=new Date(year,m+1,0).getDate(),rows=atRows(scope);
+function atCalendar(scope,filtered=false){
+ const state=atState[scope],month=state.month||atMonth(),year=+month.slice(0,4),m=+month.slice(5)-1,first=new Date(year,m,1),gap=(first.getDay()+6)%7,days=new Date(year,m+1,0).getDate(),rows=atRows(scope,filtered);
  const now=new Date(),today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  const day=state.day?.slice(0,7)===month?state.day:(today.slice(0,7)===month?today:'');
  const cells=Array(gap).fill('<span></span>').join('')+Array.from({length:days},(_,i)=>{
@@ -40,9 +41,9 @@ function atCalendar(scope){
  const agenda=day?rows.filter(r=>r.start<=day&&r.end>=day):[];
  return '<div class="at-month-head"><strong>'+safe(new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric'}).format(first))+'</strong><div><button type="button" aria-label="Mes anterior" onclick="atMove(\''+scope+'\',-1)">‹</button><button type="button" onclick="atToday(\''+scope+'\')">Hoy</button><button type="button" aria-label="Mes siguiente" onclick="atMove(\''+scope+'\',1)">›</button></div></div><div class="at-week">'+['L','M','M','J','V','S','D'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="at-grid">'+cells+'</div><p class="at-note">● Verde: inicio de acción · Punto claro: periodo programado.</p><div class="at-agenda">'+(day?'<h4>'+atLabel(day)+'</h4>'+(agenda.length?agenda.map(r=>'<button type="button" class="at-event" data-at-id="'+safe(r.id)+'" data-at-index="'+r.actionIndex+'" onclick="atOpen(this.dataset.atId,this.dataset.atIndex)"><span><strong>'+safe(r.name)+'</strong><small>'+(scope==='all'?safe(r.initiative)+' · ':'')+(r.hasStart&&r.start===day?'Inicia · ':'Programada · ')+safe(r.status)+(r.owner?' · '+safe(r.owner):'')+'</small></span><span>↗</span></button>').join(''):'<p>No hay acciones programadas en este día.</p>'):'<p>Selecciona un día para explorar sus acciones.</p>')+'</div>';
 }
-function atPanel(scope){const label=scope==='all'?'Todas las iniciativas':'Iniciativa seleccionada';return '<details class="at-panel"><summary><span class="at-icon">▦</span><span><strong>Acciones en el tiempo</strong><small>'+label+' · Consulta fechas y duración de las acciones</small></span><span class="at-chevron">⌄</span></summary><div class="at-body"><div class="at-tabs" role="group" aria-label="Forma de visualizar acciones"><button type="button" data-at-tab="gantt" class="'+(atState[scope].view==='gantt'?'active':'')+'" aria-pressed="'+(atState[scope].view==='gantt')+'" onclick="atView(\''+scope+'\',\'gantt\')">▤ Gantt</button><button type="button" data-at-tab="calendar" class="'+(atState[scope].view==='calendar'?'active':'')+'" aria-pressed="'+(atState[scope].view==='calendar')+'" onclick="atView(\''+scope+'\',\'calendar\')">▦ Calendario</button></div><div id="at-content-'+scope+'">'+atContent(scope)+'</div></div></details>'}
-function atContent(scope){return atState[scope].view==='gantt'?atGantt(scope):atCalendar(scope)}
-function atRefresh(scope){const root=document.getElementById('at-content-'+scope);if(root)root.innerHTML=atContent(scope);const panel=root?.closest('.at-panel');panel?.querySelectorAll('[data-at-tab]').forEach(b=>{const active=b.dataset.atTab===atState[scope].view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}
+function atPanel(scope,filtered=false){const label=scope==='all'?'Todas las iniciativas':'Iniciativa seleccionada';return '<details class="at-panel" data-at-filtered="'+(filtered?'true':'false')+'"><summary><span class="at-icon">▦</span><span><strong>Acciones en el tiempo</strong><small>'+label+' · Consulta fechas y duración de las acciones</small></span><span class="at-chevron">⌄</span></summary><div class="at-body"><div class="at-tabs" role="group" aria-label="Forma de visualizar acciones"><button type="button" data-at-tab="gantt" class="'+(atState[scope].view==='gantt'?'active':'')+'" aria-pressed="'+(atState[scope].view==='gantt')+'" onclick="atView(\''+scope+'\',\'gantt\')">▤ Gantt</button><button type="button" data-at-tab="calendar" class="'+(atState[scope].view==='calendar'?'active':'')+'" aria-pressed="'+(atState[scope].view==='calendar')+'" onclick="atView(\''+scope+'\',\'calendar\')">▦ Calendario</button></div><div id="at-content-'+scope+'">'+atContent(scope,filtered)+'</div></div></details>'}
+function atContent(scope,filtered=false){return atState[scope].view==='gantt'?atGantt(scope,filtered):atCalendar(scope,filtered)}
+function atRefresh(scope){const root=document.getElementById('at-content-'+scope);const panel=root?.closest('.at-panel');if(root)root.innerHTML=atContent(scope,panel?.dataset?.atFiltered==='true');panel?.querySelectorAll('[data-at-tab]').forEach(b=>{const active=b.dataset.atTab===atState[scope].view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))})}
 function atView(scope,view){if(!['gantt','calendar'].includes(view))return;atState[scope].view=view;atRefresh(scope)}
 function atMove(scope,delta){const s=atState[scope],m=s.month||atMonth(),d=new Date(+m.slice(0,4),+m.slice(5)-1+delta,1);s.month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');s.day=null;atRefresh(scope)}
 function atToday(scope){atState[scope].month=atMonth();atState[scope].day=null;atRefresh(scope)}
@@ -63,9 +64,11 @@ function atChangePlanGroups(x){
  });
  return [...groups].map(([dimension,rows])=>({dimension,rows}));
 }
-function atChangePlanPanel(x){
+function atChangePlanPanel(x,filtered=false){
  if(!x)return '';
- const groups=atChangePlanGroups(x),total=(x.actions||[]).length;
+ const group=filtered&&typeof ivState==='function'?ivState(x).group:'dimension';
+ const groups=filtered&&typeof ivGroup==='function'?ivGroup(x,group,true):atChangePlanGroups(x),total=filtered&&typeof ivRows==='function'?ivRows(x).length:(x.actions||[]).length;
+ const label=group==='audience'?'audiencias':group==='behavior'?'comportamientos':'dimensiones';
  const columns=groups.map(({dimension,rows})=>{
   const cards=rows.map(({action:a,index})=>{
    const status=String(a.status||'Pendiente'),done=status==='Completada'||status==='Completado';
@@ -73,5 +76,5 @@ function atChangePlanPanel(x){
   }).join('');
   return '<section class="at-plan-column"><h4>'+safe(dimension)+' <span>'+rows.length+'</span></h4>'+(rows.length?'<ul>'+cards+'</ul>':'<p class="at-plan-empty">Sin acciones</p>')+'</section>';
  }).join('');
- return '<details class="at-panel at-change-plan"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Plan de cambio por dimensiones</strong><small>Iniciativa seleccionada · '+total+' '+(total===1?'acción':'acciones')+' organizadas por dimensión</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body"><p class="at-note at-plan-intro">Consulta las acciones de cada dimensión. Selecciona una acción para verla en el tablero.</p><div class="at-plan-scroll" role="region" aria-label="Plan de cambio por dimensiones" tabindex="0"><div class="at-plan-grid" style="--at-plan-columns:'+groups.length+'">'+columns+'</div></div></div></details>';
+ return '<details class="at-panel at-change-plan"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Plan de cambio por '+label+'</strong><small>Iniciativa seleccionada · '+total+' '+(total===1?'acción única':'acciones únicas')+'</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body">'+(filtered&&typeof ivGroupTabs==='function'?ivGroupTabs(x):'')+'<p class="at-note at-plan-intro">Selecciona una acción para verla en el tablero.'+(group!=='dimension'?' Una acción vinculada a varios grupos puede aparecer en más de una columna.':'')+'</p><div class="at-plan-scroll" role="region" aria-label="Plan de cambio por '+label+'" tabindex="0"><div class="at-plan-grid" style="--at-plan-columns:'+Math.max(1,groups.length)+'">'+(columns||'<p class="at-plan-empty">No hay acciones para estos filtros.</p>')+'</div></div></div></details>';
 }

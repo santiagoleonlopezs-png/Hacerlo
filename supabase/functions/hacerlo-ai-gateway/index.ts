@@ -11,6 +11,7 @@ const targets = {
   interpret: "/api/ai/interpret",
   activation: "/api/ai/activation-message",
   adaptive_lab: "/api/ai/adaptive-lab",
+  communication_design: "/api/ai/communication-design",
 };
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers });
