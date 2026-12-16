@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const box={safe:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),cloudUserId:'u',current:()=>x};
+const x={id:'a',behaviors:[{id:'b',name:'<script>comportamiento</script>'}],audiences:[{id:'c',name:'Equipo'}]};
+vm.createContext(box);
+vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),box);
+assert.match(box.renderAdaptiveLabPanel(null),/Selecciona una iniciativa/);
+assert.match(box.renderAdaptiveLabPanel(x),/Simulaciones personalizadas/);
+assert.doesNotMatch(box.renderAdaptiveLabPanel(x),/<script>comportamiento/);
+const s=box.labAdaptiveGet(x);
+s.behavior='b';s.audience='c';s.mode='practice';s.scenario={title:'Ejemplo',role:'Cliente',situation:'Práctica',opening:'Hola',criteria:['Pregunta','Acuerdo'],techniques:['practice']};s.history=[{role:'character',text:'Hola'},{role:'participant',text:'<img src=x>'}];
+assert.match(box.renderAdaptiveLabPanel(x),/&lt;img src=x&gt;/);
+assert.doesNotMatch(box.renderAdaptiveLabPanel(x),/<img src=x>/);
+assert.equal(x.adaptiveLabV1,undefined,'No se escribe la conversación en la iniciativa');
+const n=box.labAdaptiveGet({id:'otro'});assert.equal(n.history.length,0,'No cruza conversaciones entre iniciativas');
+box.labAdaptiveClear();
+assert.equal(box.labAdaptiveGet(x).history.length,0);
+const index=fs.readFileSync('index.html','utf8');assert.match(index,/laboratorio-adaptativo.js/);
+console.log('Laboratorio adaptativo: interfaz, escape y aislamiento OK.');

@@ -10,6 +10,7 @@ const ENGINE = "https://hacerlo-engine.onrender.com";
 const targets = {
   interpret: "/api/ai/interpret",
   activation: "/api/ai/activation-message",
+  adaptive_lab: "/api/ai/adaptive-lab",
 };
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers });

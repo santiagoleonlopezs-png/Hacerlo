@@ -84,6 +84,10 @@ jobs:
           node tests/informe_ia_v1.cjs
           node tests/ia_sistemico_contexto_v1.cjs
           node --check src/modules/inteligencia/integrada.js
+          node --check src/modules/implementacion/laboratorio-adaptativo.js
+          node tests/laboratorio_adaptativo_v1.cjs
+          python -m py_compile backend/adaptive_lab.py
+          PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_adaptive_lab.py -v
           node tests/laboratorio_acceso_v2.cjs
           node tests/laboratorio_resultados_v1.cjs
           node tests/portfolio_home_v2.cjs

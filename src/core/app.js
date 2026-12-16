@@ -214,6 +214,7 @@ async function logoutHacerlo(){
   }
   const {error}=await sb.auth.signOut();
   if(error)throw error;
+  if(typeof labAdaptiveClear==='function')labAdaptiveClear();
   clearTimeout(syncTimer);cloudReady=false;cloudOrgId=null;cloudUserId=null;syncPending=false;
    page='Inicio';phase=0;expandedNavStep=null;
   db={initiatives:[],selected:null};
@@ -287,6 +288,7 @@ function go(n){
  if(Object.prototype.hasOwnProperty.call(HACERLO_PAGE_PHASE,n)){
   phase=HACERLO_PAGE_PHASE[n];expandedNavStep=phase;
  }
+ if(n!=='Laboratorio'&&typeof labAdaptiveStopAudio==='function')labAdaptiveStopAudio();
  page=n;nav();render();
  setMobileNav(false,true);
  if(typeof hcxAfterNavigation==='function')hcxAfterNavigation();
