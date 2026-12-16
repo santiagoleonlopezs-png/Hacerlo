@@ -1,0 +1,28 @@
+import json
+import unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from app import app, _communication_design_requests
+
+class CommunicationDesignApiTests(unittest.TestCase):
+    def setUp(self):
+        _communication_design_requests.clear()
+        self.client=TestClient(app)
+        self.data={"initiative_id":"93779f2b-2cdb-4f37-87e6-981f528b71ab","audience_id":"a","behavior_id":"b","topic":"Conocer el proceso","bias":"framing"}
+        self.headers={"Authorization":"Bearer test","X-Supabase-Apikey":"test"}
+        self.state={"audiences":[{"id":"a","name":"Equipo"}],"behaviors":[{"id":"b","name":"Solicitar apoyo"}]}
+        self.rows=[{"organization_id":"org","app_state":self.state}]
+    def test_session_and_organization(self):
+        self.assertEqual(self.client.post('/api/ai/communication-design',json=self.data).status_code,401)
+        with patch('app.get_json',side_effect=[{"id":"user"},[]]):
+            self.assertEqual(self.client.post('/api/ai/communication-design',json=self.data,headers=self.headers).status_code,403)
+        with patch('app.get_json',side_effect=[{"id":"user"},self.rows]),patch('app.post_json',return_value=False):
+            self.assertEqual(self.client.post('/api/ai/communication-design',json=self.data,headers=self.headers).status_code,403)
+    def test_returns_draft_and_never_sends(self):
+        response={"messages":[{"message":"Si tienes dudas, solicita apoyo en tu equipo.","reason":"Reduce fricción"}]}
+        with patch('app.get_json',side_effect=[{"id":"user"},self.rows]),patch('app.post_json',side_effect=[True,{"choices":[{"message":{"content":json.dumps(response)}}]}]) as post,patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
+            r=self.client.post('/api/ai/communication-design',json=self.data,headers=self.headers)
+            self.assertEqual(r.status_code,200,r.text)
+            self.assertEqual(r.json()["messages"],response["messages"])
+            self.assertEqual(post.call_count,2)
+            self.assertIn('openrouter.ai',post.call_args_list[1].args[0])
