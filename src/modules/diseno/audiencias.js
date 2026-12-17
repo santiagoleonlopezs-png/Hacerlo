@@ -655,6 +655,19 @@ function audFilterSelect(key,label,options,empty='Todos'){
  return `<div class="aud-filter-field"><span class="aud-filter-label">${safe(label)}</span><details class="aud-filter-multi" data-aud-filter-key="${safe(key)}"><summary aria-label="${safe(label+': '+caption)}" title="${safe(labels.join(', ')||empty)}" onclick="audFilterCloseOthers(this)"><span data-aud-filter-caption>${safe(caption)}</span></summary><div class="aud-filter-popover">${options.length>7?'<input type="search" class="aud-filter-option-search" data-aud-filter-search aria-label="Buscar opciones" placeholder="Buscar opciones…" oninput="audFilterSearch(this)">':''}<div class="aud-filter-options" data-aud-filter-options>${options.map(([v,n])=>`<label class="aud-filter-choice" data-aud-filter-choice data-aud-search-label="${safe(audFieldLabelKey(n))}"><input type="checkbox" value="${safe(v)}" ${selected.has(String(v))?'checked':''} onchange="audToggleFilterValue(this)"><span>${safe(n)}</span></label>`).join('')||'<small class="muted">No hay opciones disponibles</small>'}<small class="muted" data-aud-filter-no-results hidden>No hay coincidencias</small></div><div class="aud-filter-popover-actions">${selected.size?'<button type="button" class="aud-filter-link" onclick="audClearFilterPicker(this)">Limpiar</button>':''}<button type="button" class="aud-filter-link" onclick="audFinishFilterPicker(this)">Listo</button></div></div></details></div>`;
 }
 function audFilterCloseOthers(summary){const currentPicker=summary.closest('[data-aud-filter-key]');document.querySelectorAll('.aud-filter-multi[open]').forEach(picker=>{if(picker!==currentPicker)picker.open=false;});}
+// Cerrar al interactuar fuera sin consumir el clic, ni borrar los valores elegidos.
+// En captura, antes de que seleccionar una casilla pueda volver a renderizar el selector.
+function audDismissFilterPickers(event){
+ const clicked=event.target?.closest?.('.aud-filter-multi');
+ document.querySelectorAll('.aud-filter-multi[open]').forEach(picker=>{if(picker!==clicked)picker.open=false;});
+}
+document.addEventListener?.('pointerdown',audDismissFilterPickers,true);
+document.addEventListener?.('click',audDismissFilterPickers,true);
+document.addEventListener?.('keydown',event=>{
+ if(event.key!=='Escape')return;
+ const picker=event.target?.closest?.('.aud-filter-multi[open]');
+ if(picker){picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});event.preventDefault();}
+},true);
 function audFilterSearch(input){
  const picker=input.closest('[data-aud-filter-key]'),query=audFieldLabelKey(input.value),options=Array.from(picker.querySelectorAll('[data-aud-filter-choice]'));
  options.forEach(option=>{option.hidden=!option.dataset.audSearchLabel.includes(query);});

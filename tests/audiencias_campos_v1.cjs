@@ -85,8 +85,14 @@ async function exercise(){
  assert.equal(listFilters.querySelector('img'),null,'Los encabezados originales se escapan en los filtros');
  toggleFilter('person:vicepresidency',token('VP Uno'));assert.deepEqual(people(),['001','003']);assert.ok(picker('person:vicepresidency').open,'La lista queda abierta para marcar otras opciones');
  toggleFilter('person:vicepresidency',token('VP Dos'));assert.deepEqual(people(),['001','002','003','004']);assert.equal(picker('person:vicepresidency').querySelector('summary').textContent.trim(),'2 seleccionados');
- assert.equal(d.activeElement.value,token('VP Dos'),'Mantiene foco al seleccionar opciones');toggleFilter('person:vicepresidency',token('VP Dos'));assert.deepEqual(people(),['001','003']);
- w.audAddFilterRow();assert.equal(d.querySelectorAll('.aud-simple-filter-row').length,2);
+ assert.equal(d.activeElement.value,token('VP Dos'),'Mantiene foco al seleccionar opciones');
+ d.body.click();assert.equal(picker('person:vicepresidency').open,false,'Un clic fuera cierra sin perder la selección');
+ assert.ok(option('person:vicepresidency',token('VP Uno')).checked&&option('person:vicepresidency',token('VP Dos')).checked);assert.deepEqual(people(),['001','002','003','004']);
+ toggleFilter('person:vicepresidency',token('VP Dos'));assert.deepEqual(people(),['001','003']);assert.equal(picker('person:vicepresidency').open,true);
+ d.querySelector('[data-aud-person-search]').dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(picker('person:vicepresidency').open,false,'También se cierra al tocar fuera');
+ picker('person:vicepresidency').querySelector('summary').click();option('person:vicepresidency',token('VP Uno')).focus();
+ option('person:vicepresidency',token('VP Uno')).dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert.equal(picker('person:vicepresidency').open,false);assert.equal(d.activeElement,picker('person:vicepresidency').querySelector('summary'));
+ picker('person:vicepresidency').querySelector('summary').click();d.querySelector('button[onclick="audAddFilterRow()"]').click();assert.equal(d.querySelectorAll('.aud-simple-filter-row').length,2,'El mismo clic fuera permite ejecutar otra acción');assert.ok(!picker('person:vicepresidency').open);assert.deepEqual(people(),['001','003']);
  change(d.querySelector('[aria-label="Campo del filtro 2"]'),'person:job');
  toggleFilter('person:job',token('Analista'));assert.deepEqual(people(),['001','003']);
  w.audPersonToggle('old-person',true);
