@@ -27,3 +27,15 @@ class AdaptiveLabTests(unittest.TestCase):
         self.assertEqual(result["assessments"][1]["evidence"],"")
         with self.assertRaises(ValueError):transcript([{"role":"participant","text":"hola"}])
         with self.assertRaises(ValueError):evaluation({"assessments":[]},["Uno"],history)
+
+    def test_multiple_transversal_and_learning(self):
+        state={"behaviors":[{"id":"b","name":"Aplicar"}],"audiences":[{"id":"a","name":"Uno"},{"id":"b","name":"Dos"}],"audiencePeople":[{"name":"Persona privada"}]}
+        multi=context_for(state,"b",audience_ids=["a","b"],training="learning",topic="Uso del módulo")
+        self.assertEqual(multi["numero_audiencias"],2)
+        self.assertEqual(multi["tema_entrenamiento"],"Uso del módulo")
+        self.assertNotIn("Persona privada",str(multi))
+        all_groups=context_for(state,"__transversal__",audience_ids=["__transversal__"])
+        self.assertEqual(all_groups["alcance_audiencias"],"transversal")
+        self.assertEqual(all_groups["numero_audiencias"],2)
+        with self.assertRaises(ValueError):context_for(state,"b",audience_ids=["a","otra"])
+        with self.assertRaises(ValueError):context_for(state,"b",audience_ids=["a"],training="learning")

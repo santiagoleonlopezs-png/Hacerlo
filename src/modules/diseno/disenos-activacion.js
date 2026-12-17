@@ -66,15 +66,18 @@ const ddId=v=>String(v??'');
 function ddKey(x,kind){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id,kind]);}
 function ddState(x,kind){const key=ddKey(x,kind);if(ddUI?.key!==key)ddUI={key,kind,edit:null,openId:null,editor:false,tab:'narrative',actionNotice:'',openPlanIndex:null};return ddUI;}
 function ddRecords(x,kind){return ddRows(x?.[DD_CONFIG[kind]?.key]);}
-function ddAudience(x,id){return ddRows(x?.audiences).find(a=>ddId(a.id)===ddId(id));}
+function ddAudienceIds(value){const raw=Array.isArray(value)?value:Array.isArray(value?.audienceIds)?value.audienceIds:value?.audienceId!=null?[value.audienceId]:typeof value==='string'?[value]:[];const ids=[...new Set(raw.map(ddId).filter(Boolean))];return ids.includes('__transversal__')?['__transversal__']:ids;}
+function ddAudience(x,id){const ids=ddAudienceIds(id);if(ids[0]==='__transversal__')return ddRows(x?.audiences).length?{id:'__transversal__',name:'Audiencias transversales'}:null;const groups=ids.map(i=>ddRows(x?.audiences).find(a=>ddId(a.id)===i));if(!groups.length||groups.some(a=>!a))return null;return groups.length===1?groups[0]:{id:ids[0],name:groups.map(a=>a.name||'Sin nombre').join(', ')};}
+function ddAudiencePicker(x,ids){ids=ddAudienceIds(ids);return '<div><div class="dd-field-title">Audiencias</div><details class="dd-bias-picker dd-audience-picker"><summary><span data-dd-audience-label>'+safe(ddAudience(x,ids)?.name||'Selecciona una o varias audiencias')+'</span><small>⌄</small></summary><div class="dd-bias-options">'+[{id:'__transversal__',name:'Audiencias transversales · todas'},...ddRows(x.audiences)].filter(a=>a.id!=null).map(a=>'<label class="dd-bias-option"><input type="checkbox" name="audienceIds" value="'+safe(a.id)+'"'+(ids.includes(ddId(a.id))?' checked':'')+' onchange="ddOnAudiencePick(this)"><span>'+safe(a.name||'Sin nombre')+'</span></label>').join('')+'</div></details></div>';}
+function ddOnAudiencePick(box){const form=box.form,boxes=Array.from(form.querySelectorAll('input[name="audienceIds"]'));if(box.checked)boxes.forEach(b=>{if(b!==box&&(box.value==='__transversal__'||b.value==='__transversal__'))b.checked=false;});const ids=boxes.filter(b=>b.checked).map(b=>b.value),label=form.querySelector('[data-dd-audience-label]');if(label)label.textContent=ddAudience(current(),ids)?.name||'Selecciona una o varias audiencias';ddOnAudience({form,value:ids});}
+function ddFormAudiences(form){const boxes=form?.querySelectorAll?.('input[name="audienceIds"]');return boxes?.length?Array.from(boxes).filter(b=>b.type==='hidden'||b.checked).map(b=>b.value):ddAudienceIds(form?.elements.namedItem('audienceId')?.value);}
 function ddBehavior(x,id){if(id==='__transversal__')return {id,name:'Transversal'};return ddRows(x?.behaviors).find(b=>ddId(b.id)===ddId(id));}
-function ddApplicable(x,audienceId){return audienceId?ddRows(x?.behaviors).filter(b=>b.id!=null&&
- (b.scope!=='specific'||ddRows(b.audienceIds).some(id=>ddId(id)===ddId(audienceId)))):[];}
+function ddApplicable(x,audienceId){const ids=ddAudienceIds(audienceId);return ids.length?ddRows(x?.behaviors).filter(b=>b.id!=null&&(b.scope!=='specific'||ids.includes('__transversal__')||ddRows(b.audienceIds).some(id=>ids.includes(ddId(id))))):[];}
 // El diseño comunicacional establece su propia relación explícita. No modifica el alcance del comportamiento original.
 function ddPairValid(x,aud,beh){return !!aud&&!!beh&&!!ddAudience(x,aud)&&!!ddBehavior(x,beh);}
 function ddPreviouslyLinked(x,aud,beh){return beh==='__transversal__'|| ddApplicable(x,aud).some(b=>ddId(b.id)===ddId(beh));}
 function ddSuggestions(x,kind){
- if(kind==='learning'){const recent=ddRecords(x,'communication').slice().reverse().find(r=>ddPairValid(x,r.audienceId,r.behaviorId));if(recent)return {audienceId:ddId(recent.audienceId),behaviorId:ddId(recent.behaviorId),suggested:true};}
+ if(kind==='learning'){const recent=ddRecords(x,'communication').slice().reverse().find(r=>ddPairValid(x,ddAudienceIds(r),r.behaviorId));if(recent)return {audienceIds:ddAudienceIds(recent),audienceId:ddAudienceIds(recent)[0],behaviorId:ddId(recent.behaviorId),suggested:true};}
  const groups=ddRows(x?.audiences).filter(a=>ddApplicable(x,a.id).length);
  const audienceId=groups.length===1?ddId(groups[0].id):'',eligible=ddApplicable(x,audienceId);
  return {audienceId,behaviorId:eligible.length===1?ddId(eligible[0].id):'',suggested:false};
@@ -85,7 +88,7 @@ function ddOptions(rows,selected,placeholder){
 function ddBehaviorOptions(x,audienceId,selected){
  const all=ddRows(x.behaviors).filter(b=>b.id!=null&&ddId(b.id)!==''),recommended=ddApplicable(x,audienceId),ids=new Set(recommended.map(b=>ddId(b.id)));
  const transversal=ddBehavior(x,'__transversal__');
- if(!audienceId)return ddOptions([transversal,...all],selected,'Selecciona un comportamiento esperado');
+ if(!ddAudienceIds(audienceId).length)return ddOptions([transversal,...all],selected,'Selecciona un comportamiento esperado');
  const opts=rows=>rows.map(r=>'<option value="'+safe(r.id)+'"'+(ddId(r.id)===ddId(selected)?' selected':'')+'>'+safe(r.name||'Sin nombre')+'</option>').join('');
  return '<option value="">Selecciona un comportamiento esperado</option>'+opts([transversal])+
  (recommended.length?'<optgroup label="Vinculados a esta audiencia">'+opts(recommended)+'</optgroup>':'')+
@@ -94,12 +97,12 @@ function ddBehaviorOptions(x,audienceId,selected){
 function ddBiasIds(record){const raw=Array.isArray(record?.biases)?record.biases:record?.bias?[record.bias]:[];return [...new Set(raw.map(String))];}
 function ddBiasValid(ids){return ids.length>0&&ids.length<=DD_BIASES.length&&ids.every(id=>DD_BIASES.some(b=>b.id===id))&&(!ids.includes('none')||ids.length===1);}
 function ddBiasLabels(record){return ddBiasIds(record).map(id=>DD_BIASES.find(b=>b.id===id)?.label).filter(Boolean);}
-function ddFormValues(form){const fd=new FormData(form),values=Object.fromEntries(fd);if(typeof fd.getAll==='function'){const ids=fd.getAll('biases');if(ids.length)values.biases=ids;}return values;}
+function ddFormValues(form){const fd=new FormData(form),values=Object.fromEntries(fd);if(typeof fd.getAll==='function'){const ids=fd.getAll('biases');if(ids.length)values.biases=ids;values.audienceIds=fd.getAll('audienceIds');}return values;}
 function ddBiasPicker(record){
  const selected=ddBiasIds(record);
  return '<details class="dd-bias-picker"><summary><span>Seleccionar sesgos y mecanismos</span><small data-dd-bias-count>'+selected.length+' seleccionados</small></summary><div class="dd-bias-options">'+DD_BIASES.map(b=>'<label class="dd-bias-option"><input type="checkbox" name="biases" value="'+b.id+'"'+(selected.includes(b.id)?' checked':'')+' onchange="ddOnBias(this)"><span><strong>'+safe(b.label)+'</strong><small>'+safe(b.hint)+'</small></span></label>').join('')+'</div></details><p class="dd-note">Puedes combinar varios mecanismos; recomendamos elegir los más pertinentes para evitar mensajes confusos.</p>';
 }
-function ddUpdatePairHint(form){const hint=form?.querySelector('[data-dd-pair-hint]');if(!hint)return;const aud=form.elements.namedItem('audienceId')?.value,beh=form.elements.namedItem('behaviorId')?.value;hint.textContent=beh==='__transversal__'?'Abarca todos los comportamientos actuales y futuros de esta iniciativa.':aud&&beh&&!ddPreviouslyLinked(current(),aud,beh)?'Este comportamiento no tenía un vínculo previo con la audiencia. Se vinculará en este diseño, sin cambiar el alcance original.':'';}
+function ddUpdatePairHint(form){const hint=form?.querySelector('[data-dd-pair-hint]');if(!hint)return;const aud=ddFormAudiences(form),beh=form.elements.namedItem('behaviorId')?.value;hint.textContent=beh==='__transversal__'?'Abarca todos los comportamientos actuales y futuros de esta iniciativa.':ddAudienceIds(aud).length&&beh&&!ddPreviouslyLinked(current(),aud,beh)?'Este comportamiento no tenía un vínculo previo con la audiencia. Se vinculará en este diseño, sin cambiar el alcance original.':'';}
 function ddLinkedActions(x,kind,id){return ddRows(x?.actions).map((action,index)=>({action,index})).filter(r=>r.action?.designOrigin?.kind===kind&&ddId(r.action.designOrigin.id)===ddId(id));}
 function ddCanStart(x){return ddRows(x?.audiences).length;}
 function ddOnAudience(select){
@@ -122,12 +125,12 @@ function ddOnBehavior(select){ddUpdatePairHint(select.form);ddClearSuggestions(s
 function ddFormUI(x,kind){
  const c=DD_CONFIG[kind],s=ddState(x,kind),records=ddRecords(x,kind),existing=s.edit==null?null:records.find(r=>ddId(r.id)===s.edit),draft=ddDraftFor(x,s.edit),r=draft?{...existing,...draft.fields}:existing||ddSuggestions(x,kind);
  const locked=existing&&ddLinkedActions(x,kind,existing.id).length>0;
- const invalid=existing&&!ddPairValid(x,r.audienceId,r.behaviorId);
+ const invalid=existing&&!ddPairValid(x,ddAudienceIds(r),r.behaviorId);
  const audiences=ddRows(x.audiences).filter(a=>a.id!=null);
- const aud=ddAudience(x,r.audienceId),beh=ddBehavior(x,r.behaviorId);
+ const aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,r.behaviorId);
  return '<details class="panel dd-editor" id="dd-editor" '+(s.editor||draft?'open':'')+'><summary><span><strong>'+(existing?'Editar diseño':'Nuevo diseño')+'</strong><small>Define el enfoque y luego agrega sus acciones al plan.</small></span><span aria-hidden="true">⌄</span></summary><form id="dd-design-form" oninput="ddTrackDraft(this)" onchange="ddTrackDraft(this)" data-dd-kind="'+kind+'" onsubmit="ddSave(event,\''+kind+'\')">'+
- (locked?'<div class="dd-fields"><label>Audiencia<input value="'+safe(aud?.name||'Audiencia no disponible')+'" disabled></label><label>Comportamiento esperado<input value="'+safe(beh?.name||'Comportamiento no disponible')+'" disabled></label></div><input type="hidden" name="audienceId" value="'+safe(r.audienceId)+'"><input type="hidden" name="behaviorId" value="'+safe(r.behaviorId)+'"><p class="dd-note">Los vínculos se conservan porque este diseño ya tiene acciones. Para otro comportamiento o audiencia, crea un nuevo diseño.</p>':
- '<div class="dd-fields"><label>Audiencia<select name="audienceId" onchange="ddOnAudience(this)" required>'+ddOptions(audiences,r.audienceId,'Selecciona una audiencia')+'</select></label><label>Comportamiento esperado<select name="behaviorId" onchange="ddOnBehavior(this)" required>'+ddBehaviorOptions(x,r.audienceId,r.behaviorId)+'</select></label></div><p class="dd-note" data-dd-pair-hint>'+safe(r.behaviorId==='__transversal__'?'Abarca todos los comportamientos actuales y futuros de esta iniciativa.':r.audienceId&&r.behaviorId&&!ddPreviouslyLinked(x,r.audienceId,r.behaviorId)?'Este comportamiento se vinculará en el diseño, sin cambiar su alcance original.':'')+'</p>')+
+ (locked?'<div class="dd-fields"><label>Audiencias<input value="'+safe(aud?.name||'Audiencia no disponible')+'" disabled></label><label>Comportamiento esperado<input value="'+safe(beh?.name||'Comportamiento no disponible')+'" disabled></label></div>'+ddAudienceIds(r).map(id=>'<input type="hidden" name="audienceIds" value="'+safe(id)+'">').join('')+'<input type="hidden" name="behaviorId" value="'+safe(r.behaviorId)+'"><p class="dd-note">Los vínculos se conservan porque este diseño ya tiene acciones. Para otro comportamiento o audiencia, crea un nuevo diseño.</p>':
+ '<div class="dd-fields">'+ddAudiencePicker(x,ddAudienceIds(r))+'<label>Comportamiento esperado<select name="behaviorId" onchange="ddOnBehavior(this)" required>'+ddBehaviorOptions(x,ddAudienceIds(r),r.behaviorId)+'</select></label></div><p class="dd-note" data-dd-pair-hint>'+safe(r.behaviorId==='__transversal__'?'Abarca todos los comportamientos actuales y futuros de esta iniciativa.':ddAudienceIds(r).length&&r.behaviorId&&!ddPreviouslyLinked(x,ddAudienceIds(r),r.behaviorId)?'Este comportamiento se vinculará en el diseño, sin cambiar su alcance original.':'')+'</p>')+
  (r.suggested?'<p class="dd-note">Sugerimos la audiencia y el comportamiento del último diseño comunicacional. Puedes cambiarlos.</p>':'')+
  (invalid?'<p class="notice">Este diseño contiene una relación que ya no está disponible. Conserva las acciones existentes y crea un diseño nuevo para la relación actual.</p>':'')+
  (kind==='communication'?
@@ -141,7 +144,7 @@ function ddFormUI(x,kind){
  '<div class="dd-button-row"><button class="primary" type="submit">'+(existing?'Guardar cambios':'Guardar diseño')+'</button>'+(existing?'<button class="secondary" type="button" onclick="ddCancelEdit(\''+kind+'\')">Cancelar edición</button>':'')+'</div></form></details>';
 }
 function ddActionUI(x,kind,r,index){
- const c=DD_CONFIG[kind],linked=ddLinkedActions(x,kind,r.id),valid=ddPairValid(x,r.audienceId,r.behaviorId);
+ const c=DD_CONFIG[kind],linked=ddLinkedActions(x,kind,r.id),valid=ddPairValid(x,ddAudienceIds(r),r.behaviorId);
  const actionOptions=kind==='communication'?
  '<div class="dd-fields"><label>Canal<select name="channel" required>'+['Correo','Teams','WhatsApp','Reunión','Intranet','Otro'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Dimensión del plan<input value="Entendimiento" readonly><input type="hidden" name="dimension" value="Entendimiento"></label></div><label>Mensaje para este comunicado (editable)<textarea name="actionMessage" required maxlength="1500" rows="3">'+safe(r.message||'')+'</textarea></label>':
  '<div class="dd-fields"><label>Tema a entrenar<select name="learningTopic" required><option value="">Selecciona un tema</option>'+ddRows(r.topics).map(t=>'<option value="'+safe(t)+'">'+safe(t)+'</option>').join('')+'</select></label><label>Formato o metodología<input name="format" maxlength="150" placeholder="Ej. Práctica guiada, taller, simulación"></label></div>';
@@ -164,7 +167,7 @@ function ddDesignPage(x,kind){
  if(kind==='communication'&&s.tab==='plan')return header+tabs+ddCommunicationPlan(x);
  return header+tabs+'<div class="dd-page">'+(s.actionNotice?'<p class="dd-notice" role="status">'+safe(s.actionNotice)+'</p>':'')+ddFormUI(x,kind)+'<section class="panel dd-records"><div class="dd-heading"><h2>Diseños guardados</h2><span>'+records.length+'</span></div>'+
  (records.length?records.map((r,i)=>{
-  const aud=ddAudience(x,r.audienceId),beh=ddBehavior(x,r.behaviorId);
+  const aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,r.behaviorId);
   return '<details class="dd-record" name="dd-saved-designs" '+(s.openId===ddId(r.id)?'open':'')+'><summary><span><strong>'+safe(aud?.name||'Audiencia no disponible')+'</strong><small>'+safe(beh?.name||'Comportamiento no disponible')+'</small></span><span>'+ddLinkedActions(x,kind,r.id).length+' acciones · ⌄</span></summary><div class="dd-record-body">'+
     (kind==='communication'?'<div class="dd-item"><small>Qué comunicaremos</small><p>'+safe(r.topic)+'</p></div><div class="dd-item"><small>Sesgos y mecanismos</small><p>'+safe(ddBiasLabels(r).join(' · ')||'Sin selección')+'</p></div><div class="dd-item"><small>Mensaje clave</small><p class="dd-message">'+safe(r.message)+'</p></div>':
       (r.gap?'<div class="dd-item"><small>Brecha</small><p>'+safe(r.gap)+'</p></div>':'')+'<div class="dd-item"><small>Temas de entrenamiento</small><ul>'+ddRows(r.topics).map(t=>'<li>'+safe(t)+'</li>').join('')+'</ul></div>')+
@@ -178,10 +181,10 @@ function ddEdit(kind,index){
 function ddCancelEdit(kind){if(ddDraftFor(current(),ddUI.edit)){if(!confirm('¿Cancelar la edición y descartar sus propuestas?'))return;ddDrafts.delete(ddDraftKey(current(),ddUI.edit));}if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;const s=ddState(current(),kind);s.edit=null;s.editor=false;render();}
 function ddClean(v,max){return String(v??'').trim().slice(0,max);}
 function ddMakeRecord(x,kind,values,existing=null){
- const aud=ddClean(values.audienceId,100),beh=ddClean(values.behaviorId,100);
- if(!ddPairValid(x,aud,beh))throw Error('Selecciona una audiencia y un comportamiento de esta iniciativa.');
- if(existing&&ddLinkedActions(x,kind,existing.id).length&&(ddId(existing.audienceId)!==aud||ddId(existing.behaviorId)!==beh))throw Error('El diseño tiene acciones: no puedes cambiar sus vínculos.');
- const r={id:existing?.id||crypto.randomUUID(),audienceId:aud,behaviorId:beh,createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
+ const aud=ddAudienceIds(values),beh=ddClean(values.behaviorId,100);
+ if(!ddPairValid(x,aud,beh))throw Error('Selecciona una o varias audiencias y un comportamiento de esta iniciativa.');
+ if(existing&&ddLinkedActions(x,kind,existing.id).length&&(JSON.stringify(ddAudienceIds(existing).sort())!==JSON.stringify([...aud].sort())||ddId(existing.behaviorId)!==beh))throw Error('El diseño tiene acciones: no puedes cambiar sus vínculos.');
+ const r={id:existing?.id||crypto.randomUUID(),audienceId:aud[0],audienceIds:aud,behaviorId:beh,createdAt:existing?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
  if(kind==='communication'){
   const biases=ddBiasIds(values),topic=ddClean(values.topic,600),message=ddClean(values.message,1500);
   if(!topic||!message||!ddBiasValid(biases))throw Error('Completa el tema, selecciona uno o varios mecanismos y define el mensaje clave final.');
@@ -205,11 +208,11 @@ function ddSave(e,kind){
  }catch(err){alert(err.message)}
 }
 function ddBuildAction(x,kind,r,fields){
- if(!ddPairValid(x,r.audienceId,r.behaviorId))throw Error('La audiencia o comportamiento ya no está disponible.');
- const name=ddClean(fields.name,180),start=ddClean(fields.start,10),end=ddClean(fields.end,10),c=DD_CONFIG[kind],beh=ddBehavior(x,r.behaviorId),aud=ddAudience(x,r.audienceId);
+ if(!ddPairValid(x,ddAudienceIds(r),r.behaviorId))throw Error('La audiencia o comportamiento ya no está disponible.');
+ const name=ddClean(fields.name,180),start=ddClean(fields.start,10),end=ddClean(fields.end,10),c=DD_CONFIG[kind],beh=ddBehavior(x,r.behaviorId),aud=ddAudience(x,ddAudienceIds(r));
  if(!name)throw Error('Escribe el nombre de la acción.');
  if((start&&!atDate(start))||(end&&!atDate(end))||(start&&end&&end<start))throw Error('Revisa las fechas de inicio y fin.');
- const value={id:crypto.randomUUID(),name,owner:ddClean(fields.owner,120),start,end,status:'Pendiente',source:c.source,dimension:c.dimension,createdAt:new Date().toISOString(),audienceIds:[ddId(r.audienceId)],behaviorIds:[ddId(r.behaviorId)],designOrigin:{kind,id:ddId(r.id)}};
+ const value={id:crypto.randomUUID(),name,owner:ddClean(fields.owner,120),start,end,status:'Pendiente',source:c.source,dimension:c.dimension,createdAt:new Date().toISOString(),audienceIds:ddAudienceIds(r),behaviorIds:[ddId(r.behaviorId)],designOrigin:{kind,id:ddId(r.id)}};
  if(kind==='communication'){
   const message=ddClean(fields.actionMessage,1500),channel=ddClean(fields.channel,120),dimension='Entendimiento';
   if(!message||!channel||!dims.includes(dimension))throw Error('Completa el canal, dimensión y mensaje.');
@@ -218,7 +221,7 @@ function ddBuildAction(x,kind,r,fields){
   value.communicationDesign={topic:r.topic,biases:ddBiasIds(r),message,channel};
   value.mechanismDetails={comunicacion:{message,channel,audience:aud.name}};
   // Draft only: no automatic send, schedule or recipient contact.
-  value.activationSequence=[{id:crypto.randomUUID(),stage:'activar',kind:'comunicacion',standalone:true,title:name.slice(0,140),body:message,cta:r.behaviorId==='__transversal__'?'':ddClean(beh.name,450),audienceIds:[ddId(r.audienceId)],scheduledFor:'',status:'draft',createdAt:new Date().toISOString()}];
+  value.activationSequence=[{id:crypto.randomUUID(),stage:'activar',kind:'comunicacion',standalone:true,title:name.slice(0,140),body:message,cta:r.behaviorId==='__transversal__'?'':ddClean(beh.name,450),audienceIds:ddAudienceIds(r).includes('__transversal__')?ddRows(x.audiences).map(a=>ddId(a.id)):ddAudienceIds(r),scheduledFor:'',status:'draft',createdAt:new Date().toISOString()}];
  }else{
   const topic=ddClean(fields.learningTopic,180);
   if(!ddRows(r.topics).includes(topic))throw Error('Selecciona un tema de entrenamiento de este diseño.');
@@ -243,8 +246,8 @@ function ddKeepDraft(form){
 async function ddGenerateMessages(button){
  const form=button.form,x=current(),status=form.querySelector('[data-dd-ai-status]'),box=form.querySelector('[data-dd-suggestions]');
  if(!x||button.disabled)return;
- const learning=form.dataset.ddKind==='learning',fields=ddFormValues(form),topic=ddClean(learning?fields.gap:fields.topic,600),biases=ddBiasIds(fields),aud=ddClean(fields.audienceId,100),beh=ddClean(fields.behaviorId,100);
- if(!ddPairValid(x,aud,beh)||(!learning&&(!topic||!ddBiasValid(biases)))){status.textContent=learning?'Selecciona una audiencia y un comportamiento.':'Selecciona audiencia, comportamiento, tema y sesgo.';return;}
+ const learning=form.dataset.ddKind==='learning',fields=ddFormValues(form),topic=ddClean(learning?fields.gap:fields.topic,600),biases=ddBiasIds(fields),aud=ddAudienceIds(fields),beh=ddClean(fields.behaviorId,100);
+ if(!ddPairValid(x,aud,beh)||(!learning&&(!topic||!ddBiasValid(biases)))){status.textContent=learning?'Selecciona una o varias audiencias y un comportamiento.':'Selecciona audiencia, comportamiento, tema y sesgo.';return;}
  if(!confirm(learning?'La IA recibirá la audiencia, el comportamiento, el criterio de adopción y la brecha si la escribiste. Evita datos personales o confidenciales. ¿Continuar?':'La IA recibirá el tema y un resumen del comportamiento, de la audiencia y de los mecanismos y la narrativa guardada, si existe. No incluyas datos personales ni confidenciales. ¿Continuar?'))return;
  const d=ddKeepDraft(form),token=Symbol();d.token=token;d.busy=true;d.choices=[];d.status='Puedes seguir trabajando en HACERLO y volver aquí. Mantén esta pestaña abierta sin recargarla.';ddPaintDraft(d);
  let timer;
@@ -255,7 +258,7 @@ async function ddGenerateMessages(button){
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud,behavior_id:beh,topic,...(learning?{learning:true}:{biases,bias:biases[0]})}}),signal:controller.signal});
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh,topic,...(learning?{learning:true}:{biases,bias:biases[0]})}}),signal:controller.signal});
   const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   if(learning)json.messages=json.topics;

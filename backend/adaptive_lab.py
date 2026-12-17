@@ -16,21 +16,48 @@ def rows(value):
     return [r for r in value if isinstance(r, dict)] if isinstance(value, list) else []
 
 
-def context_for(state, behavior_id, audience_id):
+def context_for(state, behavior_id, audience_id=None, audience_ids=None, training="behavior", topic=""):
     behavior = next((b for b in rows(state.get("behaviors")) if str(b.get("id")) == behavior_id), None)
-    audience = next((a for a in rows(state.get("audiences")) if str(a.get("id")) == audience_id), None)
+    all_audiences = {str(a["id"]): a for a in rows(state.get("audiences")) if a.get("id") is not None}
+    selected = audience_ids if audience_ids is not None else [audience_id]
+    if not isinstance(selected, list) or not selected or any(not isinstance(a, str) or not a for a in selected):
+        raise ValueError("Selecciona una o varias audiencias de esta iniciativa.")
+    selected = list(dict.fromkeys(selected))
+    transversal = selected == ["__transversal__"]
+    if not transversal and any(a not in all_audiences for a in selected):
+        raise ValueError("La selección contiene una audiencia que no pertenece a esta iniciativa.")
+    if transversal:
+        selected = list(all_audiences)
+    if not selected:
+        raise ValueError("Registra al menos una audiencia de esta iniciativa.")
     if behavior_id == "__transversal__":
-        names = [compact(b.get("name") or b.get("behavior"), 140) for b in (state.get("behaviors") or []) if isinstance(b, dict)]
-        behavior = {"name": "Transversal. Movilizar todos los comportamientos de esta iniciativa. " + " / ".join(names)}
-    if behavior is None or audience is None:
-        raise ValueError("Selecciona un comportamiento y una audiencia de esta iniciativa.")
+        names = [compact(b.get("name") or b.get("behavior"), 140) for b in rows(state.get("behaviors"))]
+        behavior = {"name": "Transversal. Comportamientos de la iniciativa. " + " / ".join(names)}
+    if behavior is None:
+        raise ValueError("Selecciona un comportamiento de esta iniciativa.")
+    audiences = [all_audiences[a] for a in selected]
+    topic = compact(topic, 600)
+    if training == "learning" and not topic:
+        raise ValueError("Escribe el tema o habilidad que deseas entrenar.")
     factors = state.get("behaviorDiagnosis") or {}
     factors = list(factors.values()) if isinstance(factors, dict) else factors
+    # Keep contexts bounded, no individual person records; transversal remains explicitly all groups.
+    audience_context = [{"nombre": compact(a.get("name"), 100),
+                         "barreras": compact(a.get("barriers"), 220),
+                         "comportamiento_aplica": behavior.get("scope") != "specific" or
+                         str(a.get("id")) in [str(i) for i in (behavior.get("audienceIds") or [])]}
+                        for a in audiences[:50]]
+    label = "Audiencias transversales (todas)" if transversal else " / ".join(r["nombre"] for r in audience_context)
     return {
         "comportamiento": compact(behavior.get("name") or behavior.get("behavior"), 360),
         "criterio_adopcion": compact(behavior.get("adoptionCriteria"), 220),
-        "audiencia": compact(audience.get("name"), 130),
-        "barreras_audiencia": compact(audience.get("barriers"), 300),
+        "audiencia": compact(label, 1200),
+        "alcance_audiencias": "transversal" if transversal else "seleccionadas",
+        "numero_audiencias": len(audiences),
+        "audiencias": audience_context,
+        "contexto_audiencias_truncado": len(audiences) > len(audience_context),
+        "tipo_practica": training,
+        "tema_entrenamiento": topic,
         "factores": [{"factor": compact(f.get("factor"), 140), "rol": compact(f.get("role"), 60),
                       "dimension": compact(f.get("dimension"), 80)} for f in rows(factors)[:8]],
         "hallazgos_generales": [compact(f.get("text") or f.get("title"), 240)

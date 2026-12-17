@@ -4,10 +4,20 @@ const x={id:'a',behaviors:[{id:'b',name:'<script>comportamiento</script>'}],audi
 vm.createContext(box);
 vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),box);
 assert.match(box.renderAdaptiveLabPanel(null),/Selecciona una iniciativa/);
-assert.match(box.renderAdaptiveLabPanel(x),/Simulaciones personalizadas/);
+assert.match(box.renderAdaptiveLabPanel(x),/Simulación con IA/);
 assert.doesNotMatch(box.renderAdaptiveLabPanel(x),/<script>comportamiento/);
 const s=box.labAdaptiveGet(x);
-s.behavior='b';s.audience='c';s.mode='practice';s.scenario={title:'Ejemplo',role:'Cliente',situation:'Práctica',opening:'Hola',criteria:['Pregunta','Acuerdo'],techniques:['practice']};s.history=[{role:'character',text:'Hola'},{role:'participant',text:'<img src=x>'}];
+x.audiences.push({id:'d',name:'Otra audiencia'});x.learningDesignV1=[{topics:['Práctica de módulo']}];
+assert.match(box.renderAdaptiveLabPanel(x),/Audiencias transversales/);
+assert.match(box.renderAdaptiveLabPanel(x),/Práctica de módulo/);
+box.labAdaptivePick({dataset:{id:'c'},checked:true});box.labAdaptivePick({dataset:{id:'d'},checked:true});assert.equal(s.audienceIds.join(','),'c,d');
+box.labAdaptivePick({dataset:{id:'__transversal__'},checked:true});assert.equal(s.audienceIds.join(','),'__transversal__');
+box.labAdaptivePick({dataset:{id:'d'},checked:true});assert.equal(s.audienceIds.join(','),'d');
+assert.equal(box.labAdaptiveAudienceValid(x,['otro']),false);
+s.behavior='b';s.topic='';s.training='learning';assert.equal(box.labAdaptiveCanGenerate(x,s),false);
+s.topic='Práctica';assert.equal(box.labAdaptiveCanGenerate(x,s),true);
+
+s.behavior='b';s.audienceIds=['c'];s.training='behavior';s.mode='practice';s.scenario={title:'Ejemplo',role:'Cliente',situation:'Práctica',opening:'Hola',criteria:['Pregunta','Acuerdo'],techniques:['practice']};s.history=[{role:'character',text:'Hola'},{role:'participant',text:'<img src=x>'}];
 assert.match(box.renderAdaptiveLabPanel(x),/&lt;img src=x&gt;/);
 assert.doesNotMatch(box.renderAdaptiveLabPanel(x),/<img src=x>/);
 assert.equal(x.adaptiveLabV1,undefined,'No se escribe la conversación en la iniciativa');

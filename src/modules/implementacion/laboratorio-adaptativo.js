@@ -1,6 +1,7 @@
 /* HACERLO · práctica contextual. Las transcripciones son temporales, no se escriben en app_state. */
 const labAdaptiveTechniques={practice:'Ensayo y práctica',feedback:'Retroalimentación',demonstration:'Demostración',planning:'Plan de acción',problem_solving:'Resolución de problemas',prompts:'Señales y recordatorios'};
 let labAdaptiveState=null, labAdaptiveRecognition=null;
+const LAB_TRANSVERSAL='__transversal__';
 function labAdaptiveKey(x){return String(typeof cloudUserId==='undefined'?'':cloudUserId)+'|'+String(x?._cloudId||x?.id||'');}
 function labAdaptiveStopAudio(){
  if(labAdaptiveRecognition){try{labAdaptiveRecognition.abort()}catch{}labAdaptiveRecognition=null}
@@ -9,7 +10,7 @@ function labAdaptiveStopAudio(){
 function labAdaptiveClear(){labAdaptiveStopAudio();labAdaptiveState=null;}
 function labAdaptiveGet(x){
  const key=labAdaptiveKey(x);
- if(labAdaptiveState?.key!==key){labAdaptiveStopAudio();labAdaptiveState={key,open:false,mode:'design',behavior:'',audience:'',difficulty:'media',scenario:null,history:[],notice:'',busy:false,voice:false,consent:false,evaluation:null,savedIndex:-1};}
+ if(labAdaptiveState?.key!==key){labAdaptiveStopAudio();labAdaptiveState={key,mode:'design',behavior:'',audienceIds:[],audOpen:false,training:'learning',topic:'',difficulty:'media',scenario:null,history:[],notice:'',busy:false,voice:false,consent:false,evaluation:null,savedIndex:-1};}
  return labAdaptiveState;
 }
 const labAdaptiveList=v=>Array.isArray(v)?v:[];
@@ -17,50 +18,97 @@ function labAdaptiveOptions(rows,selected,label){
  return '<option value="">'+safe(label)+'</option>'+labAdaptiveList(rows).filter(r=>r?.id!=null).map(r=>'<option value="'+safe(r.id)+'" '+(String(r.id)===selected?'selected':'')+'>'+safe(r.name||r.behavior||'Sin nombre')+'</option>').join('');
 }
 function labAdaptiveSaved(x){return labAdaptiveList(x?.adaptiveLabV1).filter(r=>r?.scenario).slice(0,15)}
+function labAdaptiveAudiences(x){return labAdaptiveList(x?.audiences).filter(a=>a?.id!=null&&String(a.id)!==LAB_TRANSVERSAL);}
+function labAdaptiveNormalizeAudiences(ids){
+ const chosen=[...new Set(labAdaptiveList(ids).map(String).filter(Boolean))];
+ return chosen.includes(LAB_TRANSVERSAL)?[LAB_TRANSVERSAL]:chosen;
+}
+function labAdaptiveAudienceValid(x,ids){
+ const selected=labAdaptiveNormalizeAudiences(ids),available=new Set(labAdaptiveAudiences(x).map(a=>String(a.id)));
+ return selected.length>0&&(selected[0]===LAB_TRANSVERSAL?available.size>0:selected.every(id=>available.has(id)));
+}
+function labAdaptiveAudLabel(x,ids){
+ if(ids.includes(LAB_TRANSVERSAL))return 'Audiencias transversales · todas';
+ const names=labAdaptiveAudiences(x).filter(a=>ids.includes(String(a.id))).map(a=>a.name||'Sin nombre');
+ return names.length>2?names.length+' audiencias seleccionadas':names.join(', ')||'Selecciona una o varias audiencias';
+}
+function labAdaptiveTopics(x){
+ return [...new Set([...labAdaptiveList(x?.learningDesignV1).flatMap(r=>labAdaptiveList(r.topics)),...labAdaptiveList(x?.actions).map(a=>a.learningDesign?.topic)].filter(t=>typeof t==='string'&&t.trim()))];
+}
+function labAdaptiveAudiencePicker(x,s,locked){
+ const rows=labAdaptiveAudiences(x),ids=s.audienceIds;
+ return `<div class="hla-audience-field"><span class="hla-label">Audiencias</span><details class="hla-audience" ${s.audOpen?'open':''} ontoggle="labAdaptiveAudOpen(this.open)"><summary>${safe(labAdaptiveAudLabel(x,ids))}<span aria-hidden="true">⌄</span></summary><div class="hla-audience-options"><label><input type="checkbox" data-id="__transversal__" ${ids.includes(LAB_TRANSVERSAL)?'checked':''} ${locked||!rows.length?'disabled':''} onchange="labAdaptivePick(this)"><span>Audiencias transversales <small>Todas las audiencias</small></span></label>${rows.map(a=>`<label><input type="checkbox" data-id="${safe(a.id)}" ${ids.includes(String(a.id))?'checked':''} ${locked?'disabled':''} onchange="labAdaptivePick(this)"><span>${safe(a.name||'Sin nombre')}</span></label>`).join('')||'<p class="hla-muted">Registra una audiencia primero.</p>'}</div></details></div>`;
+}
+function labAdaptiveCanGenerate(x,s){
+ return !!s.behavior&&(s.behavior===LAB_TRANSVERSAL||labAdaptiveList(x?.behaviors).some(b=>String(b.id)===s.behavior))&&labAdaptiveAudienceValid(x,s.audienceIds)&&(s.training!=='learning'||!!s.topic.trim());
+}
+function labAdaptivePage(){return typeof page!=='undefined'&&page==='Simulación con IA';}
+function labAdaptiveStage(s){
+ const state=s.busy?(s.operation==='evaluate'?'Analizando tus respuestas…':s.operation==='turn'?'El personaje está preparando una respuesta…':'Creando el escenario…'):'Listo para conversar';
+ return `<aside class="hla-stage"><div class="hla-stage-top"><span class="hla-live-dot"></span> Personaje simulado</div><div class="hla-orbit ${s.busy?'is-active':''}"><div class="hla-avatar"><span class="hla-avatar-head"></span><span class="hla-avatar-body"></span></div></div><h3>${safe(s.scenario.role)}</h3><div class="hla-wave ${s.busy?'is-active':''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p id="hla-live-status" role="status">${safe(state)}</p><details class="hla-context"><summary>Contexto de la práctica</summary><p>${safe(s.scenario.situation)}</p></details></aside>`;
+}
 function renderAdaptiveLabPanel(x){
- if(!x)return '<section class="panel hla"><h2>Simulaciones personalizadas</h2><p>Selecciona una iniciativa para diseñar una práctica conductual.</p></section>';
- const s=labAdaptiveGet(x),disabled=s.busy?' disabled':'',list=labAdaptiveSaved(x),sc=s.scenario;
+ const title='Simulación con IA';
+ if(!x)return '<section class="panel hla"><h2>'+title+'</h2><p>Selecciona una iniciativa para diseñar una práctica.</p></section>';
+ const s=labAdaptiveGet(x),disabled=s.busy?' disabled':'',locked=s.busy||!!s.scenario,list=labAdaptiveSaved(x),sc=s.scenario;
+ const header=typeof hcxHero==='function'?hcxHero(title,x,'Practica conocimientos, habilidades y situaciones de cambio.','RDAIM · IMPLEMENTACIÓN','◉'):'<h2>'+title+'</h2>';
+ const steps=['Diseñar','Practicar','Retroalimentación'],active=['design','practice','result'].indexOf(s.mode);
+ const progress='<div class="hla-progress" aria-label="Progreso de simulación">'+steps.map((label,i)=>`<span class="${i===active?'is-current':i<active?'is-done':''}" ${i===active?'aria-current="step"':''}><i>${i<active?'✓':i+1}</i>${label}</span>`).join('')+'</div>';
  const status='<p class="hla-status" role="status">'+safe(s.notice||'')+'</p>';
  let body='';
  if(s.mode==='design'){
-  body=`<p class="hla-muted">Crea una situación ficticia para practicar un comportamiento de esta iniciativa.</p>
-   ${list.length?'<div class="hla-saved"><h3>Simulaciones guardadas</h3>'+list.map((r,i)=>`<button type="button" class="secondary" onclick="labAdaptiveLoad(${i})" ${disabled}>${safe(r.scenario.title)}</button>`).join('')+'</div>':''}
-   <div class="hla-fields"><label>Comportamiento objetivo<select id="hla-behavior" onchange="labAdaptiveSelection()" ${disabled}>${labAdaptiveOptions([{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])],s.behavior,'Selecciona un comportamiento')}</select></label>
-   <label>Audiencia<select id="hla-audience" onchange="labAdaptiveSelection()" ${disabled}>${labAdaptiveOptions(x.audiences,s.audience,'Selecciona una audiencia')}</select></label>
-   <label>Dificultad<select id="hla-difficulty" onchange="labAdaptiveSelection()" ${disabled}>${['inicial','media','alta'].map(v=>`<option value="${v}" ${s.difficulty===v?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label></div>
-   <p class="hla-note">La IA utiliza los datos metodológicos seleccionados y algunos hallazgos generales. Revisa que no contengan datos personales o confidenciales. El caso generado no representa a una persona real.</p>
-   <button type="button" onclick="labAdaptiveGenerate()" ${disabled||(!s.behavior||!s.audience?' disabled':'')}>${s.busy?'Creando…':'✦ Crear simulación con IA'}</button>`;
+  body=`<div class="hla-head"><h3>Configura tu práctica</h3>${sc?'<button type="button" class="secondary" onclick="labAdaptiveNew()" '+disabled+'>Nueva simulación</button>':''}</div>
+   ${list.length?'<details class="hla-saved"><summary>Simulaciones guardadas ('+list.length+')</summary><div>'+list.map((r,i)=>`<button type="button" class="secondary" onclick="labAdaptiveLoad(${i})" ${disabled}>${safe(r.scenario.title)}</button>`).join('')+'</div></details>':''}
+   <div class="hla-fields"><label>Tipo de práctica<select id="hla-training" onchange="labAdaptiveSelection()" ${locked?'disabled':''}><option value="learning" ${s.training==='learning'?'selected':''}>Conocimiento o habilidad</option><option value="behavior" ${s.training==='behavior'?'selected':''}>Situación de cambio</option></select></label>
+   <label>Comportamiento objetivo<select id="hla-behavior" onchange="labAdaptiveSelection()" ${locked?'disabled':''}>${labAdaptiveOptions([{id:LAB_TRANSVERSAL,name:'Transversal'},...labAdaptiveList(x.behaviors)],s.behavior,'Selecciona un comportamiento')}</select></label>
+   ${labAdaptiveAudiencePicker(x,s,locked)}
+   <label class="hla-topic">${s.training==='learning'?'Tema o habilidad a entrenar':'Situación o tema (opcional)'}<input id="hla-topic" maxlength="600" list="hla-topics" oninput="labAdaptiveTopic(this)" placeholder="Escribe o elige un tema de aprendizaje" value="${safe(s.topic)}" ${locked?'disabled':''}><datalist id="hla-topics">${labAdaptiveTopics(x).map(t=>'<option value="'+safe(t)+'"></option>').join('')}</datalist></label>
+   <label>Dificultad<select id="hla-difficulty" onchange="labAdaptiveSelection()" ${locked?'disabled':''}>${['inicial','media','alta'].map(v=>`<option value="${v}" ${s.difficulty===v?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label></div>
+   <p class="hla-note">Se utiliza el contexto metodológico de la iniciativa. No incluyas datos personales ni confidenciales. El personaje es ficticio.</p>
+   ${!sc?`<button id="hla-generate" type="button" onclick="labAdaptiveGenerate()" ${disabled||(!labAdaptiveCanGenerate(x,s)?' disabled':'')}>${s.busy?'Creando…':'✦ Crear simulación con IA'}</button>`:''}`;
   if(sc)body+=`<div class="hla-editor"><h3>Revisa y ajusta la propuesta</h3>
    <label>Título<input id="hla-title" maxlength="120" value="${safe(sc.title)}" ${disabled}></label>
    <label>Personaje (rol ficticio)<input id="hla-role" maxlength="120" value="${safe(sc.role)}" ${disabled}></label>
    <label>Situación<textarea id="hla-situation" maxlength="900" rows="4" ${disabled}>${safe(sc.situation)}</textarea></label>
    <label>Primera frase del personaje<textarea id="hla-opening" maxlength="600" rows="3" ${disabled}>${safe(sc.opening)}</textarea></label>
-   <label>Criterios observables (uno por línea, de 2 a 5)<textarea id="hla-criteria" rows="5" maxlength="1010" ${disabled}>${safe(sc.criteria.join('\n'))}</textarea></label>
-   <p class="hla-muted">Técnicas sugeridas: ${safe(sc.techniques.map(k=>labAdaptiveTechniques[k]).filter(Boolean).join(' · ')||'Ensayo conductual')}</p>
+   <label>Criterios observables (2 a 5, uno por línea)<textarea id="hla-criteria" rows="4" maxlength="1010" ${disabled}>${safe(sc.criteria.join('\n'))}</textarea></label>
+   <p class="hla-muted">Verifica que los criterios reflejen el conocimiento correcto y la práctica esperada. Técnicas sugeridas: ${safe(sc.techniques.map(k=>labAdaptiveTechniques[k]).filter(Boolean).join(' · ')||'Ensayo conductual')}</p>
    <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button><button type="button" onclick="labAdaptiveStart(false)" ${disabled}>Practicar por chat</button><button type="button" class="secondary" onclick="labAdaptiveStart(true)" ${disabled}>Practicar con voz</button></div></div>`;
  }else if(s.mode==='practice'){
-  const count=s.history.filter(m=>m.role==='participant').length, waiting=s.history.at(-1)?.role==='participant',max=count>=10;
-  body=`<div class="hla-head"><div><h3>${safe(sc.title)}</h3><p class="hla-muted">Estás conversando con: ${safe(sc.role)} · ${count}/10 respuestas</p></div><button class="secondary" type="button" onclick="labAdaptiveBack()" ${disabled}>Salir de la práctica</button></div>
-  <p>${safe(sc.situation)}</p><div class="hla-chat" id="hla-chat" role="log" aria-label="Conversación">${s.history.map(m=>`<div class="hla-bubble ${m.role==='participant'?'hla-you':''}"><small>${m.role==='participant'?'Tú':safe(sc.role)}</small><div>${safe(m.text)}</div></div>`).join('')}</div>
-  ${s.voice?'<p class="hla-note">Modo voz por turnos. Tu navegador puede usar un servicio de reconocimiento de voz; no guardamos audio. Puedes escribir si no está disponible.</p>':''}
-  ${!max&&!waiting?`<label>Tu respuesta<textarea id="hla-input" rows="3" maxlength="1200" placeholder="Responde al personaje…" ${disabled}></textarea></label><div class="hla-buttons">${s.voice?'<button class="secondary" type="button" onclick="labAdaptiveListen()" '+disabled+'>🎙 Dictar respuesta</button><button class="secondary" type="button" onclick="labAdaptiveReadLast()">Escuchar personaje</button>':''}<button type="button" onclick="labAdaptiveSend()" ${disabled}>${s.busy?'Esperando respuesta…':'Responder'}</button></div>`:waiting&&!max?`<button type="button" class="secondary" onclick="labAdaptiveTurn()" ${disabled}>Reintentar respuesta del personaje</button>`:''}
-  <button type="button" class="secondary" onclick="labAdaptiveEvaluate()" ${disabled||(!count?' disabled':'')}>Finalizar y ver retroalimentación</button>`;
+  const count=s.history.filter(m=>m.role==='participant').length,waiting=s.history.at(-1)?.role==='participant',max=count>=10;
+  body=`<div class="hla-head"><div><h3>${safe(sc.title)}</h3><p class="hla-muted">${count}/10 respuestas</p></div><button class="secondary" type="button" onclick="labAdaptiveBack()" ${disabled}>Salir de la práctica</button></div>
+   <div class="hla-practice">${labAdaptiveStage(s)}<div class="hla-conversation"><div class="hla-chat" id="hla-chat" role="log" aria-label="Conversación">${s.history.map(m=>`<div class="hla-bubble ${m.role==='participant'?'hla-you':''}"><small>${m.role==='participant'?'Tú':safe(sc.role)}</small><div>${safe(m.text)}</div></div>`).join('')}${s.busy&&s.operation==='turn'?'<div class="hla-typing" aria-label="Preparando respuesta"><i></i><i></i><i></i></div>':''}</div>
+    ${s.voice?'<p class="hla-note">Voz por turnos usando el reconocimiento y la reproducción del navegador; no guardamos audio.</p>':''}
+    ${!max&&!waiting?`<label>Tu respuesta<textarea id="hla-input" rows="3" maxlength="1200" placeholder="Responde al personaje…" ${disabled}></textarea></label><div class="hla-buttons">${s.voice?'<button id="hla-mic" class="secondary" type="button" onclick="labAdaptiveListen()" '+disabled+'>🎙 Dictar</button><button class="secondary" type="button" onclick="labAdaptiveReadLast()">Escuchar</button>':''}<button type="button" onclick="labAdaptiveSend()" ${disabled}>Responder</button></div>`:waiting&&!max&&!s.busy?`<button type="button" class="secondary" onclick="labAdaptiveTurn()">Reintentar respuesta del personaje</button>`:''}
+    <button type="button" class="secondary" onclick="labAdaptiveEvaluate()" ${disabled||(!count?' disabled':'')}>Finalizar y ver retroalimentación</button></div></div>`;
  }else{
   const ev=s.evaluation;
-  body=`<h3>Retroalimentación de tu práctica</h3><p class="hla-score">${ev.score==null?'Sin evidencia suficiente':safe(ev.score)+'/100'} <small>${safe(ev.assessed)}/${safe(ev.assessments.length)} criterios con evidencia</small></p>
-  ${ev.assessments.map(r=>`<div class="hla-result"><strong>${safe(r.criterion)}</strong><span>${r.score==null?'No observado':safe(r.score)+'/4'}</span><p>${safe(r.feedback)}</p>${r.evidence?'<blockquote>«'+safe(r.evidence)+'»</blockquote>':''}</div>`).join('')}
+  body=`<h3>Retroalimentación de tu práctica</h3><div class="hla-overview"><div class="hla-score" style="--hla-score:${ev.score==null?0:Math.min(100,Math.max(0,Number(ev.score)||0))}%"><span>${ev.score==null?'—':safe(ev.score)}</span><small>/100</small></div><div><strong>${ev.score==null?'Sin evidencia suficiente':'Resultado formativo'}</strong><p class="hla-muted">${safe(ev.assessed)}/${safe(ev.assessments.length)} criterios con evidencia</p></div></div>
+  ${ev.assessments.map(r=>`<div class="hla-result"><strong>${safe(r.criterion)}</strong><span>${r.score==null?'No observado':safe(r.score)+'/4'}</span><div class="hla-meter" aria-hidden="true"><i style="width:${r.score==null?0:Math.min(100,Math.max(0,Number(r.score)*25||0))}%"></i></div><p>${safe(r.feedback)}</p>${r.evidence?'<blockquote>«'+safe(r.evidence)+'»</blockquote>':''}</div>`).join('')}
   <h3>Qué practicar ahora</h3><p>${safe(ev.next_step||'Repite el escenario y ensaya los criterios no observados.')}</p><p class="hla-note">${safe(ev.note)} La retroalimentación no se guarda en la iniciativa.</p>
   <div class="hla-buttons"><button type="button" onclick="labAdaptiveRepeat()">Volver a practicar</button><button type="button" class="secondary" onclick="labAdaptiveBack()">Volver al diseño</button></div>`;
  }
- return `<section class="panel hla" aria-labelledby="hla-title-section"><details ${s.open?'open':''} ontoggle="labAdaptiveToggle(this.open)"><summary><div><h2 id="hla-title-section">Simulaciones personalizadas</h2><p class="hla-muted">Practica conversaciones y decisiones vinculadas a tu iniciativa</p></div><span aria-hidden="true">⌄</span></summary><div class="hla-body">${body}${status}</div></details></section>`;
+ return header+`<section class="panel hla">${progress}<div class="hla-body">${body}${status}</div></section>`;
 }
-function labAdaptiveToggle(open){const x=current();if(x)labAdaptiveGet(x).open=open}
-function labAdaptiveRefresh(s){if(typeof page!=='undefined'&&page==='Laboratorio'&&current()&&labAdaptiveState===s&&labAdaptiveKey(current())===s.key){render();const chat=document.getElementById('hla-chat');if(chat)chat.scrollTop=chat.scrollHeight;}}
+function labAdaptiveAudOpen(open){const x=current();if(x)labAdaptiveGet(x).audOpen=open}
+function labAdaptiveRefresh(s){if(labAdaptivePage()&&current()&&labAdaptiveState===s&&labAdaptiveKey(current())===s.key){render();const chat=document.getElementById('hla-chat');if(chat)chat.scrollTop=chat.scrollHeight;}}
+function labAdaptivePick(input){
+ const x=current(),s=labAdaptiveGet(x),id=String(input.dataset.id);if(s.busy||s.scenario)return;
+ if(id===LAB_TRANSVERSAL)s.audienceIds=input.checked?[LAB_TRANSVERSAL]:[];
+ else {const selected=s.audienceIds.filter(v=>v!==LAB_TRANSVERSAL&&v!==id);if(input.checked)selected.push(id);s.audienceIds=labAdaptiveNormalizeAudiences(selected);}
+ s.audOpen=true;s.notice='';labAdaptiveRefresh(s);
+}
+function labAdaptiveTopic(input){
+ const x=current(),s=labAdaptiveGet(x);if(s.busy||s.scenario)return;
+ s.topic=input.value.slice(0,600);const button=document.getElementById('hla-generate');if(button)button.disabled=!labAdaptiveCanGenerate(x,s);
+}
 function labAdaptiveSelection(){
- const s=labAdaptiveGet(current());if(s.busy)return;
- const b=document.getElementById('hla-behavior').value,a=document.getElementById('hla-audience').value,d=document.getElementById('hla-difficulty').value;
- if(b!==s.behavior||a!==s.audience||d!==s.difficulty){s.scenario=null;s.savedIndex=-1}
- Object.assign(s,{behavior:b,audience:a,difficulty:d,notice:''});labAdaptiveRefresh(s);
+ const s=labAdaptiveGet(current());if(s.busy||s.scenario)return;
+ Object.assign(s,{behavior:document.getElementById('hla-behavior').value,difficulty:document.getElementById('hla-difficulty').value,training:document.getElementById('hla-training').value,topic:document.getElementById('hla-topic').value,notice:'',audOpen:false});labAdaptiveRefresh(s);
+}
+function labAdaptiveNew(){
+ const s=labAdaptiveGet(current());if(s.busy||!confirm('¿Crear otra simulación? Los cambios del escenario que no hayas guardado se perderán.'))return;
+ Object.assign(s,{scenario:null,savedIndex:-1,history:[],evaluation:null,notice:'',mode:'design'});labAdaptiveRefresh(s);
 }
 async function labAdaptiveRequest(x,s,operation){
  if(!cloudReady||!x._cloudId)throw Error('Inicia sesión y sincroniza la iniciativa.');
@@ -69,7 +117,7 @@ async function labAdaptiveRequest(x,s,operation){
  if(!session?.access_token)throw Error('Tu sesión ha expirado.');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),143000);
  try{
-  const res=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'adaptive_lab',payload:{initiative_id:x._cloudId,operation,behavior_id:s.behavior,audience_id:s.audience,difficulty:s.difficulty,scenario:operation==='generate'?{}:s.scenario,history:operation==='generate'?[]:s.history}}),signal:controller.signal});
+  const res=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'adaptive_lab',payload:{initiative_id:x._cloudId,operation,behavior_id:s.behavior,audience_id:s.audienceIds[0],audience_ids:s.audienceIds,training:s.training,topic:s.topic.trim(),difficulty:s.difficulty,scenario:operation==='generate'?{}:s.scenario,history:operation==='generate'?[]:s.history}}),signal:controller.signal});
   const result=await res.json().catch(()=>({}));
   if(!res.ok)throw Error(typeof result.detail==='string'?result.detail:'No se pudo consultar el motor de IA.');
   return result;
@@ -77,13 +125,13 @@ async function labAdaptiveRequest(x,s,operation){
 }
 async function labAdaptiveRun(operation,apply){
  const x=current(),s=labAdaptiveGet(x);if(!x||s.busy)return;
- s.busy=true;s.notice='Consultando el motor de IA…';labAdaptiveRefresh(s);
+ s.busy=true;s.operation=operation;s.notice='Consultando el motor de IA…';labAdaptiveRefresh(s);
  try{const r=await labAdaptiveRequest(x,s,operation);if(labAdaptiveState!==s||labAdaptiveKey(current())!==s.key)return;apply(r,s);s.notice='';}
  catch(e){s.notice=e.name==='AbortError'?'La IA tardó demasiado. Puedes reintentar.':String(e.message||e)}
- finally{s.busy=false;labAdaptiveRefresh(s)}
+ finally{s.busy=false;s.operation='';labAdaptiveRefresh(s)}
 }
 function labAdaptiveGenerate(){
- const s=labAdaptiveGet(current());if(!s.behavior||!s.audience||s.busy)return;
+ const x=current(),s=labAdaptiveGet(x);if(!labAdaptiveCanGenerate(x,s)||s.busy)return;
  if(!confirm('Se enviará un resumen metodológico de esta iniciativa al proveedor de IA. Confirma que no contiene nombres, datos confidenciales ni información personal.'))return;
  void labAdaptiveRun('generate',(r,s)=>{if(!r.scenario||!Array.isArray(r.scenario.criteria))throw Error('Propuesta incompleta.');s.scenario=r.scenario;s.savedIndex=-1});
 }
@@ -95,21 +143,21 @@ function labAdaptiveRead(s){
 }
 function labAdaptiveLoad(i){
  const x=current(),s=labAdaptiveGet(x),r=labAdaptiveSaved(x)[i];if(!r||s.busy)return;
- Object.assign(s,{behavior:String(r.behavior),audience:String(r.audience),difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
+ Object.assign(s,{behavior:String(r.behavior),audienceIds:labAdaptiveNormalizeAudiences(r.audienceIds||[r.audience].filter(Boolean)),training:r.training||'behavior',topic:r.topic||'',audOpen:false,difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
 }
 async function labAdaptiveSave(){
- const x=current(),s=labAdaptiveGet(x);if(s.busy||!labAdaptiveRead(s))return;
+ const x=current(),s=labAdaptiveGet(x);if(s.busy||!labAdaptiveCanGenerate(current(),s)||!labAdaptiveRead(s)){if(!s.busy&&!labAdaptiveCanGenerate(current(),s))alert('El contexto de esta simulación cambió. Crea una nueva con audiencias y comportamientos disponibles.');return;}
  const list=labAdaptiveSaved(x).slice();
  if(s.savedIndex<0&&list.length>=15){s.notice='Máximo 15 simulaciones guardadas por iniciativa.';labAdaptiveRefresh(s);return}
- const record={behavior:s.behavior,audience:s.audience,difficulty:s.difficulty,scenario:JSON.parse(JSON.stringify(s.scenario))};
+ const record={behavior:s.behavior,audienceIds:[...s.audienceIds],training:s.training,topic:s.topic.trim(),difficulty:s.difficulty,scenario:JSON.parse(JSON.stringify(s.scenario))};
  if(s.savedIndex>=0)list[s.savedIndex]=record;else{list.push(record);s.savedIndex=list.length-1}
  x.adaptiveLabV1=list;s.busy=true;s.notice='Guardando…';labAdaptiveRefresh(s);
  try{save();const res=await confirmCloudSave();s.notice=res?.ok?'Simulación guardada en la iniciativa.':'No se confirmó en el servidor. '+(res?.message||'')}
  catch(e){s.notice='No se confirmó el guardado: '+String(e.message||e)}
- finally{s.busy=false;labAdaptiveRefresh(s)}
+ finally{s.busy=false;s.operation='';labAdaptiveRefresh(s)}
 }
 function labAdaptiveStart(voice){
- const s=labAdaptiveGet(current());if(s.busy||!labAdaptiveRead(s))return;
+ const s=labAdaptiveGet(current());if(s.busy||!labAdaptiveCanGenerate(current(),s)||!labAdaptiveRead(s)){if(!s.busy&&!labAdaptiveCanGenerate(current(),s))alert('El contexto de esta simulación cambió. Crea una nueva con audiencias y comportamientos disponibles.');return;}
  if(!confirm('Es una práctica ficticia. No incluyas información personal o confidencial. El texto de la conversación se envía a la IA para responder y evaluar. '+(voice?'El reconocimiento y la reproducción de voz dependen del navegador. ':'' )+'No se guardarán las respuestas en la iniciativa. ¿Continuar?'))return;
  Object.assign(s,{mode:'practice',voice,history:[{role:'character',text:s.scenario.opening}],evaluation:null,notice:''});labAdaptiveRefresh(s);
  if(voice)labAdaptiveReadLast()
@@ -121,7 +169,7 @@ function labAdaptiveSend(){
 }
 function labAdaptiveTurn(){
  const s=labAdaptiveGet(current());if(s.busy||s.history.at(-1)?.role!=='participant'||s.history.filter(m=>m.role==='participant').length>=10){labAdaptiveRefresh(s);return}
- void labAdaptiveRun('turn',(r,s)=>{if(typeof r.reply!=='string'||!r.reply.trim())throw Error('El personaje no respondió.');s.history.push({role:'character',text:r.reply});if(s.voice&&typeof page!=='undefined'&&page==='Laboratorio')labAdaptiveSpeak(r.reply)})
+ void labAdaptiveRun('turn',(r,s)=>{if(typeof r.reply!=='string'||!r.reply.trim())throw Error('El personaje no respondió.');s.history.push({role:'character',text:r.reply});if(s.voice&&labAdaptivePage())labAdaptiveSpeak(r.reply)})
 }
 function labAdaptiveEvaluate(){
  const s=labAdaptiveGet(current());if(s.busy||!s.history.some(m=>m.role==='participant'))return;
@@ -136,14 +184,19 @@ function labAdaptiveRepeat(){
 }
 function labAdaptiveSpeak(text){
  if(typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined')return;
- speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-CO';speechSynthesis.speak(u)
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='es-CO';u.onstart=()=>labAdaptiveAudioStatus('Hablando…',true);u.onend=u.onerror=()=>labAdaptiveAudioStatus('Listo para conversar',false);speechSynthesis.speak(u)
 }
 function labAdaptiveReadLast(){const s=labAdaptiveGet(current());const message=s.history.filter(m=>m.role==='character').at(-1);if(message)labAdaptiveSpeak(message.text)}
+function labAdaptiveAudioStatus(message,active){
+ if(!labAdaptivePage())return;const status=document.getElementById('hla-live-status');if(status)status.textContent=message;
+ document.querySelectorAll('.hla-wave,.hla-orbit').forEach(el=>el.classList.toggle('is-active',active));
+}
 function labAdaptiveListen(){
  const s=labAdaptiveGet(current()),input=document.getElementById('hla-input'),Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(labAdaptiveRecognition)return;
  if(!Recognition||!input){s.notice='Tu navegador no permite dictado web. Escribe tu respuesta.';labAdaptiveRefresh(s);return}
  labAdaptiveStopAudio();const rec=new Recognition();labAdaptiveRecognition=rec;rec.lang='es-CO';rec.interimResults=false;rec.maxAlternatives=1;
  const original=input.value;rec.onresult=e=>{if(labAdaptiveState===s&&document.getElementById('hla-input')===input)input.value=(original+' '+e.results[0][0].transcript).trim().slice(0,1200)};
  rec.onerror=()=>{if(labAdaptiveState===s){const status=document.querySelector('.hla-status');if(status)status.textContent='No se pudo usar el micrófono. Escribe tu respuesta.'}};
- rec.onend=()=>{if(labAdaptiveRecognition===rec)labAdaptiveRecognition=null};try{rec.start()}catch{labAdaptiveRecognition=null;s.notice='Micrófono no disponible.';labAdaptiveRefresh(s)}
+ rec.onstart=()=>labAdaptiveAudioStatus('Escuchando…',true);rec.onend=()=>{if(labAdaptiveRecognition===rec){labAdaptiveRecognition=null;labAdaptiveAudioStatus('Listo para conversar',false)}};try{rec.start()}catch{labAdaptiveRecognition=null;s.notice='Micrófono no disponible.';labAdaptiveRefresh(s)}
 }

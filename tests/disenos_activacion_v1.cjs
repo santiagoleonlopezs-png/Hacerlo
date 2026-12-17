@@ -117,3 +117,16 @@ const target={};x.actions.push(many);
 context.ddShowCommunication({value:'8',parentElement:{querySelector:()=>target}},x.actions.length-1);
 assert.match(target.innerHTML,/Asunto 8/);assert.equal((target.innerHTML.match(/ddOpenActivation\(/g)||[]).length,1);
 assert.match(target.innerHTML,/Contenido de prueba repetido/);x.actions.pop();
+
+const audScope={id:'aud-scope',audiences:[{id:'a1',name:'Uno'},{id:'a2',name:'Dos'}],behaviors:[{id:'b1',name:'Comportamiento'}],actions:[]};
+const m=context.ddMakeRecord(audScope,'communication',{...comm,audienceIds:['a1','a2']});
+assert.equal(m.audienceIds.join(','),'a1,a2');
+const all=context.ddMakeRecord(audScope,'communication',{...comm,audienceIds:['__transversal__']});
+const actionAll=context.ddBuildAction(audScope,'communication',all,form);
+assert.equal(actionAll.audienceIds.join(','),'__transversal__');
+assert.equal(actionAll.activationSequence[0].audienceIds.join(','),'a1,a2','Destinatarios revisables en borrador');
+audScope.actions=[actionAll];audScope.audiences.push({id:'a3',name:'Futura'});
+context.ivState(audScope).audience='a3';assert.equal(context.ivRows(audScope).length,1);
+assert.equal(context.ivGroup(audScope,'audience').find(g=>g.id==='a3').rows.length,1);
+assert.throws(()=>context.ddMakeRecord(audScope,'communication',{...comm,audienceIds:['a1','no-existe']}),/iniciativa/);
+console.log('Audiencias múltiples y transversales: diseño, acciones, borradores y filtros OK.');

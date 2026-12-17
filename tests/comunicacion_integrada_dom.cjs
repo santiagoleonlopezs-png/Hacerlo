@@ -15,7 +15,7 @@ const q=s=>d.querySelector(s),change=(el,value)=>{el.value=value;el.dispatchEven
 w.render();assert.deepEqual(Array.from(d.querySelectorAll('.dd-tabs button'),b=>b.textContent),['Narrativa y concepto visual','Mensajes y sesgos','Acciones de comunicación']);
 assert.equal(q('.dd-tabs button.active').textContent,'Narrativa y concepto visual');q('.dd-tabs button[onclick*="messages"]').click();q('#dd-editor').open=true;
 assert.equal(q('[name="behaviorId"]').disabled,false);
-change(q('[name="behaviorId"]'),'b1');change(q('[name="audienceId"]'),'a2');
+change(q('[name="behaviorId"]'),'b1');q('[name="audienceIds"][value="a2"]').click();
 assert.equal(q('[name="behaviorId"]').value,'b1');assert.match(q('[data-dd-pair-hint]').textContent,/no tenía un vínculo/);
 q('[name="topic"]').value='Nuevo proceso';
 q('[value="framing"]').click();q('[value="reciprocity"]').click();assert.match(q('[data-dd-bias-count]').textContent,/2 seleccionados/);
@@ -35,7 +35,7 @@ assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="mess
 async function checkDrafts(){
  x._cloudId='fixture';w.cloudReady=true;w.SUPABASE_URL='https://fixture.invalid';w.SUPABASE_PUBLISHABLE_KEY='fixture';w.confirmCloudSave=async()=>({ok:true});w.sb={auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}};
  w.page='Diseño comunicacional';w.ddResetCommunication();w.render();w.ddSelectTab('messages');
- const form=q('#dd-design-form');form.querySelector('[name="audienceId"]').value='a1';form.querySelector('[name="behaviorId"]').value='b1';form.querySelector('[name="topic"]').value='Acompañamiento';form.querySelector('[value="framing"]').click();
+ const form=q('#dd-design-form');form.querySelector('[name="audienceIds"][value="a1"]').click();form.querySelector('[name="behaviorId"]').value='b1';form.querySelector('[name="topic"]').value='Acompañamiento';form.querySelector('[value="framing"]').click();
  assert.equal(form.querySelector('[name="message"]').required,false);
  let release;const wait=new Promise(r=>{release=r});w.fetch=async()=>{await wait;return {ok:true,json:async()=>({messages:[{message:'Mensaje generado de prueba'}]})}};
  const job=w.ddGenerateMessages(form.querySelector('[data-dd-generate]'));

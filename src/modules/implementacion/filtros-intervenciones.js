@@ -12,7 +12,7 @@ function ivIds(action,kind){
 const ivNormalize=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 function ivOptions(x,kind){
  if(kind==='dimension'){const values=[...(typeof dims!=='undefined'?dims:[]),...(x.actions||[]).map(a=>a.dimension).filter(v=>String(v||'').trim())],map=new Map();values.forEach(v=>{const k=ivNormalize(v);if(k&&!map.has(k))map.set(k,String(v).trim());});return [...map].map(([id,name])=>({id,name}));}
- const records=kind==='audience'?(x.audiences||[]):[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])];
+ const records=kind==='audience'?[{id:'__transversal__',name:'Audiencias transversales'},...(x.audiences||[])]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])];
  return records.filter(r=>r?.id!=null&&ivId(r.id)!=='').map(r=>({id:ivId(r.id),name:r.name||'Sin nombre'}));
 }
 function ivActionGroups(x,action,kind){
@@ -20,7 +20,7 @@ function ivActionGroups(x,action,kind){
  const assigned=new Set(ivIds(action,kind)),found=ivOptions(x,kind).filter(r=>assigned.has(r.id));return found.length?found:[{id:'__unassigned__',name:kind==='audience'?'Sin audiencia vinculada':'Sin comportamiento vinculado'}];
 }
 function ivMatches(x,action,state=ivState(x)){
- return ivKinds.every(kind=>!state[kind]||(kind==='behavior'&&state[kind]!=='__unassigned__'&&ivIds(action,kind).includes('__transversal__'))||ivActionGroups(x,action,kind).some(g=>g.id===state[kind]));
+ return ivKinds.every(kind=>!state[kind]||(kind!=='dimension'&&state[kind]!=='__unassigned__'&&ivIds(action,kind).includes('__transversal__'))||ivActionGroups(x,action,kind).some(g=>g.id===state[kind]));
 }
 function ivRows(x,filtered=true){const state=ivState(x);return (x.actions||[]).map((action,index)=>({action,index})).filter(r=>!filtered||ivMatches(x,r.action,state));}
 function ivActionMeta(x,a){
@@ -59,7 +59,7 @@ function ivEnsureVisible(x,index){const action=x?.actions?.[index];if(action&&!i
 function ivGroup(x,kind,filtered=true){
  const rows=ivRows(x,filtered),options=ivOptions(x,kind),groups=new Map(options.map(o=>[o.id,{id:o.id,dimension:o.name,rows:[]}]));
  for(const row of rows)for(const g of ivActionGroups(x,row.action,kind)){
-  if(kind==='behavior'&&filtered&&ivState(x).behavior&&ivState(x).behavior!=='__transversal__'&&g.id==='__transversal__'&&groups.has(ivState(x).behavior)){groups.get(ivState(x).behavior).rows.push(row);continue;}
+  if(kind!=='dimension'&&filtered&&ivState(x)[kind]&&ivState(x)[kind]!=='__transversal__'&&g.id==='__transversal__'&&groups.has(ivState(x)[kind])){groups.get(ivState(x)[kind]).rows.push(row);continue;}
   if(!groups.has(g.id))groups.set(g.id,{id:g.id,dimension:g.name,rows:[]});groups.get(g.id).rows.push(row);
  }
  const selected=ivState(x)[kind];return [...groups.values()].filter(g=>!filtered||!selected||g.id===selected);

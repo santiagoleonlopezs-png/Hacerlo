@@ -1,4 +1,4 @@
-/* HACERLO · Red de audiencias, formación humana.
+/* HACERLO · Formación de audiencias, formación humana.
    Vista de presentación de la iniciativa activa; reutiliza el registro, el
    seguimiento individual, la importación y el análisis estratégico existentes. */
 (function(){
@@ -119,7 +119,7 @@
   return `<button type="button" class="ae-node ae-squad${selected?' is-selected':''}${n.applies?'':' is-not-applicable'}" style="--ae-squad-width:${n.width}px" aria-pressed="${selected}" aria-label="${esc(readable)}" data-audience-id="${esc(n.id)}" onpointerenter="if(event.pointerType!=='touch')audEcoPreview(this)" onpointerleave="audEcoHidePreview()" onfocus="audEcoPreview(this)" onblur="audEcoHidePreview()" onclick="audEcoSelect(this.dataset.audienceId)">
     <span class="ae-squad-heading">
       <span class="ae-squad-name">${esc(n.a.name||'Sin nombre')}</span>
-      <span class="ae-squad-meta"><strong>${number(n.population)}</strong> ${n.population===1?'persona':'personas'}${authority?' · '+esc(authority):''}</span>
+      <span class="ae-squad-meta"><strong>${number(n.population)}</strong> ${n.population===1?'persona':'personas'}</span>
     </span>
     <span class="ae-squad-ranks">${personField(n)}</span>
     ${!n.applies?'<span class="ae-squad-scope">No aplica</span>':''}
@@ -135,7 +135,7 @@
  }
  function mapHTML(x,rows){
   const visible=matchingRows(rows);
-  if(!visible.length)return `<div class="ae-empty"><svg viewBox="0 0 42 26" width="44" height="28" aria-hidden="true">${personGlyph('unknown','#7bded5')}${'<g transform="translate(14 0)">'+personGlyph('unknown','#7bded5')+'</g><g transform="translate(28 0)">'+personGlyph('unknown','#7bded5')+'</g>'}</svg><h3>${rows.length?'No encontramos esa audiencia':'Tu red comienza aquí'}</h3><p>${rows.length?'Prueba con otro nombre.':'Crea una audiencia o importa tus registros para construir el mapa.'}</p>${rows.length?'<button class="secondary" type="button" onclick="audEcoClearSearch()">Limpiar búsqueda</button>':'<button class="primary" type="button" onclick="audQuickNew()">Crear audiencia</button>'}</div>`;
+  if(!visible.length)return `<div class="ae-empty"><svg viewBox="0 0 42 26" width="44" height="28" aria-hidden="true">${personGlyph('unknown','#7bded5')}${'<g transform="translate(14 0)">'+personGlyph('unknown','#7bded5')+'</g><g transform="translate(28 0)">'+personGlyph('unknown','#7bded5')+'</g>'}</svg><h3>${rows.length?'No encontramos esa audiencia':'Agrega tu primera audiencia'}</h3><p>${rows.length?'Prueba con otro nombre.':'Crea una audiencia o importa tus registros para construir el mapa.'}</p>${rows.length?'<button class="secondary" type="button" onclick="audEcoClearSearch()">Limpiar búsqueda</button>':'<button class="primary" type="button" onclick="audQuickNew()">Crear audiencia</button>'}</div>`;
   const {nodes}=formationLayout(visible,rows);
   // Limitar el frente a bloques equilibrados (p. ej. seis audiencias en 3 + 3).
   // Las filas se adaptan al ancho disponible sin reducir el tamaño de las figuras.
@@ -145,7 +145,7 @@
   return `<div class="ae-map-canvas">
     <div class="ae-formation">
       ${initiativeFront(x)}
-      <div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Red de audiencias en formación, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
+      <div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Formación de audiencias, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
         ${nodes.map(squadNode).join('')}
       </div>
     </div>
@@ -177,7 +177,7 @@
   const associated=(x.behaviors||[]).filter(b=>rows.some(r=>behaviorAppliesToAudience(b,r.a))).length;
   const options=(x.behaviors||[]).filter(b=>b.id).map(b=>`<option value="${esc(b.id)}" ${String(b.id)===ecosystemScope?'selected':''}>${esc(audBehaviorName(b))}</option>`).join('');
   return `<section class="ae-ecosystem panel">
-    <div class="ae-heading"><div><h2>Red de audiencias</h2><p>${number(rows.length)} audiencias · ${number(people.length)} personas registradas · ${number(associated)} comportamientos asociados</p></div><button type="button" class="ae-text-button" onclick="audEcoStrategic()">Mapa estratégico ↗</button></div>
+    <div class="ae-heading"><div><h2>Formación de audiencias</h2><p>${number(rows.length)} audiencias · ${number(people.length)} personas registradas · ${number(associated)} comportamientos asociados</p></div><button type="button" class="ae-text-button" onclick="audEcoStrategic()">Mapa estratégico ↗</button></div>
     <div class="ae-compact-stats"><span>${number(classified)} de ${number(people.length)} personas clasificadas</span><button class="ae-text-button" type="button" onclick="audEcoAllPeople()">Gestionar personas ↗</button></div>
     ${rows.length?`<div class="ae-controls"><label>Ver en la formación<select id="ae-scope" onchange="audEcoScope(this.value)"><option value="${AUD_GENERAL_ADOPTION}" ${ecosystemScope===AUD_GENERAL_ADOPTION?'selected':''}>Adopción transversal</option><option value="${AUTHORITY_SCOPE}" ${authorityActive()?'selected':''}>Incidencia de personas</option>${options?'<optgroup label="Por comportamiento">'+options+'</optgroup>':''}</select></label><label>Buscar audiencia<input id="ae-search" type="search" value="${esc(ecosystemSearch)}" placeholder="Nombre de audiencia" oninput="audEcoSearch(this.value)"></label></div>`:''}
     <div class="ae-workspace${active?' has-detail':''}"><div class="ae-map-pane"><div id="ae-map-content">${mapHTML(x,rows)}</div>
@@ -296,7 +296,7 @@
   const audiences=x.audiences||[],people=x.audiencePeople||[];
   const qcounts=Object.fromEntries(QUADRANTS.map(q=>[q,0]));
   (people.length?people:audiences).forEach(a=>{const q=audQuadrant(a);if(q)qcounts[q]++;});
-  const tabs=[['ecosistema','Red'],['registro','Personas y gestión'],['mapa','Distribución y estrategias']];
+  const tabs=[['ecosistema','Formación'],['registro','Personas y gestión'],['mapa','Distribución y estrategias']];
   const navigation=`<div class="ah-nav ae-navigation" id="ah-workmode" role="group" aria-label="Vista de gestión"><div class="ah-nav-tabs">${tabs.map(([key,label])=>`<button type="button" aria-pressed="${audienceTab===key}" class="${audienceTab===key?'is-active':''}" onclick="audHomeTab('${key}')">${label}</button>`).join('')}</div><div class="ah-nav-actions"><button type="button" class="ah-action-secondary" onclick="audHomeImport()">↑ Importar Excel</button><button type="button" class="ah-action-secondary" onclick="audOpenPersonForm()">＋ Persona</button><button type="button" class="ah-action-primary" onclick="audQuickNew()">＋ Audiencia</button></div></div>`;
   const content=audienceTab==='registro'?audienceRegistration(x):audienceTab==='mapa'?'<div class="ah-map-content">'+audienceMap(x,qcounts)+audDrawerHTML(x)+'</div>':ecosystemHTML(x);
   return hcxHero('Gestión de audiencias',x,'Personas y grupos que hacen posible el cambio.','RDAIM · DISEÑO','◎')+'<div class="ah-home">'+navigation+content+'</div>';

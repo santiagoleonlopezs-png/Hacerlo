@@ -62,7 +62,7 @@ function cacStartDirect(kind){
  }
  const step=cacEnsureNew(row.action,kind==='comunicacion'?'activar':'sostener',kind);
  if(kind==='comunicacion'&&cacIsDesigned(row.action)){
-  const a=row.action,x=current();step.title=String(a.name||'Comunicado').slice(0,140);step.body=typeof ddPlanMessage==='function'?ddPlanMessage(x,a):a.mechanismDetails?.comunicacion?.message||'';step.audienceIds=Array.isArray(a.audienceIds)?a.audienceIds.map(String):[];step.cta=(x.behaviors||[]).filter(b=>(a.behaviorIds||[]).map(String).includes(String(b.id))).map(b=>b.name).join('; ').slice(0,450);
+  const a=row.action,x=current();step.title=String(a.name||'Comunicado').slice(0,140);step.body=typeof ddPlanMessage==='function'?ddPlanMessage(x,a):a.mechanismDetails?.comunicacion?.message||'';step.audienceIds=Array.isArray(a.audienceIds)?a.audienceIds.includes('__transversal__')?(x.audiences||[]).map(v=>String(v.id)):a.audienceIds.map(String):[];step.cta=(x.behaviors||[]).filter(b=>(a.behaviorIds||[]).map(String).includes(String(b.id))).map(b=>b.name).join('; ').slice(0,450);
  }
  step.standalone=true;
  row.action.activationSequence=[...cacSteps(row.action),step];

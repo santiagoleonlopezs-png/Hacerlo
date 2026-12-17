@@ -99,17 +99,17 @@ function setNote(v){let x=current();x.notes=x.notes||{};x.notes[phase]=v;save()}
 function addIndicator(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));z.history=z.value!==''?[{date:new Date().toISOString(),value:Number(z.value)}]:[];current().indicators.push(z);save();render()}function updateIndicator(i,v){let z=current().indicators[i];z.value=v;z.history=z.history||[];if(v!=='')z.history.push({date:new Date().toISOString(),value:Number(v)});save();render()}
 // Vínculos opcionales de una acción: solo registros de la iniciativa activa.
 function behaviorScopeToggle(input){
- if(!input.checked||!['behaviorIds','behavior'].includes(input.name))return;
+ if(!input.checked||!['behaviorIds','behavior','audienceIds'].includes(input.name))return;
  for(const other of input.form.querySelectorAll('input[type="checkbox"][name="'+input.name+'"]')){
   if(other!==input&&(input.value==='__transversal__'||other.value==='__transversal__'))other.checked=false;
  }
 }
 function actionLinkRecords(x,key){
  if(key==='behaviorIds')ensureBehaviorIds(x);
- return (key==='audienceIds'?x.audiences||[]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])]).filter(r=>r.id!=null&&String(r.id)!=='');
+ return (key==='audienceIds'?[{id:'__transversal__',name:'Audiencias transversales'},...(x.audiences||[])]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])]).filter(r=>r.id!=null&&String(r.id)!=='');
 }
 function actionLinkIds(x,key,ids){
- if(key==='behaviorIds'&&Array.isArray(ids)&&ids.includes('__transversal__'))return ['__transversal__'];
+ if(Array.isArray(ids)&&ids.includes('__transversal__'))return ['__transversal__'];
  const valid=new Set(actionLinkRecords(x,key).map(r=>String(r.id)));
  return [...new Set((Array.isArray(ids)?ids:[]).map(String))].filter(id=>valid.has(id));
 }

@@ -1,4 +1,4 @@
-/* HACERLO · Red de audiencias: formación, representación fiel y navegación existente. */
+/* HACERLO · Formación de audiencias: formación, representación fiel y navegación existente. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
 const project={id:'eco-1',name:'Conectados <para> crecer',
@@ -87,12 +87,12 @@ for(const [key,count] of [...Object.entries(big.counts),['unregistered',12222]])
 }
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
-assert.match(html,/Red de audiencias/);
+assert.match(html,/Formación de audiencias/);
 assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 assert.match(html,/Mapa estratégico/);assert.match(html,/Importar Excel/);
 assert.match(html,/ae-formation/);assert.match(html,/ae-squad-ranks/);assert.match(html,/ae-initiative-front/);
 assert.match(html,/Conectados &lt;para&gt; crecer/);assert.ok(html.indexOf('ae-initiative-front')<html.indexOf('ae-squad-ranks'));
-assert.match(html,/Decisor/);assert.match(html,/--ae-field-width:\d+px/);
+assert.match(html,/Decisor/);assert.doesNotMatch(html,/class="ae-squad-meta"[^>]*>[^<]*<strong>[^<]*<\/strong>[^<]*Decisor/);assert.match(html,/--ae-field-width:\d+px/);
 assert.doesNotMatch(html,/ae-island|ae-archipelago|ae-front-guide/);assert.match(html,/ae-person-unregistered/);
 assert.match(html,/ae-person-performs/);assert.match(html,/ae-person-unknown/);
 assert.doesNotMatch(html,/ae-orbit|ae-spoke|ae-node-segment/);
@@ -140,7 +140,7 @@ assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 project.id='eco-2';project.audiences=[];project.audiencePeople=[];project.behaviors=[];
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
-assert.match(html,/Tu red comienza aquí/);
+assert.match(html,/Agrega tu primera audiencia/);
 assert.doesNotMatch(html,/Líderes/,'No conservar datos de otra iniciativa');
 assert.equal(saveCount,0,'La visualización no modifica datos ni valoraciones');
 console.log('Formación OK: grupos, siluetas proporcionales, estados reales, ficha y navegación.');
