@@ -173,3 +173,41 @@ const cnpsScale={kind:'CNPS',questions:[q('a','scale'),q('b','scale')],responses
 const npsOnly={kind:'NPS',questions:[q('n','nps')],compositionConfig:{referenceId:'__none__'},responses:[{wave:'Antes',answers:{n:9}}]};assert.equal(compose(npsOnly).npsReference.balance,100);assert.equal(compose(npsOnly).instrumentGlobal.n,0);
 
 const cnpsSegment=ctx.eeSegmentGroupResults({...cnpsScale,responses:Array.from({length:5},()=>({wave:'Antes',answers:{a:10,b:8},segments:{direccion:'Tecnología'}}))},'direccion',{});assert.equal(ctx.eeSegmentGroupCells(cnpsSegment[0],'balance-cnps')[0].value,100);assert.ok(ctx.eeSegmentMetricOptions(cnpsScale).some(v=>v.key==='balance-cnps'));assert.equal(ctx.eeHomeSourceOptions({surveys:[mixed]}).filter(v=>v.type==='nps').length,1);
+
+// Reutilización de segmentos: formulario editable, alcance y fuentes organizacionales.
+const reusable={id:'new',anonymous:true,segmentedIdentity:true,segmentOptions:{vicepresidencia:['Mi VP'],direccion:['Mi dirección']},responses:[{id:'keep-me',segments:{vicepresidencia:'Mi VP'}}]};
+const initiativeA={id:'a',surveys:[reusable,{id:'older',segmentOptions:{vicepresidencia:['Tecnología','Prefiero no responder','  '],direccion:['Operaciones']},responses:[{segments:{direccion:'No importar respuesta'}}]}],
+ audiencePeople:[{name:'No importar nombre',email:'nadie@example.invalid',vicepresidency:'TECNOLOGIA',direction:'Servicio',team:'No mezclar equipo'}],
+ audiences:[{name:'No importar audiencia',direction:'Finanzas'}],
+ surveyTrash:[{segmentOptions:{direccion:['No importar eliminada']}}]};
+const initiativeB={id:'b',surveys:[{id:'older-b',segmentOptions:{vicepresidencia:['Comercial'],direccion:['operaciones','Gestión Humana']}}],
+ audiencePeople:[{vicepresidency:'Talento',direction:'Gestión Humana'}]};
+const portfolio=[initiativeA,initiativeB];
+const beforeReuse=JSON.stringify(portfolio);
+const asPlain=value=>JSON.parse(JSON.stringify(value));
+assert.deepEqual(asPlain(ctx.eeCollectRegisteredSegments(initiativeA,reusable,'initiative',portfolio)),{vicepresidencia:['Tecnología'],direccion:['Finanzas','Operaciones','Servicio']});
+assert.deepEqual(asPlain(ctx.eeCollectRegisteredSegments(initiativeA,reusable,'portfolio',portfolio)),{vicepresidencia:['Comercial','Talento','Tecnología'],direccion:['Finanzas','Gestión Humana','Operaciones','Servicio']});
+assert.match(ctx.eeAppConfigPanel(initiativeA,reusable),/Traer vicepresidencias y direcciones ya registradas/);
+assert.match(ctx.eeAppConfigPanel(initiativeA,reusable),/name="segment_direccion"/);
+assert.doesNotMatch(ctx.eeSegmentInputs(reusable),/Traer vicepresidencias/,'Control exclusivo del administrador');
+ctx.current=()=>initiativeA;ctx.eeSurvey=()=>reusable;ctx.db={initiatives:portfolio};
+const fields={segmentImportScope:{value:'initiative'},segment_vicepresidencia:{value:'Mi VP\n  tecnologia'},segment_direccion:{value:'Mi dirección'},segment_extra_test:{value:'Otro campo'}};
+const reuseStatus={textContent:''},reuseButton={form:{elements:{namedItem:name=>fields[name]},querySelector:()=>reuseStatus}};
+ctx.eeImportRegisteredSegments(reuseButton);
+assert.equal(fields.segment_vicepresidencia.value,'Mi VP\n  tecnologia','Conserva el texto manual si ya contiene el segmento');
+assert.equal(fields.segment_direccion.value,'Mi dirección\nFinanzas\nOperaciones\nServicio');
+assert.match(reuseStatus.textContent,/0 vicepresidencias y 3 direcciones/);
+fields.segmentImportScope.value='portfolio';ctx.eeImportRegisteredSegments(reuseButton);
+assert.deepEqual(fields.segment_vicepresidencia.value.split('\n'),['Mi VP','tecnologia','Comercial','Talento']);
+assert.deepEqual(fields.segment_direccion.value.split('\n'),['Mi dirección','Finanzas','Operaciones','Servicio','Gestión Humana']);
+ctx.eeImportRegisteredSegments(reuseButton);assert.match(reuseStatus.textContent,/ya están incluidas/);
+assert.equal(fields.segment_extra_test.value,'Otro campo');
+assert.equal(JSON.stringify(portfolio),beforeReuse,'Importar no modifica encuestas ni respuestas sin guardar');
+fields.segment_vicepresidencia.value=Array.from({length:200},(_,i)=>'VP '+i).join('\n');
+fields.segment_direccion.value='Original';
+ctx.eeImportRegisteredSegments(reuseButton);
+assert.match(reuseStatus.textContent,/límite de 200/);
+assert.equal(fields.segment_vicepresidencia.value.split('\n').length,200);
+assert.equal(fields.segment_direccion.value,'Original','No se aplica una importación parcial');
+ctx.current=()=>({id:'empty'});fields.segmentImportScope.value='initiative';ctx.eeImportRegisteredSegments(reuseButton);assert.match(reuseStatus.textContent,/No encontramos/);
+console.log('Encuestas: reutilización de segmentos del portafolio, deduplicación y conservación de originales OK.');

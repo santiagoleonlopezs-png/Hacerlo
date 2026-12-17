@@ -106,6 +106,66 @@ function eeParseSegmentOptions(value){
  if(!options.length||options.length>200||options.some(o=>o.length>120))throw Error('Agrega entre 1 y 200 opciones por campo, de máximo 120 caracteres cada una.');
  return options;
 }
+// Reutiliza únicamente etiquetas organizacionales del portafolio autorizado.
+// No consulta respuestas, nombres ni correos de las personas.
+function eeSegmentOptionKey(value){
+ return value.trim().replace(/\s+/g,' ').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300\u0301\u0302\u0308]/g,'').normalize('NFC');
+}
+function eeCollectRegisteredSegments(x,s,scope,portfolio=[]){
+ const values={vicepresidencia:new Map(),direccion:new Map()};
+ const add=(field,value)=>{
+  if(typeof value!=='string')return;
+  const label=value.trim(),key=eeSegmentOptionKey(label);
+  if(!key||/[\r\n]/.test(label)||label.length>120||key==='prefiero no responder')return;
+  if(!values[field].has(key))values[field].set(key,label);
+ };
+ const initiatives=scope==='portfolio'?[x,...portfolio.filter(i=>i!==x&&String(i.id)!==String(x.id))]:[x];
+ for(const i of initiatives){
+  for(const previous of i.surveys||[]){
+   if(i===x&&(previous===s||previous.id===s?.id))continue;
+   for(const f of EE_SEGMENT_FIELDS)for(const label of (Array.isArray(previous.segmentOptions?.[f.key])?previous.segmentOptions[f.key]:[]))add(f.key,label);
+  }
+  for(const item of [...(i.audiences||[]),...(i.audiencePeople||[])]){
+   add('vicepresidencia',item.vicepresidency);
+   add('direccion',item.direction);
+  }
+ }
+ return Object.fromEntries(EE_SEGMENT_FIELDS.map(f=>[f.key,[...values[f.key].values()].sort((a,b)=>a.localeCompare(b,'es'))]));
+}
+function eeMergeRegisteredSegments(existing,registered){
+ const lines=String(existing||'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+ const known=new Set(lines.map(eeSegmentOptionKey));
+ const added=[];
+ for(const label of registered){
+  const key=eeSegmentOptionKey(label);
+  if(!known.has(key)){known.add(key);added.push(label);}
+ }
+ return {text:added.length?[...lines,...added].join('\n'):String(existing||''),added:added.length};
+}
+function eeImportRegisteredSegments(button){
+ const form=button.form,x=current(),s=eeSurvey();
+ if(!form||!x||!s)return;
+ const status=form.querySelector('[data-ee-segment-import-status]');
+ const scope=form.elements.namedItem('segmentImportScope').value;
+ const portfolio=typeof db!=='undefined'&&Array.isArray(db.initiatives)?db.initiatives:[];
+ const registered=eeCollectRegisteredSegments(x,s,scope,portfolio);
+ const updates=EE_SEGMENT_FIELDS.map(f=>{
+  const input=form.elements.namedItem('segment_'+f.key);
+  return {input,...eeMergeRegisteredSegments(input.value,registered[f.key])};
+ });
+ if(updates.some(u=>u.added&&new Set(u.text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)).size>200)){
+  status.textContent='La selección supera el límite de 200 opciones por campo. Prueba con esta iniciativa o reduce las opciones actuales.';
+  return;
+ }
+ updates.forEach(u=>{if(u.added)u.input.value=u.text;});
+ status.textContent=updates.some(u=>u.added)?'Se agregaron '+updates[0].added+' vicepresidencias y '+updates[1].added+' direcciones. Revisa las opciones y guarda la aplicación.':
+  Object.values(registered).some(v=>v.length)?'Las opciones registradas ya están incluidas.':'No encontramos vicepresidencias ni direcciones registradas en este alcance. Puedes agregarlas manualmente.';
+}
+function eeSegmentReuseControls(){
+ return '<div class="ee-segment-reuse"><label>Origen<select name="segmentImportScope"><option value="portfolio">Portafolio de la empresa</option><option value="initiative">Esta iniciativa</option></select></label>'+
+ '<button type="button" class="secondary" onclick="eeImportRegisteredSegments(this)">Traer vicepresidencias y direcciones ya registradas</button></div>'+
+ '<p class="muted ee-segment-import-status" data-ee-segment-import-status role="status" aria-live="polite"></p>';
+}
 function eeAppConfigPanel(x,s){
  const ids=eeAssignedAudiences(x,s),all=x.audiences||[],mode=eeApplicationMode(s);
  const options=EE_APPLICATION_WAVES;
@@ -121,7 +181,7 @@ function eeAppConfigPanel(x,s){
  '<option value="segmented"'+(s.anonymous!==false&&s.segmentedIdentity===true?' selected':'')+'>Anónima · segmentada</option>'+
  '<option value="false"'+(s.anonymous===false?' selected':'')+'>Identificada · solicitar un dato</option></select></label>'+
  '<label data-ee-identity-field '+(s.anonymous!==false?'hidden':'')+'>Nombre del dato a solicitar<input name="identityLabel" maxlength="80" value="'+safe(s.identityLabel||'Nombre o identificación')+'" '+(s.anonymous===false?'required':'')+' placeholder="Ej. Nombre, cédula o código"></label></div>'+
- '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No solicites nombres, correos ni otros identificadores personales. Cada campo requiere elegir una opción. Se incluirá automáticamente «Prefiero no responder».</p><div class="ee-app-grid">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
+ '<div data-ee-segment-config '+(s.anonymous!==false&&s.segmentedIdentity===true?'':'hidden')+'><p class="muted">Agrega una opción por línea. No solicites nombres, correos ni otros identificadores personales. Cada campo requiere elegir una opción. Se incluirá automáticamente «Prefiero no responder».</p>'+eeSegmentReuseControls()+'<div class="ee-app-grid ee-segment-main">'+EE_SEGMENT_FIELDS.map(f=>'<label>'+safe(f.label)+'<textarea name="segment_'+f.key+'" rows="4" placeholder="Una opción por línea" '+(s.anonymous!==false&&s.segmentedIdentity===true?'required':'')+'>'+safe((s.segmentOptions?.[f.key]||[]).join('\n'))+'</textarea></label>').join('')+'</div>'+
  '<div data-ee-extra-list>'+eeSegmentFields(s).slice(EE_SEGMENT_FIELDS.length).map(f=>eeExtraSegmentMarkup(f,s.segmentOptions?.[f.key]||[],s.anonymous!==false&&s.segmentedIdentity===true)).join('')+'</div>'+
  '<button type="button" class="secondary" data-ee-extra-add onclick="eeAddSegmentField(this)" '+(eeSegmentFields(s).length>=EE_SEGMENT_FIELDS.length+EE_SEGMENT_EXTRA_LIMIT?'disabled':'')+'>+ Agregar campo de segmentación</button><p class="muted">Hasta 3 campos adicionales. Solo se mostrarán los que configures.</p></div>'+
  '<fieldset class="ee-app-audiences"><legend>Audiencias de la aplicación</legend>'+
