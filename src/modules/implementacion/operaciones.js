@@ -648,6 +648,93 @@ function behaviorRadarShape(rows){
   return row.level!==null&&next.level!==null?'<polyline class="behavior-radar-segment" points="'+point(row)+' '+point(next)+'"/>':'';
  }).join('');
 }
+// Etiquetas breves: dos palabras principales y una de enlace si hace falta.
+// La ficha y la previsualización siguen mostrando el texto original completo.
+function behaviorRadarShortLabel(name){
+ const words=String(name||'').trim().split(/\s+/).filter(Boolean);
+ if(!words.length)return 'Sin título';
+ const connector=w=>/^(?:de|del|la|el|las|los|un|una|al|y|e|o|u|a|en|con|por|para|sin|sobre)$/i.test(w);
+ if(words.length<=2)return words.join(' ');
+ if(connector(words[0])&&!connector(words[1])&&connector(words[2]))words.shift();
+ if(connector(words[1])){
+  const next=words.slice(2).find(w=>!connector(w));
+  return next?[words[0],words[1],next].join(' '):words.slice(0,2).join(' ');
+ }
+ return words.slice(0,connector(words[0])?3:2).join(' ');
+}
+function behaviorRadarLabelLayout(rows){
+ // Medir con la misma fuente del SVG; aproximación conservadora en entornos de prueba.
+ const measureContext=typeof document!=='undefined'?document.createElement?.('canvas')?.getContext?.('2d'):null;
+ if(measureContext)measureContext.font='500 10.5px system-ui, Arial, sans-serif';
+ const measure=text=>measureContext?measureContext.measureText(text).width:Array.from(text).reduce((sum,ch)=>sum+(/[ilíjt., ]/.test(ch)?3.2:/[MWÁÉÓ]/.test(ch)?9:6.5),0);
+ const maxTextWidth=rows.length>24?110:rows.length>15?132:158;
+ const size=label=>{
+  let text=label;
+  if(measure(text)>maxTextWidth){
+   const chars=Array.from(text);
+   while(chars.length>1&&measure(chars.join('').trimEnd()+'…')>maxTextWidth)chars.pop();
+   text=chars.join('').trimEnd()+'…';
+  }
+  return {text,width:Math.ceil(measure(text))+8,height:16};
+ };
+ const occupied=rows.map(r=>({x:r.x-7,y:r.y-7,width:14,height:14}));
+ // Evitar que las etiquetas tapen la escala, además de los otros puntos.
+ for(const n of [2,4,6,8,10])occupied.push({x:216,y:210-n*17.6+3,width:19,height:13});
+ const intersects=(a,b)=>a.x<b.x+b.width+2&&a.x+a.width+2>b.x&&a.y<b.y+b.height+2&&a.y+a.height+2>b.y;
+ const fits=b=>b.x>=4&&b.y>=4&&b.x+b.width<=416&&b.y+b.height<=416&&!occupied.some(o=>intersects(b,o));
+ const items=rows.map((row,index)=>({row,index,...size(behaviorRadarShortLabel(row.b.name))}));
+ // Colocar antes las etiquetas de los puntos más próximos a sus vecinos.
+ const nearest=row=>rows.reduce((min,r)=>r===row?min:Math.min(min,Math.hypot(row.x-r.x,row.y-r.y)),420);
+ items.sort((a,b)=>nearest(a.row)-nearest(b.row)||b.width-a.width);
+ const placed=[];
+ const directions=[[1,0],[-1,0],[0,-1],[0,1],[1,-1],[-1,-1],[1,1],[-1,1]];
+ for(const item of items){
+  const {row,width,height}=item,outX=row.axisX-210,outY=row.axisY-210;
+  const candidates=[];
+  const add=(x,y)=>{
+   x=Math.max(4,Math.min(416-width,x));
+   y=Math.max(4,Math.min(416-height,y));
+   const box={x,y,width,height};
+   if(!fits(box))return;
+   const nx=Math.max(x,Math.min(x+width,row.x)),ny=Math.max(y,Math.min(y+height,row.y));
+   const distance=Math.hypot(nx-row.x,ny-row.y);
+   const alignment=((x+width/2-row.x)*outX+(y+height/2-row.y)*outY)/(Math.hypot(x+width/2-row.x,y+height/2-row.y)*176||1);
+   candidates.push({box,nx,ny,score:distance+5*(1-alignment)});
+  };
+  for(const gap of [10,18,28,40,55,75,100]){
+   for(const [dx,dy] of directions){
+    const x=dx<0?row.x-width-gap:dx>0?row.x+gap:row.x-width/2;
+    const y=dy<0?row.y-height-gap:dy>0?row.y+gap:row.y-height/2;
+    add(x,y);
+    if(dx===0)for(const shift of [-.5,-.25,.25,.5])add(x+width*shift,y);
+    if(dy===0)for(const shift of [-20,-10,10,20])add(x,y+shift);
+   }
+  }
+  // Si hay muchos puntos cerca del centro, buscar una posición libre en el lienzo.
+  if(!candidates.length)for(let y=5;y+height<=415;y+=8)for(let x=5;x+width<=415;x+=8)add(x,y);
+  if(!candidates.length)continue;
+  candidates.sort((a,b)=>a.score-b.score);
+  const best=candidates[0];
+  occupied.push(best.box);
+  placed.push({...item,...best});
+ }
+ return placed.sort((a,b)=>a.index-b.index);
+}
+function behaviorRadarLabelsHTML(rows){
+ return behaviorRadarLabelLayout(rows).map(({row,text,box,nx,ny})=>{
+  const coords=v=>v.toFixed(2);
+  return `<g class="behavior-radar-label" data-ref="${safe(row.ref)}" onpointerenter="behaviorRadarLabelEvent(event,this,'preview')" onpointerleave="if(event.pointerType!=='touch')behaviorRadarScheduleHide()" onpointerdown="behaviorRadarLabelEvent(event,this,'pointer')" onclick="behaviorRadarLabelEvent(event,this,'activate')"><line class="behavior-radar-label-link" x1="${coords(row.x)}" y1="${coords(row.y)}" x2="${coords(nx)}" y2="${coords(ny)}" stroke="${row.color}"/><rect class="behavior-radar-label-hit" x="${coords(box.x)}" y="${coords(box.y)}" width="${box.width}" height="${box.height}" rx="3"/><text x="${coords(box.x+4)}" y="${coords(box.y+11.5)}">${safe(text)}</text></g>`;
+ }).join('');
+}
+function behaviorRadarLabelEvent(event,label,kind){
+ const stage=label.closest('.behavior-radar-stage');
+ const dot=stage&&[...stage.querySelectorAll('.behavior-radar-point')].find(el=>el.dataset.ref===label.dataset.ref);
+ if(!dot)return;
+ if(kind==='pointer')dot.dataset.pointer=event.pointerType;
+ else if(kind==='preview'){if(event.pointerType!=='touch')behaviorRadarPreview(dot);}
+ else if(kind==='activate')behaviorRadarActivate(event,dot);
+}
+
 function behaviorRadarHTML(visible,selected){
  if(!visible.length)return '<div class="behavior-explore-no-results">No hay comportamientos para mostrar. Crea uno o modifica los filtros.</div>';
  const rows=behaviorRadarLayout(visible),rated=rows.filter(r=>r.level!==null),missing=rows.length-rated.length;
@@ -660,13 +747,14 @@ function behaviorRadarHTML(visible,selected){
  }).join('');
  return `<div class="behavior-radar">
   <div class="behavior-radar-top"><span>Nivel de desarrollo</span><small>${rated.length} de ${rows.length} valorados</small></div>
-  <div class="behavior-radar-stage" onclick="if(!event.target.closest('.behavior-radar-point,.behavior-radar-tooltip'))behaviorRadarHide()">
+  <div class="behavior-radar-stage" onclick="if(!event.target.closest('.behavior-radar-point,.behavior-radar-label,.behavior-radar-tooltip'))behaviorRadarHide()">
    <svg class="behavior-radar-svg" viewBox="0 0 420 420" aria-hidden="true">
     ${Array.from({length:10},(_,i)=>`<circle class="behavior-radar-ring${(i+1)%2===0?' is-major':''}" cx="210" cy="210" r="${((i+1)*17.6).toFixed(1)}"/>`).join('')}
     ${missing?'<circle class="behavior-radar-unrated-ring" cx="210" cy="210" r="192"/>':''}
     ${rows.map(row=>`<line class="behavior-radar-axis" x1="210" y1="210" x2="${row.axisX.toFixed(2)}" y2="${row.axisY.toFixed(2)}"/>`).join('')}
     ${behaviorRadarShape(rows)}
     ${[2,4,6,8,10].map(n=>`<text class="behavior-radar-tick" x="218" y="${(210-n*17.6+13).toFixed(1)}">${n}</text>`).join('')}
+    ${behaviorRadarLabelsHTML(rows)}
    </svg>
    ${pointHTML}
    <div id="behavior-radar-tooltip" class="behavior-radar-tooltip" role="tooltip" hidden onpointerenter="behaviorRadarCancelHide()" onpointerleave="behaviorRadarScheduleHide()"><div class="behavior-radar-tooltip-head"><i></i><span data-radar-level></span></div><strong data-radar-name></strong><p data-radar-description></p></div>
@@ -682,7 +770,7 @@ function behaviorRadarHide(){
  behaviorRadarTouchRef=null;
  const tooltip=document.getElementById('behavior-radar-tooltip');
  if(tooltip){tooltip.hidden=true;const stage=tooltip.closest?.('.behavior-radar-stage');if(stage)stage.style.marginBottom='';}
- document.querySelectorAll?.('.behavior-radar-point.is-preview').forEach(el=>el.classList.remove('is-preview'));
+ document.querySelectorAll?.('.behavior-radar-point.is-preview,.behavior-radar-label.is-preview').forEach(el=>el.classList.remove('is-preview'));
 }
 function behaviorRadarScheduleHide(){
  behaviorRadarCancelHide();
@@ -693,8 +781,9 @@ function behaviorRadarPreview(el){
  const x=current(),b=(x?.behaviors||[]).find((item,i)=>behaviorExploreRef(item,i)===el.dataset.ref);
  const stage=el.closest('.behavior-radar-stage'),tooltip=stage?.querySelector('#behavior-radar-tooltip');
  if(!b||!tooltip)return;
- stage.querySelectorAll('.behavior-radar-point.is-preview').forEach(point=>point.classList.remove('is-preview'));
+ stage.querySelectorAll('.behavior-radar-point.is-preview,.behavior-radar-label.is-preview').forEach(point=>point.classList.remove('is-preview'));
  el.classList.add('is-preview');
+ stage.querySelectorAll('.behavior-radar-label').forEach(label=>{if(label.dataset.ref===el.dataset.ref)label.classList.add('is-preview');});
  tooltip.style.setProperty('--radar-color',el.style.getPropertyValue('--radar-color'));
  const level=behaviorDevelopmentValue(b.developmentLevel);
  tooltip.querySelector('[data-radar-level]').textContent=level===null?'Sin valorar':'Nivel '+level+'/10';

@@ -20,6 +20,32 @@ for(const n of [1,2,3,8,9,15,30]){
  assert.equal(html.includes('behavior-radar-shape'),n>=3);
  assert.equal(html.includes('behavior-radar-segment'),n===2);
 }
+// Etiquetas de dos palabras con conectores y posicionamiento sin solapamiento.
+assert.equal(ctx.behaviorRadarShortLabel('Dominio del módulo de gestión'),'Dominio del módulo');
+assert.equal(ctx.behaviorRadarShortLabel('Vinculación y gestión de solicitudes'),'Vinculación y gestión');
+assert.equal(ctx.behaviorRadarShortLabel('Aplicar prácticas en el equipo'),'Aplicar prácticas');
+assert.equal(ctx.behaviorRadarShortLabel('Uso de la plataforma'),'Uso de plataforma');
+assert.equal(ctx.behaviorRadarShortLabel('  Aprender   nuevas prácticas '),'Aprender nuevas');
+const labelsNames=['Dominio del módulo','Vinculación y gestión','Registro de solicitudes','Aplicación de herramientas','Compartir buenas prácticas','Participación en espacios','Acompañamiento a equipos','Gestión de indicadores','Seguimiento y aprendizaje'];
+for(const n of [1,8,9,15,30]){
+ const dense=make(n);
+ dense.forEach((r,i)=>{r.b.name=labelsNames[i%labelsNames.length];r.b.developmentLevel=n===1?null:1;});
+ const denseRows=ctx.behaviorRadarLayout(dense),labels=ctx.behaviorRadarLabelLayout(denseRows);
+ assert.equal(labels.length,n,'También se identifican todos los puntos próximos al centro');
+ for(const {row,box,text} of labels){
+  assert.ok(text.length>0);
+  assert.ok(box.x>=4&&box.y>=4&&box.x+box.width<=416&&box.y+box.height<=416);
+  assert.ok(denseRows.every(r=>!(r.x>=box.x-7&&r.x<=box.x+box.width+7&&r.y>=box.y-7&&r.y<=box.y+box.height+7)),'El texto no tapa puntos');
+ }
+ for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){
+  const a=labels[i].box,b=labels[j].box;
+  assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,'Etiquetas sin superposición');
+ }
+ const rendered=ctx.behaviorRadarHTML(dense,null);
+ assert.equal((rendered.match(/class="behavior-radar-label"/g)||[]).length,n);
+ assert.match(rendered,/Dominio del módulo/);
+ assert.match(rendered,/behaviorRadarLabelEvent/);
+}
 const mixed=make(5);delete mixed[1].b.developmentLevel;delete mixed[3].b.developmentLevel;
 const rows=ctx.behaviorRadarLayout(mixed),shape=ctx.behaviorRadarShape(rows),html=ctx.behaviorRadarHTML(mixed,mixed[0]);
 assert.equal(rows[1].level,null);
@@ -35,7 +61,7 @@ assert.match(ctx.behaviorDevelopmentField({developmentLevel:7}),/value="7" selec
 assert.match(ctx.behaviorDevelopmentField({}),/value="" selected/);
 assert.match(code,/b\.developmentLevel=behaviorDevelopmentValue\(fd\.get\('developmentLevel'\)\)/);
 assert.match(code,/z\.developmentLevel=behaviorDevelopmentValue\(fd\.get\('developmentLevel'\)\)/);
-assert.match(fs.readFileSync('index.html','utf8'),/operaciones\.js\?v=2\.28\.0/);
+assert.match(fs.readFileSync('index.html','utf8'),/operaciones\.js\?v=2\.28\.1/);
 // Simular la interacción real de vista previa, cierre y actualización del nivel.
 const previewed=make(1)[0].b;
 previewed.description='Descripción íntegra';

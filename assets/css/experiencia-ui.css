@@ -1028,3 +1028,12 @@ button.behavior-radar-point:focus-visible{outline:1px solid var(--radar-color)}
 @media(pointer:coarse){.behavior-radar-caption>span:first-child{display:none}.behavior-radar-touch-hint{display:inline}}
 @media(max-width:480px){.behavior-explore-entries:has(.behavior-radar){padding:8px 5px}.behavior-radar-top{padding:2px 8px}.behavior-radar-tooltip{padding:9px 10px}}
 @media(prefers-reduced-motion:reduce){button.behavior-radar-point>span{transition:none}}
+
+/* Etiquetas discretas: texto breve, líneas finas y área de interacción sin cajas pesadas. */
+.behavior-radar-label{cursor:pointer}
+.behavior-radar-label-link{stroke-width:.7;stroke-opacity:.53;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
+.behavior-radar-label-hit{fill:#0a2538;fill-opacity:.78;pointer-events:all}
+.behavior-radar-label text{font:500 10.5px system-ui,Arial,sans-serif;fill:#b8cfda;pointer-events:none}
+.behavior-radar-label.is-preview .behavior-radar-label-hit{fill:#123a4f;fill-opacity:.97}
+.behavior-radar-label.is-preview text{fill:#f4fbff}
+.behavior-radar-label.is-preview .behavior-radar-label-link{stroke-opacity:1;stroke-width:1.1}
