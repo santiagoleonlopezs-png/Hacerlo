@@ -57,7 +57,7 @@ async function checkDrafts(){
  submit(session);assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;
  assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
  assert.equal(d.querySelectorAll('.dd-session-card').length,1);
- q('.dd-session-title').click();session=q('.dd-session-form');assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.querySelector('.dd-learning-action-optional').open,true);
+ q('.dd-session-title').click();session=q('.dd-session-form');assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.querySelector('.dd-learning-action-optional').open,false);assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);session.querySelector('.dd-learning-action-optional').open=true;
  session.elements.format.value='Aprendizaje experiencial propio';session.elements.instructionObjective.value='Escuchar y practicar';session.elements.measurement.value='Demostración en pares';
  const addStep=()=>session.querySelector('[data-dd-add-step]').click(),stepRows=()=>Array.from(session.querySelectorAll('[data-dd-step]'));
  addStep();addStep();addStep();let steps=stepRows();assert.equal(steps.length,3);
@@ -85,19 +85,29 @@ async function checkDrafts(){
  assert.equal(x.actions[2].instructionObjective,undefined,'No persiste campos de formulario duplicados');
 
  // La sesión copiada tiene un nuevo ID, conserva el diseño y no copia resultados.
- x.audienceGroupsV1=[{id:'grupo',name:'Abastecimiento',audienceId:'a2',personIds:[]}];action.results={score:80};action.status='Completada';w.render();
+ x.audienceGroupsV1=[{id:'grupo',name:'Día 1',audienceId:'a2',personIds:[]},{id:'grupo2',name:'Día 2',audienceId:'a2',personIds:[]},{id:'grupo3',name:'Día 3',audienceId:'a2',personIds:[]}];action.results={score:80};action.status='Completada';w.render();
  const before=JSON.stringify(action);q('.dd-session-card button[title="Duplicar acción"]').click();
  session=q('.dd-session-form');assert.equal(session.elements.start.value,'');assert.equal(session.elements.name.value,action.name);
- session.querySelector('[name="audienceGroupIds"][value="grupo"]').click();session.elements.start.value='2026-12-23';session.elements.end.value='2026-12-23';submit(session);
+ assert.ok(session.querySelector('[data-session-macro]'));assert.ok(session.querySelector('[data-session-groups]'));
+ session.querySelector('[name="audienceIds"][value="a2"]').click();
+ session.querySelector('[name="audienceGroupIds"][value="grupo"]').click();session.querySelector('[name="audienceGroupIds"][value="grupo3"]').click();
+ assert.ok(session.querySelector('[name="audienceIds"][value="a2"]').checked);assert.equal(session.querySelectorAll('[data-session-groups] input:checked').length,2);
+ session.elements.start.value='2026-12-23';session.elements.end.value='2026-12-23';submit(session);
  assert.equal(x.actions.length,4);const copy=x.actions[3];assert.notEqual(copy.id,actionId);assert.equal(copy.name,action.name);
- assert.equal(copy.audienceGroupIds.join(','),'grupo');assert.equal(copy.audienceIds.join(','),'a2');assert.equal(copy.status,'Pendiente');assert.equal(copy.results,undefined);assert.equal(copy.activationSequence,undefined);assert.equal(JSON.stringify(action),before);assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),JSON.stringify(action.learningDesign.instructionalDesignV1));
+ assert.equal(copy.audienceGroupIds.join(','),'grupo,grupo3');assert.equal(copy.learningDesign.audienceSelectionIds.slice().sort().join(','),'a1,a2');assert.equal(copy.audienceIds.join(','),'a2');assert.equal(copy.status,'Pendiente');assert.equal(copy.results,undefined);assert.equal(copy.activationSequence,undefined);assert.equal(JSON.stringify(action),before);assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),JSON.stringify(action.learningDesign.instructionalDesignV1));
  assert.equal(d.querySelectorAll('.dd-session-card').length,2);
  // Malla: exactamente dos puntos aunque compartan nombre y tema.
- q('button[onclick="ddSessionView(\'map\')"]').click();assert.equal(d.querySelectorAll('[data-lc-node]').length,2);assert.equal(q('.dd-session-list'),null);
+ assert.equal(d.querySelectorAll('[data-lc-node]').length,2);assert.ok(q('.dd-session-list'));assert.equal(q('.dd-session-tabs'),null);
+ assert.ok(q('.lc-panel').compareDocumentPosition(q('.dd-session-accordion'))&w.Node.DOCUMENT_POSITION_FOLLOWING);
+ assert.equal(q('.dd-session-accordion').open,true);q('.dd-session-accordion > summary').click();assert.equal(q('.dd-session-accordion').open,false);
  const target=Array.from(d.querySelectorAll('[data-lc-node]')).find(b=>b.getAttribute('aria-pressed')==='true')||q('[data-lc-node]');target.click();
- assert.equal(d.querySelectorAll('.lc-detail .dd-session-card').length,1);assert.equal(q('.lc-source'),null);
- q('.lc-detail button[title="Editar diseño instruccional"]').click();session=q('.lc-detail .dd-session-form');const selected=w.ddSessionByRef(x,w.ddState(x,'learning').sessionRef).action;
- session.elements.moment.value='5';session.querySelector('[name="audienceIds"][value="a1"]').click();session.querySelector('[name="audienceIds"][value="a2"]').click();submit(session);
+ assert.equal(q('.dd-session-accordion').open,true);assert.equal(d.querySelectorAll('.dd-session-card').length,2);assert.equal(d.querySelectorAll('.dd-session-selected').length,1);assert.equal(q('.lc-detail .dd-session-card'),null);assert.equal(q('.lc-source'),null);
+ q('.dd-session-selected button[title="Editar diseño instruccional"]').click();session=q('.dd-session-selected .dd-session-form');assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);const selected=w.ddSessionByRef(x,w.ddState(x,'learning').sessionRef).action;
+ session.elements.moment.value='5';
+ assert.equal(session.querySelectorAll('[data-session-groups] input:checked').length,2,'Grupos previamente guardados siguen seleccionados');
+ Array.from(session.querySelectorAll('[data-session-groups] input:checked')).forEach(b=>b.click());
+ for(const id of ['a1','a2']){const box=session.querySelector('[name="audienceIds"][value="'+id+'"]');if(!box.checked)box.click();}
+ submit(session);
  assert.equal(x.actions.length,4);assert.equal(selected.learningDesign.moment,5);assert.equal(selected.audienceIds.slice().sort().join(','),'a1,a2');assert.equal(selected.audienceGroupIds.length,0);
  assert.equal(w.lcModel(x).nodes.filter(n=>n.moment===5).length,1);
  // Crear otra acción directamente por nombre; borrar solo tras confirmación.

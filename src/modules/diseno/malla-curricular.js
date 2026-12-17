@@ -98,10 +98,8 @@ function lcDetail(x,model,s){
   const n=s.moment,name=lcMomentName(x,n);
   return '<section class="panel lc-detail"><div class="lc-detail-head"><div><small>Momento '+n+'</small><h3>'+safe(name||'Configurar momento')+'</h3></div><button class="secondary" type="button" onclick="lcCloseDetail()">Cerrar</button></div><form onsubmit="lcSaveMoment(event,'+n+')"><label>Nombre (opcional)<input name="name" maxlength="80" value="'+safe(name)+'" placeholder="Sin nombre"></label><button class="primary" type="submit">Guardar momento</button></form>'+(n===model.count&&!model.nodes.some(node=>node.moment===n)?'<button class="secondary" type="button" onclick="lcRemoveMoment('+n+')">Quitar momento vacío</button>':'')+'</section>';
  }
- const n=model.nodes.find(n=>n.refs.some(o=>o.ref===s.node));
- if(!n)return '';
- const o=n.refs[0],name=lcMomentName(x,n.moment);
- return '<section class="panel lc-detail"><div class="lc-detail-head"><small>Momento '+n.moment+(name?' · '+safe(name):'')+'</small><button class="secondary dd-session-close" type="button" onclick="lcCloseDetail()">Cerrar</button></div>'+ddSessionCard(x,o.action,o.index,{map:true})+'</section>';
+ // La acción seleccionada se resalta en su única ficha, debajo de la malla.
+ return '';
 }
 function lcRender(x){
  const s=lcState(x),model=lcModel(x,s.view),layout=lcLayout(model,s.orientation);
@@ -116,7 +114,7 @@ function lcRender(x){
 }
 function lcOK(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
 function lcSetView(field,value){const s=lcState(current());if(s[field]===value||!lcOK())return;s[field]=value;s.camera=null;s.route=null;render();}
-function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;const design=ddState(x,'learning');ddSessionReset(design);s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;const design=ddState(x,'learning');ddSessionReset(design);design.actionsOpen=true;s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.dd-session-selected')?.scrollIntoView?.({behavior:'smooth',block:'nearest'});}
 function lcChooseMoment(n){if(!lcOK())return;const x=current(),s=lcState(x);ddSessionReset(ddState(x,'learning'));s.moment=n;s.node=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
 function lcChooseRoute(i){const x=current(),s=lcState(x),r=lcModel(x,s.view).routes[i];if(!r||!lcOK())return;s.route=s.route===r.id?null:r.id;render();}
 function lcClearRoute(){if(!lcOK())return;lcState(current()).route=null;render();}

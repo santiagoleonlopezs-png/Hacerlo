@@ -212,3 +212,14 @@ context.confirm=()=>true;context.ddDeleteLearningAction(0,ra.id,null);
 assert.equal(reassign.actions.length,1);assert.equal(reassign.actions[0].id,sibling.id);assert.equal(reassign.learningDesignV1.length,2);
 context.current=originalCurrent;
 console.log('Reasignación de sesiones y eliminación confirmada: ID original, otros temas, malla y acciones conservados.');
+
+// La macro y los grupos se conservan separados, sin ampliar el alcance a audiencias completas.
+const macroGroupAction=context.ddSessionBuild(gx,{name:'Entrenamiento por grupos',macroAudienceIds:['a1','a2'],audienceGroupIds:['g1'],behaviorIds:['b2']});
+assert.equal(macroGroupAction.audienceIds.join(','),'a1','Solo el grupo seleccionado es el destino efectivo');
+assert.equal(macroGroupAction.learningDesign.audienceSelectionIds.join(','),'a1,a2','La selección macro se conserva');
+assert.equal(context.ddSessionMacroScope(gx,macroGroupAction,context.ddSessionScope(gx,macroGroupAction)).join(','),'a1,a2');
+const manyGroups=context.ddSessionBuild(gx,{name:'Varios grupos',macroAudienceIds:['a1','a2'],audienceGroupIds:['g1','g2'],behaviorIds:['b2']});
+assert.equal(manyGroups.audienceGroupIds.join(','),'g1,g2');assert.equal(manyGroups.audienceIds.join(','),'a1,a2');assert.ok(context.ddSessionGroupVisible(gx,'g2',['a1'],[]));
+const wholeAudience=context.ddSessionBuild(gx,{name:'Audiencia completa',macroAudienceIds:['a1','a2'],audienceIds:['a1','a2']});
+assert.equal(wholeAudience.audienceGroupIds.length,0);assert.equal(wholeAudience.audienceIds.join(','),'a1,a2');
+console.log('Aprendizaje: selección macro y grupos independientes, multiselección, alcance efectivo y restauración OK.');

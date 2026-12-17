@@ -31,10 +31,10 @@ for(const view of ['audience','behavior','group'])for(const direction of ['horiz
  assert.ok(ctx.lcPath(layout).every(p=>!p.d.includes('NaN')));
 }
 let markup=ctx.ddDesignPage(x,'learning');assert.match(markup,/Acciones de aprendizaje/);assert.match(markup,/Ideas sin acción/);assert.doesNotMatch(markup,/Gestionar diseños|Temas de entrenamiento|Editar enfoque/);assert.equal((markup.match(/class="dd-session-card"/g)||[]).length,4);
-const state=ctx.ddState(x,'learning');state.learningView='map';const s=ctx.lcState(x);s.node=ctx.ddSessionRef(x.actions[0],0);
+const state=ctx.ddState(x,'learning');const s=ctx.lcState(x);assert.ok(markup.indexOf('lc-panel')<markup.indexOf('dd-session-accordion'),'La malla se muestra antes de las acciones');assert.doesNotMatch(markup,/dd-session-tabs|ddSessionView/);assert.match(markup,/dd-session-accordion"  ontoggle/);state.actionsOpen=true;s.node=ctx.ddSessionRef(x.actions[0],0);
 markup=ctx.ddDesignPage(x,'learning');for(const label of ['Líneas de aprendizaje','Por audiencia','Por comportamiento','Momento 5','Práctica real','data-lc-node','Practicar con IA','Práctica con casos'])assert.ok(markup.includes(label),label);
-assert.equal((markup.match(/class="dd-session-card"/g)||[]).length,1,'El punto muestra solo su acción');
-state.sessionMode='edit';state.sessionRef=s.node;markup=ctx.ddDesignPage(x,'learning');assert.equal((markup.match(/class="dd-session-form"/g)||[]).length,1);assert.match(markup,/Diseño instruccional/);
+assert.equal((markup.match(/class="dd-session-card(?: dd-session-selected)?"/g)||[]).length,4,'Una sola ficha por acción debajo de la malla');assert.equal((markup.match(/class="dd-session-card dd-session-selected"/g)||[]).length,1,'El punto resalta su ficha existente');assert.match(markup,/dd-session-accordion" open ontoggle/);
+state.sessionMode='edit';state.sessionRef=s.node;markup=ctx.ddDesignPage(x,'learning');assert.equal((markup.match(/class="dd-session-form"/g)||[]).length,1);assert.match(markup,/Diseño instruccional/);assert.doesNotMatch(markup,/<details class="dd-session-fold[^"]*"[^>]*\bopen\b/,'Todos los apartados de edición comienzan cerrados');
 const plan=ctx.ddInstructionPlan({objective:'Aplicar el proceso',steps:[{title:'Demostración',activity:'Explorar',minutes:'15',resources:'Guía'},{title:'Práctica',activity:'Caso',minutes:'30'},{title:'Cierre'}]});
 assert.equal(ctx.ddInstructionSummary(plan),'3 pasos · 45 min asignados');assert.throws(()=>ctx.ddInstructionPlan({steps:[{title:'Error',minutes:'-3'}]}),/duración/);
 assert.match(ctx.ddInstructionFields({steps:[{title:'<img src=x>',activity:'<script>texto</script>'}]}),/&lt;img src=x&gt;/);assert.doesNotMatch(ctx.ddInstructionFields({steps:[{title:'<img src=x>'}]}),/<img/);
