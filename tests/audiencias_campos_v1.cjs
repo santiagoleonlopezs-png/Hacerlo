@@ -280,6 +280,13 @@ async function exercise(){
  d.getElementById('aud-created-view').click();
  assert.equal(run('audPersonEditing'),created.id);
  assert.ok(d.querySelector('#aud-adoption-fields form'));
+ // El mismo botón elimina una sola persona o una selección masiva.
+ w.audCloseDrawer();w.audClearPeopleFilters();w.audPersonToggle(created.id,true);
+ let remove=d.querySelector('button[onclick="audDeleteSelected()"]');
+ assert.ok(remove);assert.match(remove.textContent,/Eliminar seleccionada/);
+ w.confirm=()=>false;remove.click();assert.ok(project.audiencePeople.some(p=>p.id===created.id));
+ w.confirm=()=>true;remove.click();assert.ok(!project.audiencePeople.some(p=>p.id===created.id));
+ assert.equal(project.audiences.length,2);assert.equal(run('audPersonSelection.size'),0);
  assert.equal(errors.length,0,errors.map(e=>e?.message).join('\n'));
  assert.ok(snapshots.length>0);assert.ok(alerts.some(m=>/Personas importadas/.test(m)));
  dom.window.close();console.log('OK · Importación, alcance, filtros, edición individual/masiva, persistencia y aislamiento');

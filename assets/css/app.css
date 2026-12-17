@@ -115,6 +115,7 @@ button.nav-group-title:hover,button.nav-group-title.is-current{color:#d4f8ff;bac
 .aud-person-link{padding:0;border:0;background:transparent;color:#9ee5f0;font-weight:700;text-align:left;overflow-wrap:anywhere;max-width:100%}
 .aud-person-link:hover{text-decoration:underline}.aud-list-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
 .aud-selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:9px;border:1px solid #31838d;border-radius:10px;padding:10px;margin:10px 0;background:var(--hp-raised,#10394a)}
+.aud-selection-bar .aud-danger{border-color:#c95c63}.aud-selection-bar .aud-danger:hover{background:#b94b5220;border-color:#e1747d}
 .aud-status{display:inline-block;border:1px solid var(--aud-state);color:var(--aud-state);border-radius:9px;padding:5px 8px;font-size:12px;max-width:100%;overflow-wrap:anywhere;background:var(--hp-base,#0a1c2c)}
 .aud-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(620px,95vw);max-width:95vw;height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;border:1px solid var(--hp-line-strong,#32637c);background:var(--hp-base,#092136);color:#eaf5ff;padding:20px;border-radius:16px 0 0 16px;box-shadow:-15px 0 60px #0008}
 .aud-drawer::backdrop{background:#020d19b8}.aud-drawer header{position:sticky;top:-20px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;background:var(--hp-base,#092136);z-index:2;border-bottom:1px solid var(--hp-line,#315169);margin-bottom:16px}

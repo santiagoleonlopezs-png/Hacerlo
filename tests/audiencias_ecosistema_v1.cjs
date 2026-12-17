@@ -159,3 +159,34 @@ assert.match(html,/Agrega tu primera audiencia/);
 assert.doesNotMatch(html,/Líderes/,'No conservar datos de otra iniciativa');
 assert.equal(saveCount,0,'La visualización no modifica datos ni valoraciones');
 console.log('Formación OK: grupos, siluetas proporcionales, estados reales, ficha y navegación.');
+
+// Eliminar de manera individual o masiva: selección exacta, incluidas las
+// personas fuera del filtro, y limpieza de membresías sin borrar audiencias.
+project.id='delete-test';project.audiences=[{id:'a',name:'Gestores'},{id:'b',name:'Líderes'}];
+project.audiencePeople=Array.from({length:66},(_,i)=>({id:'gestor-'+i,audienceId:'a',adoptionHistory:[{scope:'general',stage:'tries'}]})).concat([{id:'other',audienceId:'b'}]);
+project.audiencePeople[0].additionalAudienceIds=['b'];
+project.audienceGroupsV1=[{id:'group',name:'Transversal',personIds:['gestor-0','gestor-65','other']}];
+project.actions=[{id:'action',activationSequence:[{id:'draft',status:'draft',contactIds:['gestor-0','other']},{id:'sent',status:'sent',contactIds:['gestor-0']},{id:'scheduled',status:'scheduled',contactIds:['gestor-65']}]}];
+ctx.audInitPeopleUI(project);
+ctx.audPersonFilter('audienceId','a');ctx.audPersonToggle('gestor-0',true);
+assert.match(ctx.audSelectionTools(project,ctx.audPersonRows(project)),/Eliminar seleccionada/);
+let notice='';ctx.confirm=message=>{notice=message;return false;};
+ctx.audDeleteSelected();
+assert.equal(project.audiencePeople.length,67,'Cancelar no elimina ni guarda');
+assert.match(notice,/1 persona/);assert.match(notice,/varias audiencias/);
+ctx.confirm=message=>{notice=message;return true;};ctx.audDeleteSelected();
+assert.equal(project.audiencePeople.length,66);
+assert.deepEqual(project.audienceGroupsV1[0].personIds,['gestor-65','other']);
+assert.deepEqual(project.actions[0].activationSequence[0].contactIds,['other']);
+assert.deepEqual(project.actions[0].activationSequence[1].contactIds,['gestor-0'],'Preserva el envío histórico');
+ctx.audSelectFiltered();
+assert.equal(evalIn('audPersonSelection.size'),65,'Selecciona todas las páginas del filtro');
+assert.match(ctx.audSelectionTools(project,ctx.audPersonRows(project)),/Eliminar seleccionadas/);
+ctx.audPersonFilter('search','no coincide');ctx.audDeleteSelected();
+assert.match(notice,/65 personas/);assert.match(notice,/65 de las seleccionadas no están visibles/);
+assert.equal(project.audiencePeople.length,1);assert.equal(project.audiencePeople[0].id,'other');
+assert.equal(project.audiences.length,2);assert.equal(project.audienceGroupsV1.length,1);
+assert.deepEqual(project.audienceGroupsV1[0].personIds,['other']);
+assert.deepEqual(project.actions[0].activationSequence[2].contactIds,['gestor-65'],'No cancela ni altera envíos programados');
+assert.equal(evalIn('audPersonSelection.size'),0);assert.equal(saveCount,2);
+console.log('Eliminar personas: selección individual/masiva, filtro paginado, cancelación, grupos y borradores OK.');

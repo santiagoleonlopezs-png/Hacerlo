@@ -528,7 +528,43 @@ function audSelectionStats(x,rows=audPersonRows(x)){
  const selected=(x.audiencePeople||[]).filter(p=>audPersonSelection.has(p.id)),visible=new Set(rows.map(p=>p.id));
  return {total:selected.length,hidden:selected.filter(p=>!visible.has(p.id)).length};
 }
-function audSelectionTools(x,rows){const {total,hidden}=audSelectionStats(x,rows);return total?`<div class="aud-selection-bar"><span aria-live="polite"><b id="aud-selected-count">${total}</b> seleccionada${total===1?'':'s'}${hidden?` <small class="aud-hidden-selection">· ${hidden} fuera del filtro</small>`:''}</span><button type="button" class="primary" onclick="audOpenBulk()">Modificar seleccionadas</button>${audGroupSelectionTools(x)}<button type="button" class="secondary" onclick="audPersonSelection.clear();audUIRender()">Quitar selección</button></div>`:'';}
+// Elimina únicamente personas seleccionadas de la iniciativa actual. Conserva
+// las audiencias, las definiciones de grupos, las acciones y los envíos históricos.
+function audRemovePeople(x,ids){
+ const requested=new Set(Array.from(ids||[],String));
+ const people=(x.audiencePeople||[]).filter(p=>requested.has(String(p.id)));
+ const removed=new Set(people.map(p=>String(p.id)));
+ if(!removed.size)return 0;
+ x.audiencePeople=(x.audiencePeople||[]).filter(p=>!removed.has(String(p.id)));
+ for(const group of audGroups(x)){
+  if(Array.isArray(group.personIds))group.personIds=group.personIds.filter(id=>!removed.has(String(id)));
+ }
+ // Un borrador no debe mantener contactos que ya no existen; no alteramos
+ // los pasos enviados, programados o con estado de envío incierto.
+ for(const action of x.actions||[]){
+  for(const step of action.activationSequence||[]){
+   if(step.status==='draft'&&Array.isArray(step.contactIds))step.contactIds=step.contactIds.filter(id=>!removed.has(String(id)));
+  }
+ }
+ return removed.size;
+}
+function audDeleteSelected(){
+ const x=current();if(!x||audUIInitiative!==x.id)return;
+ const selected=(x.audiencePeople||[]).filter(p=>audPersonSelection.has(p.id));
+ if(!selected.length)return;
+ const stats=audSelectionStats(x),multiple=selected.filter(p=>audPersonAudienceIds(p).length>1).length;
+ const count=selected.length,subject=count===1?'1 persona':count+' personas';
+ const hidden=stats.hidden?'\nAtención: '+stats.hidden+' de las seleccionadas no están visibles en el filtro actual.':'';
+ const cross=multiple?'\n'+multiple+' '+(multiple===1?'persona pertenece':'personas pertenecen')+' a varias audiencias: se eliminará su registro de todas ellas.':'';
+ const warning='¿Eliminar '+subject+' de esta iniciativa?'+hidden+cross+'\n\nSe eliminarán sus fichas, historial de adopción y pertenencias a grupos. Se conservarán las audiencias, los grupos, las acciones y los resultados históricos de envíos. No se cancelarán envíos ya programados.\n\nEsta operación no se puede deshacer.';
+ if(!confirm(warning))return;
+ const countRemoved=audRemovePeople(x,selected.map(p=>p.id));
+ if(!countRemoved)return;
+ audPersonSelection.clear();audPeoplePage=0;audPeopleExpanded=true;
+ if(audPersonEditing!=null&&!x.audiencePeople.some(p=>p.id===audPersonEditing)){audPersonEditing=null;audDrawerMode='';}
+ save();audUIRender();
+}
+function audSelectionTools(x,rows){const {total,hidden}=audSelectionStats(x,rows);return total?`<div class="aud-selection-bar"><span aria-live="polite"><b id="aud-selected-count">${total}</b> seleccionada${total===1?'':'s'}${hidden?` <small class="aud-hidden-selection">· ${hidden} fuera del filtro</small>`:''}</span><button type="button" class="primary" onclick="audOpenBulk()">Modificar seleccionadas</button>${audGroupSelectionTools(x)}<button type="button" class="secondary aud-danger" onclick="audDeleteSelected()">Eliminar ${total===1?'seleccionada':'seleccionadas'}</button><button type="button" class="secondary" onclick="audPersonSelection.clear();audUIRender()">Quitar selección</button></div>`:'';}
 function audSelectFiltered(){audPersonRows(current()).forEach(p=>audPersonSelection.add(p.id));audUIRender();}
 function audPersonToggle(id,checked){const x=current();if(!(x.audiencePeople||[]).some(p=>p.id===id))return;if(checked)audPersonSelection.add(id);else audPersonSelection.delete(id);const target=document.getElementById('aud-selection-tools');if(target)target.innerHTML=audSelectionTools(x,audPersonRows(x));}
 function audPersonEdit(id){const x=current(),p=(x.audiencePeople||[]).find(p=>p.id===id);if(!p)return;audPersonEditing=id;audDrawerMode='person';audPeopleExpanded=true;const choices=audAdoptionBehaviors(x,p);audDrawerBehaviorId=choices.some(b=>b.id===audBehaviorId)?audBehaviorId:AUD_GENERAL_ADOPTION;audUIRender();}

@@ -58,7 +58,7 @@ assert.equal(first.learningDesign.format,'Metodología de la empresa');assert.eq
 assert.equal(first.learningDesign.instructionalDesignV1.steps.length,3);first.learningDesign.instructionalDesignV1.steps[0].title='Adaptado';
 assert.equal(second.learningDesign.instructionalDesignV1.steps[0].title,'Demostración');assert.equal(ctx.lcPlace(x,guideRef).instructionalDesignV1.steps[0].title,'Demostración');
 x.actions.push(first,second);s.node=guideRef;
-assert.match(ctx.ddDesignPage(x,'learning'),/Diseño instruccional y detalles/);assert.match(ctx.ddDesignPage(x,'learning'),/3 pasos · 45 min asignados/);assert.doesNotMatch(ctx.ddDesignPage(x,'learning'),/lc-instruction|dd-instruction-session/);
+assert.match(ctx.ddDesignPage(x,'learning'),/Diseño instruccional \(opcional\)/);assert.match(ctx.ddDesignPage(x,'learning'),/3 pasos · 45 min asignados/);assert.doesNotMatch(ctx.ddDesignPage(x,'learning'),/lc-instruction|dd-instruction-session/);
 const nameOnly=ctx.ddBuildAction(x,'learning',x.learningDesignV1[0],{name:'Pendiente de diseñar'});assert.equal(nameOnly.learningDesign.topic,'');assert.equal(nameOnly.status,'Pendiente');assert.equal(nameOnly.name,'Pendiente de diseñar');
 const noTopics={...x.learningDesignV1[0],id:'no-topics',topics:[]};assert.match(ctx.ddActionUI(x,'learning',noTopics,0),/Crear actividad de aprendizaje/);assert.doesNotThrow(()=>ctx.ddBuildAction(x,'learning',noTopics,{name:'Solo nombre'}));
 const required=Array.from(ctx.ddLearningActionForm(x,x.learningDesignV1[0],0,'Entrenar uso').matchAll(/<[^>]*\brequired\b[^>]*>/g),v=>v[0]);assert.equal(required.length,1);assert.match(required[0],/name="name"/);
@@ -82,3 +82,15 @@ assert.equal(ctx.lcModel(multiProject,'behavior').routes.length,2,'El vínculo e
 multiProject.learningDesignV1[0].behaviorIds=['__transversal__'];
 assert.equal(ctx.lcModel(multiProject,'behavior').routes.length,4,'Transversal incluye cambios futuros');
 console.log('Malla por múltiples comportamientos: una estación compartida, líneas explícitas y futuras OK.');
+
+// El editor general del enfoque proporciona acceso directo a sus diseños de acción.
+const editState=ctx.ddState(x,'learning');editState.edit=x.learningDesignV1[0].id;editState.editor=true;
+const editHtml=ctx.ddFormUI(x,'learning');
+assert.match(editHtml,/dd-design-linked-actions/);
+assert.match(editHtml,/Editar diseño de la acción/);
+editState.learningEditKey=ctx.ddLearningEditKey(first,x.actions.indexOf(first),null);
+const edited=ctx.ddFormUI(x,'learning');
+assert.match(edited,/dd-learning-action-optional" open/);
+assert.match(edited,/Agregar paso/);
+assert.equal((ctx.ddDesignPage(x,'learning').match(/class="dd-learning-action-editor"/g)||[]).length,1,'No duplica el editor de sesión');
+console.log('Acceso directo al diseño instruccional desde Editar diseño: sección visible y única.');
