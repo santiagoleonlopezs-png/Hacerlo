@@ -4,7 +4,7 @@ const ivKinds=['audience','behavior','dimension'];
 const ivId=v=>String(v??'');
 const ivGroupLabels={dimension:'Dimensión',audience:'Audiencia',behavior:'Comportamiento'};
 function ivKey(x){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id]);}
-function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',group:'dimension',filtersOpen:false};return interventionView;}
+function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',groupFilter:'',group:'dimension',filtersOpen:false};return interventionView;}
 function ivIds(action,kind){
  const plural=kind==='audience'?'audienceIds':'behaviorIds',single=kind==='audience'?'audienceId':'behaviorId',raw=Array.isArray(action?.[plural])?action[plural]:action?.[single]!=null?[action[single]]:[];
  return [...new Set(raw.filter(v=>v!=null&&ivId(v)!=='').map(ivId))];
@@ -17,16 +17,17 @@ function ivOptions(x,kind){
 }
 function ivActionGroups(x,action,kind){
  if(kind==='dimension'){const id=ivNormalize(action.dimension),match=ivOptions(x,kind).find(r=>r.id===id);return [match||{id:'__unassigned__',name:'Sin dimensión'}];}
- const assigned=new Set(ivIds(action,kind)),found=ivOptions(x,kind).filter(r=>assigned.has(r.id));return found.length?found:[{id:'__unassigned__',name:kind==='audience'?'Sin audiencia vinculada':'Sin comportamiento vinculado'}];
+ const assigned=new Set(kind==='audience'&&action?.audienceGroupIds?.length?audGroupScope(x,action.audienceGroupIds.map(String)):ivIds(action,kind)),found=ivOptions(x,kind).filter(r=>assigned.has(r.id));return found.length?found:[{id:'__unassigned__',name:kind==='audience'?'Sin audiencia vinculada':'Sin comportamiento vinculado'}];
 }
 function ivMatches(x,action,state=ivState(x)){
- return ivKinds.every(kind=>!state[kind]||(kind!=='dimension'&&state[kind]!=='__unassigned__'&&ivIds(action,kind).includes('__transversal__'))||ivActionGroups(x,action,kind).some(g=>g.id===state[kind]));
+ return (!state.groupFilter||action?.audienceGroupIds?.map(String).includes(state.groupFilter))&&ivKinds.every(kind=>!state[kind]||(kind!=='dimension'&&state[kind]!=='__unassigned__'&&ivIds(action,kind).includes('__transversal__'))||ivActionGroups(x,action,kind).some(g=>g.id===state[kind]));
 }
 function ivRows(x,filtered=true){const state=ivState(x);return (x.actions||[]).map((action,index)=>({action,index})).filter(r=>!filtered||ivMatches(x,r.action,state));}
 function ivActionMeta(x,a){
  const aud=ivActionGroups(x,a,'audience').filter(r=>r.id!=='__unassigned__').map(r=>r.name);
  const beh=ivActionGroups(x,a,'behavior').filter(r=>r.id!=='__unassigned__').map(r=>r.name);
- const parts=[aud.length?'Audiencia: '+aud.join(', '):'',beh.length?'Comportamiento: '+beh.join(', '):'',a.learningDesign?.topic?'Tema: '+a.learningDesign.topic:''].filter(Boolean);
+ const groupNames=a?.audienceGroupIds?.length?audGroupNames(x,a.audienceGroupIds.map(String)):[];
+ const parts=[groupNames.length?'Grupo: '+groupNames.join(', '):aud.length?'Audiencia: '+aud.join(', '):'',beh.length?'Comportamiento: '+beh.join(', '):'',a.learningDesign?.topic?'Tema: '+a.learningDesign.topic:''].filter(Boolean);
  return parts.map(v=>'<small class="task-meta iv-action-meta" title="'+safe(v)+'">'+safe(v)+'</small>').join('');
 }
 function ivFilterSelect(x,kind,label){const state=ivState(x),options=ivOptions(x,kind);if(state[kind]&&state[kind]!=='__unassigned__'&&!options.some(r=>r.id===state[kind]))state[kind]='';
@@ -34,8 +35,10 @@ function ivFilterSelect(x,kind,label){const state=ivState(x),options=ivOptions(x
  options.map(r=>'<option value="'+safe(r.id)+'"'+(state[kind]===r.id?' selected':'')+'>'+safe(r.name)+'</option>').join('')+
  '<option value="__unassigned__"'+(state[kind]==='__unassigned__'?' selected':'')+'>Sin vincular</option></select></label>';}
 function ivFilterPanel(x){
- const state=ivState(x),fields=ivFilterSelect(x,'audience','Audiencia')+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión');
- return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+ivKinds.filter(k=>state[k]).length+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
+ const state=ivState(x),groups=typeof audGroups==='function'?audGroups(x):[];
+ const groupField=groups.length?'<label>Grupo<select data-iv-filter="groupFilter" onchange="ivSetFilter(this.dataset.ivFilter,this.value)"><option value="">Todos los grupos</option>'+groups.map(g=>'<option value="'+safe(g.id)+'"'+(state.groupFilter===String(g.id)?' selected':'')+'>'+safe(audGroupLabel(x,g))+'</option>').join('')+'</select></label>':'';
+ const fields=ivFilterSelect(x,'audience','Audiencia')+groupField+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión');
+ return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+(ivKinds.filter(k=>state[k]).length+(state.groupFilter?1:0))+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
 }
 function ivToggleFilters(el){if(current())ivState(current()).filtersOpen=!!el.open;}
 function ivBoard(x){return kanban(x,ivRows(x))+(typeof atPanel==='function'?atPanel('initiative',true):'')+(typeof atChangePlanPanel==='function'?atChangePlanPanel(x,true):'');}
@@ -45,17 +48,17 @@ function ivRefresh(){
  root.innerHTML=ivBoard(x);
  if(openTime){const el=root.querySelector('.at-panel:not(.at-change-plan)');if(el)el.open=true;}
  if(openPlan){const el=root.querySelector('.at-change-plan');if(el)el.open=true;}
- const count=document.getElementById('iv-filter-count');if(count)count.textContent=ivRows(x).length+' de '+(x.actions||[]).length+' acciones';const active=document.getElementById('iv-filter-active');if(active)active.textContent=ivKinds.filter(k=>ivState(x)[k]).length+' filtros activos';
+ const count=document.getElementById('iv-filter-count');if(count)count.textContent=ivRows(x).length+' de '+(x.actions||[]).length+' acciones';const active=document.getElementById('iv-filter-active');if(active)active.textContent=(ivKinds.filter(k=>ivState(x)[k]).length+(ivState(x).groupFilter?1:0))+' filtros activos';
 }
 function ivSetFilter(kind,value){
- if(!ivKinds.includes(kind))return;const x=current();if(!x)return;
- const state=ivState(x);state[kind]=!value||value==='__unassigned__'||ivOptions(x,kind).some(r=>r.id===value)?value:'';ivRefresh();
+ if(!ivKinds.includes(kind)&&kind!=='groupFilter')return;const x=current();if(!x)return;
+ const state=ivState(x);if(kind==='groupFilter'){state.groupFilter=audGroups(x).some(g=>String(g.id)===value)?value:'';ivRefresh();return;}state[kind]=!value||value==='__unassigned__'||ivOptions(x,kind).some(r=>r.id===value)?value:'';ivRefresh();
 }
 function ivResetFilters(){
- const x=current();if(!x)return;const state=ivState(x);ivKinds.forEach(k=>state[k]='');
+ const x=current();if(!x)return;const state=ivState(x);ivKinds.forEach(k=>state[k]='');state.groupFilter='';
  document.querySelectorAll('[data-iv-filter]').forEach(el=>el.value='');ivRefresh();
 }
-function ivEnsureVisible(x,index){const action=x?.actions?.[index];if(action&&!ivMatches(x,action)){const s=ivState(x);ivKinds.forEach(k=>s[k]='');}}
+function ivEnsureVisible(x,index){const action=x?.actions?.[index];if(action&&!ivMatches(x,action)){const s=ivState(x);ivKinds.forEach(k=>s[k]='');s.groupFilter='';}}
 function ivGroup(x,kind,filtered=true){
  const rows=ivRows(x,filtered),options=ivOptions(x,kind),groups=new Map(options.map(o=>[o.id,{id:o.id,dimension:o.name,rows:[]}]));
  for(const row of rows)for(const g of ivActionGroups(x,row.action,kind)){

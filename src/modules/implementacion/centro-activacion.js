@@ -112,17 +112,26 @@ function cacDeleteStep(){
  row.action.activationSequence=cacSteps(row.action).filter(p=>p.id!==step.id);
  cacStepId=null;cacEditorOpen=false;cacMessage='Paso eliminado.';save();render();
 }
+// El alcance grupal es restrictivo. Usamos la ruta existente de contactos individuales,
+// nunca los IDs de las audiencias madre para despachar un mensaje de grupo.
+function cacGroupTarget(x,action,step){
+ const ids=[...new Set((Array.isArray(action?.audienceGroupIds)&&action.audienceGroupIds.length?action.audienceGroupIds:Array.isArray(step?.audienceGroupIds)?step.audienceGroupIds:[]).map(String).filter(Boolean))];
+ if(!ids.length)return null;
+ const valid=audGroupValid(x,ids),people=valid?audGroupPeople(x,ids):[],contacts=people.filter(p=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(p.email||p.correo||'').trim()));
+ return {ids,valid,people,contacts,names:audGroupNames(x,ids)};
+}
 function cacDraft(form,step,row){
  const d=Object.fromEntries(new FormData(form));
  const title=String(d.subject||'').trim().slice(0,140),body=String(d.message||'').trim().slice(0,2400);
  const cta=String(d.cta||'').trim().slice(0,450);
- const audienceIds=[...form.querySelectorAll('input[name="audience_ids"]:checked')].map(el=>el.value);
- const contactIds=[...form.querySelectorAll('input[name="contact_ids"]:checked')].map(el=>el.value);
- const manualEmail=String(d.manualEmail||'').trim().toLowerCase().slice(0,254);
- const manualName=String(d.manualName||'').trim().slice(0,120);
+ const target=cacGroupTarget(current(),row.action,step);
+ const audienceIds=target?[]:[...form.querySelectorAll('input[name="audience_ids"]:checked')].map(el=>el.value);
+ const contactIds=target?target.contacts.map(p=>String(p.id)):[...form.querySelectorAll('input[name="contact_ids"]:checked')].map(el=>el.value);
+ const manualEmail=String(target?'':d.manualEmail||'').trim().toLowerCase().slice(0,254);
+ const manualName=String(target?'':d.manualName||'').trim().slice(0,120);
  const kind=String(d.kind||step.kind);
  const mechanisms=actionMechanisms(row.action);
- return {title,body,cta,audienceIds,contactIds,manualEmail,manualName,kind:mechanisms.includes(kind)?kind:step.kind,
+ return {title,body,cta,audienceIds,contactIds,manualEmail,manualName,...(target?{audienceGroupIds:target.ids}:{}),kind:mechanisms.includes(kind)?kind:step.kind,
   pulseFeedback:d.pulseFeedback==='on',
   scheduledFor:d.scheduledFor?new Date(d.scheduledFor).toISOString():'',
   stage:String(d.stage||step.stage)};
@@ -451,7 +460,8 @@ async function cacActivateStep(){
   return;
  }
  const authorized=!!form.querySelector('input[name="authorized"]')?.checked;
- const issue=cacActivationValidation(draft,authorized,cloudReady,x?._cloudId);
+ const target=cacGroupTarget(x,row.action,step);
+ const issue=target&&(!target.valid||!target.contacts.length)?'El grupo no tiene personas con correo válido. Revisa sus integrantes en Gestión de audiencias.':target&&target.contacts.length>40?'Supera el límite de 40 contactos por activación. Divide el grupo antes de enviar.':cacActivationValidation(draft,authorized,cloudReady,x?._cloudId);
  if(issue){
   cacActionFeedback(issue);
   return;
@@ -655,7 +665,7 @@ function cacStepEditor(x,row,step){
  const field=(label,html)=>'<label class="cac-field"><span>'+label+'</span>'+html+'</label>';
  const select=(name,entries,value)=>'<select name="'+name+'" '+(immutable?'disabled':'')+'>'+entries.map(z=>
   '<option value="'+cacSafe(z[0])+'"'+(String(z[0])===String(value)?' selected':'')+'>'+cacSafe(z[1])+'</option>').join('')+'</select>';
- const audienceOptions=cacAudienceOptions(x,step);
+ const audienceOptions=cacAudienceOptions(x,step),groupTarget=cacGroupTarget(x,row.action,step);
  const selectedCount=(step.audienceIds||[]).length+(step.contactIds||[]).length+(step.manualEmail?1:0);
  const scheduleLabel=step.scheduledFor?'Programado para '+cacSafe(new Date(step.scheduledFor).toLocaleString('es-CO')):'Envío inmediato';
  return '<section id="cac-editor" class="cac-editor cac-editor-focused">'+
@@ -686,8 +696,8 @@ function cacStepEditor(x,row,step){
   '</section>'+
   '<section class="cac-form-block cac-recipients-block"><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">02 · DESTINATARIOS</span><h4>¿A quién va dirigido?</h4>'+
-   '<p>Puedes elegir una persona, una audiencia o combinar ambas opciones.</p></div>'+
-   '<div class="cac-target-chooser"><div class="cac-target-direct"><span class="cac-target-label">✉ Correo individual</span>'+
+   (groupTarget?'<p>Alcance: '+cacSafe(groupTarget.names.join(', '))+'</p>':'<p>Puedes elegir una persona, una audiencia o combinar ambas opciones.</p>')+'</div>'+
+   (groupTarget?'<div class="cac-target-chooser"><p>'+groupTarget.contacts.length+' personas con correo válido, de '+groupTarget.people.length+' integrantes. Se contactará únicamente a integrantes de los grupos seleccionados.</p>'+(!groupTarget.valid?'<p class="notice">Revisa los grupos en Gestión de audiencias.</p>':groupTarget.contacts.length>40?'<p class="notice">Divide el grupo: máximo 40 contactos por activación.</p>':'')+'</div>':'<div class="cac-target-chooser"><div class="cac-target-direct"><span class="cac-target-label">✉ Correo individual</span>'+
    '<div class="cac-two">'+
     field('Dirección de correo','<input type="email" name="manualEmail" maxlength="254" value="'+cacSafe(step.manualEmail||'')+
      '" placeholder="persona@empresa.com"'+(immutable?' readonly':'')+'>')+
@@ -703,7 +713,7 @@ function cacStepEditor(x,row,step){
     cacContactOptions(x,step)+'</div>'+
    '<p class="cac-inline-help">'+(selectedCount?selectedCount+' selección(es) configurada(s). ':'')+
     'HACERLO verificará correos únicos antes del envío. Hasta 40 personas por activación.</p>'+
-   '</div></section>'+
+   '</div>')+'</section>'+
    '<details class="cac-editor-more" '+(step.scheduledFor?'open':'')+'>'+
     '<summary><span><strong>Personalizar momento y tipo de activación</strong><small>Opcional · '+scheduleLabel+'</small></span><span aria-hidden="true">⌄</span></summary>'+
     '<div class="cac-editor-more-fields"><div class="cac-two">'+
@@ -719,7 +729,7 @@ function cacStepEditor(x,row,step){
     '<label class="cac-check"><input type="checkbox" name="authorized"><span>Confirmo que tengo autorización para contactar a los destinatarios.</span></label>'+
     '<p id="cac-send-state" class="cac-send-state" role="status" '+(cacSendConnectionHtml()?'':'hidden')+'>'+cacSafe(cacSendConnectionHtml())+'</p>'+
     '<div class="cac-actions"><button class="secondary" type="submit">Guardar borrador</button>'+
-     '<button class="secondary" type="button" onclick="cacDuplicateForAudience()">Versión para otro destinatario</button>'+
+     (groupTarget?'':'<button class="secondary" type="button" onclick="cacDuplicateForAudience()">Versión para otro destinatario</button>')+
      '<button class="primary" type="button" id="cac-send" onclick="cacActivateStep()">Revisar destinatarios y activar</button></div>'+
     '<p id="cac-action-feedback" class="cac-action-feedback" role="status" aria-live="polite" hidden></p></div>')+
    '<p class="cac-inline-help" id="cac-recipient-check">La verificación de destinatarios se realiza al activar.</p>'+

@@ -23,7 +23,7 @@ function cpActionDate(a){
 }
 function cpAudienceScope(x,a){
  const all=ddRows(x.audiences).map(v=>ddId(v.id));
- const ids=ddAudienceIds(a);
+ const ids=typeof ddRecordAudienceIds==='function'?ddRecordAudienceIds(x,a):ddAudienceIds(a);
  return ids.includes('__transversal__')?all:ids.filter(id=>all.includes(id));
 }
 function cpBehaviorScope(x,a){

@@ -99,13 +99,15 @@ function setNote(v){let x=current();x.notes=x.notes||{};x.notes[phase]=v;save()}
 function addIndicator(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));z.history=z.value!==''?[{date:new Date().toISOString(),value:Number(z.value)}]:[];current().indicators.push(z);save();render()}function updateIndicator(i,v){let z=current().indicators[i];z.value=v;z.history=z.history||[];if(v!=='')z.history.push({date:new Date().toISOString(),value:Number(v)});save();render()}
 // Vínculos opcionales de una acción: solo registros de la iniciativa activa.
 function behaviorScopeToggle(input){
- if(!input.checked||!['behaviorIds','behavior','audienceIds'].includes(input.name))return;
+ if(!input.checked||!['behaviorIds','behavior','audienceIds','audienceGroupIds'].includes(input.name))return;
+ if(['audienceIds','audienceGroupIds'].includes(input.name)){const otherName=input.name==='audienceIds'?'audienceGroupIds':'audienceIds';input.form.querySelectorAll('input[name="'+otherName+'"]').forEach(other=>other.checked=false);}
  for(const other of input.form.querySelectorAll('input[type="checkbox"][name="'+input.name+'"]')){
   if(other!==input&&(input.value==='__transversal__'||other.value==='__transversal__'))other.checked=false;
  }
 }
 function actionLinkRecords(x,key){
  if(key==='behaviorIds')ensureBehaviorIds(x);
+ if(key==='audienceGroupIds')return typeof audGroups==='function'?audGroups(x).map(g=>({...g,name:audGroupLabel(x,g)})):[];
  return (key==='audienceIds'?[{id:'__transversal__',name:'Audiencias transversales'},...(x.audiences||[])]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])]).filter(r=>r.id!=null&&String(r.id)!=='');
 }
 function actionLinkIds(x,key,ids){
@@ -115,17 +117,17 @@ function actionLinkIds(x,key,ids){
 }
 function actionLinksEditor(x){
  const group=(key,label,empty)=>'<div><p><strong>'+label+'</strong></p><div class="association-options">'+(actionLinkRecords(x,key).map(r=>'<label><input type="checkbox" name="'+key+'" value="'+safe(r.id)+'" onchange="behaviorScopeToggle(this);actionLinksRefresh(this.form)"><span>'+safe(r.name||'Sin nombre')+'</span></label>').join('')||'<p class="muted">'+empty+'</p>')+'</div></div>';
- return '<details class="association-picker" data-action-links><summary>Audiencias y comportamientos vinculados (opcional)</summary><div class="grid">'+group('audienceIds','Audiencias','Aún no hay audiencias registradas.')+group('behaviorIds','Comportamientos','Aún no hay comportamientos diseñados.')+'</div><p class="muted">Selecciona uno o varios de cada tipo, o deja ambos sin selección.</p></details>';
+ return '<details class="association-picker" data-action-links><summary>Audiencias y comportamientos vinculados (opcional)</summary><div class="grid">'+group('audienceIds','Audiencias','Aún no hay audiencias registradas.')+(actionLinkRecords(x,'audienceGroupIds').length?group('audienceGroupIds','O grupos de audiencia',''):'')+group('behaviorIds','Comportamientos','Aún no hay comportamientos diseñados.')+'</div><p class="muted">Selecciona uno o varios de cada tipo, o deja ambos sin selección.</p></details>';
 }
 function actionLinksRefresh(form){
  const panel=form?.querySelector('[data-action-links]');if(!panel)return;
- const audiences=panel.querySelectorAll('input[name="audienceIds"]:checked').length,behaviors=panel.querySelectorAll('input[name="behaviorIds"]:checked').length;
- panel.querySelector('summary').textContent='Audiencias y comportamientos vinculados (opcional)'+(audiences||behaviors?' · '+audiences+' audiencias / '+behaviors+' comportamientos':'');
+ const audiences=panel.querySelectorAll('input[name="audienceIds"]:checked').length,groups=panel.querySelectorAll('input[name="audienceGroupIds"]:checked').length,behaviors=panel.querySelectorAll('input[name="behaviorIds"]:checked').length;
+ panel.querySelector('summary').textContent='Audiencias y comportamientos vinculados (opcional)'+(audiences||groups||behaviors?' · '+(groups?groups+' grupos':audiences+' audiencias')+' / '+behaviors+' comportamientos':'');
 }
 function actionLinksSet(form,action){
  const panel=form?.querySelector?.('[data-action-links]');if(!panel)return;
- for(const key of ['audienceIds','behaviorIds']){
-  const ids=new Set(actionLinkIds(current(),key,action?.[key]));
+ for(const key of ['audienceIds','audienceGroupIds','behaviorIds']){
+  const ids=new Set(key==='audienceIds'&&action?.audienceGroupIds?.length?[]:actionLinkIds(current(),key,action?.[key]));
   panel.querySelectorAll('input[name="'+key+'"]').forEach(input=>{input.checked=ids.has(String(input.value));});
  }
  panel.open=false;
@@ -142,7 +144,9 @@ function addAction(e){
  // Un registro de acción, múltiples mecanismos vinculados.
  const existing=rawIndex!==''?x.actions?.[Number(rawIndex)]:null;
  if(f.querySelector?.('[data-action-links]')){
-  z.audienceIds=actionLinkIds(x,'audienceIds',fd.getAll('audienceIds'));
+  z.audienceGroupIds=actionLinkIds(x,'audienceGroupIds',fd.getAll('audienceGroupIds'));
+  if(z.audienceGroupIds.length&&!audGroupValid(x,z.audienceGroupIds))return alert('Revisa los grupos seleccionados y sus integrantes.');
+  z.audienceIds=z.audienceGroupIds.length?audGroupScope(x,z.audienceGroupIds):actionLinkIds(x,'audienceIds',fd.getAll('audienceIds'));
   z.behaviorIds=actionLinkIds(x,'behaviorIds',fd.getAll('behaviorIds'));
  }
  delete z.mechanisms;
@@ -156,6 +160,7 @@ function addAction(e){
      return alert('Esta acción ya no está disponible. Vuelve a seleccionarla.');
    // Actualiza en el mismo registro y conserva estado, origen, medición, ID,
    // fechas de creación y vínculos utilizados por el análisis sistémico o la IA.
+   if(x.actions[i].activationSequence?.length&&JSON.stringify((x.actions[i].audienceGroupIds||[]).slice().sort())!==JSON.stringify((z.audienceGroupIds||[]).slice().sort()))return alert('Esta acción tiene activaciones vinculadas. Crea otra acción para modificar su alcance de grupos.');
    Object.assign(x.actions[i],z,{updatedAt:new Date().toISOString()});
  }else{
    x.actions.push({...z,status:'Pendiente'});

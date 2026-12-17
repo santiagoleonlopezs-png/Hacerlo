@@ -25,17 +25,18 @@ function lcUpdatePlacement(x,ref,changes){
 }
 function lcMomentName(x,n){return ddRows(lcData(x).moments).find(m=>Number(m.number)===n)?.name||'';}
 function lcScope(x,r,view){
+ if(view==='group')return ddGroupIds(r);
  const isAud=view==='audience',catalog=ddRows(isAud?x.audiences:x.behaviors).filter(v=>v.id!=null);
- const ids=isAud?ddAudienceIds(r):ddBehaviorIds(r);
+ const ids=isAud?ddRecordAudienceIds(x,r):ddBehaviorIds(r);
  if(ids.includes('__transversal__'))return catalog.length?catalog.map(v=>ddId(v.id)):['__transversal__'];
  return ids.length?ids:['__missing__'];
 }
 function lcModel(x,view='audience'){
- const catalog=ddRows(view==='audience'?x.audiences:x.behaviors).filter(v=>v.id!=null),groups=new Map(),occurrences=[];
+ const catalog=ddRows(view==='group'?audGroups(x):view==='audience'?x.audiences:x.behaviors).filter(v=>v.id!=null),groups=new Map(),occurrences=[];
  for(const [index,r] of ddRecords(x,'learning').entries()){
   const scope=[...new Set(lcScope(x,r,view))];
   ddRows(r.topics).forEach((topic,i)=>{
-   if(!String(topic).trim())return;
+   if(!String(topic).trim()||!scope.length)return;
    const ref=lcRef(r,topic),placement=lcPlace(x,ref),moment=lcNumber(placement.moment,i+1);
    const key=JSON.stringify([moment,lcTopicKey(topic),placement.separate?ref:'']);
    const o={ref,index,topic:String(topic),moment,scope,placement,record:r};occurrences.push(o);
@@ -111,7 +112,7 @@ function lcDetail(x,model,s){
  return '<section class="panel lc-detail"><div class="lc-detail-head"><div><small>Momento '+n.moment+(name?' · '+safe(name):'')+(n.routes.length>1?' · Tema compartido':'')+'</small><h3>'+safe(n.title)+'</h3></div><button class="secondary" type="button" onclick="lcCloseDetail()">Cerrar</button></div><div class="lc-tags">'+routeLabels.map(l=>'<span>'+safe(l)+'</span>').join('')+'</div>'+
  '<form class="lc-move-form" onsubmit="lcMoveStation(event)"><label>Mover al momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" required value="'+n.moment+'"></label><button class="secondary" type="submit">Mover tema'+(n.refs.length>1?' en todos sus diseños':'')+'</button></form>'+
  n.refs.map((o,i)=>{
- const r=o.record,p=o.placement,aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,ddBehaviorIds(r));
+ const r=o.record,p=o.placement,aud=ddAudienceTarget(x,r),beh=ddBehavior(x,ddBehaviorIds(r));
  return '<details class="lc-source" '+(n.refs.length===1||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+' <small>· '+safe(beh?.name||'Comportamiento no disponible')+'</small></span></summary><div class="lc-source-body">'+(r.gap?'<p class="dd-note">'+safe(r.gap)+'</p>':'')+
  '<div class="lc-source-buttons"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar diseño</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button>'+((n.refs.length>1||p.separate)?'<button class="secondary" type="button" onclick="lcToggleSeparate('+i+')">'+(p.separate?'Permitir cruces':'Separar tema')+'</button>':'')+'</div>'+ddActionUI(x,'learning',r,o.index,o.topic,p)+'</div></details>';
  }).join('')+'</section>';
@@ -122,7 +123,7 @@ function lcRender(x){
  const group=' class="lc-choice"';
  const button=(value,label,field)=>'<button type="button" aria-pressed="'+(s[field]===value)+'" onclick="lcSetView(\''+field+'\',\''+value+'\')">'+label+'</button>';
  const mini='<svg viewBox="0 0 '+layout.width+' '+layout.height+'" preserveAspectRatio="xMidYMid meet" data-lc-mini aria-hidden="true">'+lcPath(layout).map(p=>'<path d="'+p.d+'" fill="none" stroke="'+p.color+'" stroke-width="5"/>').join('')+layout.nodes.map(n=>'<rect x="'+(n.x-n.w/2)+'" y="'+(n.y-n.h/2)+'" width="'+n.w+'" height="'+n.h+'" rx="8" fill="#7095a1"/>').join('')+'<rect data-lc-mini-view fill="#42d6c51a" stroke="#42d6c5" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
- return '<section class="panel lc-panel"><div class="lc-heading"><div><h2>Líneas de aprendizaje</h2><p class="dd-note">'+model.nodes.length+' temas · '+model.routes.length+' líneas · '+model.count+' momentos</p></div><div'+group+' role="group" aria-label="Vista">'+button('audience','Por audiencia','view')+button('behavior','Por comportamiento','view')+'</div></div>'+
+ return '<section class="panel lc-panel"><div class="lc-heading"><div><h2>Líneas de aprendizaje</h2><p class="dd-note">'+model.nodes.length+' temas · '+model.routes.length+' líneas · '+model.count+' momentos</p></div><div'+group+' role="group" aria-label="Vista">'+button('audience','Por audiencia','view')+button('behavior','Por comportamiento','view')+((typeof audGroups==='function'&&audGroups(x).length)?button('group','Por grupo','view'):'')+'</div></div>'+
  '<div class="lc-toolbar"><div'+group+' role="group" aria-label="Orientación">'+button('horizontal','↔ Horizontal','orientation')+button('vertical','↕ Vertical','orientation')+'</div><div class="lc-tools">'+(s.route?'<button class="secondary" onclick="lcClearRoute()" type="button">Todas las líneas</button>':'')+'<button class="secondary" onclick="lcAddMoment()" type="button" '+(model.count>=LC_MAX_MOMENT?'disabled':'')+'>＋ Momento</button><button class="secondary" type="button" onclick="lcFit()" title="Ver toda la malla">Ver malla</button></div></div>'+
  (model.count?'<div class="lc-viewport" data-lc-viewport tabindex="0" aria-label="Malla curricular desplazable. Arrastra para recorrerla; usa las teclas de dirección para desplazarte.">'+lcDiagram(x,model,layout,s)+'<div class="lc-nav"><button type="button" class="secondary" onclick="lcZoom(.8)" aria-label="Alejar">−</button><span data-lc-zoom>100%</span><button type="button" class="secondary" onclick="lcZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-lc-minimap title="Navegar por la malla">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra un tema para moverlo</span><span><i></i> Tema compartido</span></div>':'<div class="lc-empty"><h3>Construye tu malla curricular</h3><p>Guarda los temas de un diseño para crear las líneas de aprendizaje.</p></div>')+
  '</section>'+lcDetail(x,model,s);

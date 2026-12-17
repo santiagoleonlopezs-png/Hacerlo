@@ -143,3 +143,16 @@ assert.match(style,/\.cac-extra-content/,'Opciones complementarias plegadas');
 
 assert.match(ctx.renderCentroActivacion({...x,actions:[]}),/Activa un comportamiento desde una acción existente/);
 console.log('Centro de activación OK: línea gráfica oscura, acciones sin prerrequisitos, secuencias opcionales y cero envíos involuntarios.');
+
+x.audienceGroupsV1=[{id:'g1',name:'Grupo 1',audienceId:'a1',personIds:['p1']},{id:'g2',name:'Grupo transversal',audienceId:'',personIds:['p1']}];
+const groupAction={...action,audienceGroupIds:['g1','g2']};
+const groupStep={...action,audienceIds:['a1'],contactIds:['p2'],manualEmail:'outside@example.com'};
+const gt=ctx.cacGroupTarget(x,groupAction,groupStep);
+assert.equal(gt.contacts.map(p=>p.id).join(','),'p1');
+ctx.FormData=class{constructor(f){this.f=f;}[Symbol.iterator](){return Object.entries(this.f.values)[Symbol.iterator]();}};
+const gd=ctx.cacDraft({values:{subject:'Mensaje',message:'Hola',manualEmail:'outside@example.com'},querySelectorAll:()=>[{value:'p2'}]},groupStep,{action:groupAction});
+assert.equal(gd.audienceIds.length,0);
+assert.equal(gd.contactIds.join(','),'p1');
+assert.equal(gd.manualEmail,'');
+assert.equal(calls.network,0);
+console.log('Activación grupal: solo integrantes, sin duplicados y sin envíos a audiencias completas.');

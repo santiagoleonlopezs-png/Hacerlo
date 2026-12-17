@@ -146,3 +146,26 @@ assert.throws(()=>context.ddMakeRecord(multi,'learning',{audienceId:'a1',behavio
 assert.throws(()=>context.ddMakeRecord(multi,'learning',{audienceId:'a1',behaviorIds:[]}),/iniciativa/);
 assert.match(context.ddBehaviorPicker(multi,['a1'],mr),/name="behaviorIds" value="b2" checked/);
 console.log('Comportamientos múltiples: selección, compatibilidad, transversal, acciones y edición conservadora OK.');
+
+// Grupos intra e interaudiencias: filtros, acciones y malla conservan un único alcance.
+vm.runInContext(read('src/core/personas-audiencias.js'),context);
+vm.runInContext(read('src/modules/diseno/malla-curricular.js'),context);
+const gx={id:'groups',audiences:x.audiences.slice(0,2),behaviors:x.behaviors.slice(0,2),actions:[],audiencePeople:[
+ {id:'p1',audienceId:'a1',email:'p1@test.co'},{id:'p2',audienceId:'a2',email:'p2@test.co'},{id:'p3',audienceId:'a1',email:'p3@test.co'}],
+ audienceGroupsV1:[{id:'g1',name:'Abastecimiento',audienceId:'a1',personIds:['p1']},{id:'g2',name:'Líderes transversales',audienceId:'',personIds:['p1','p2']}]};
+assert.throws(()=>context.audGroupChangeMembers(gx,'g1',['p2']),/no pertenecen/);
+assert.equal(context.audGroupPeople(gx,['g1','g2']).map(p=>p.id).join(','),'p1,p2');
+assert.equal(context.audGroupScope(gx,['g2']).join(','),'a1,a2');
+const gl=context.ddMakeRecord(gx,'learning',{audienceGroupIds:['g1','g2'],behaviorIds:['b2'],topics:'Tema'});
+assert.equal(gl.audienceGroupIds.join(','),'g1,g2');assert.equal(gl.audienceIds.join(','),'a1,a2');
+gx.learningDesignV1=[gl];
+assert.equal(context.lcModel(gx,'group').routes.map(r=>r.id).join(','),'g1,g2');
+assert.equal(context.lcModel(gx,'audience').routes.map(r=>r.id).join(','),'a1,a2');
+const gc=context.ddMakeRecord(gx,'communication',{audienceGroupIds:['g2'],behaviorIds:['b2'],topic:'Cambio',message:'Comunicado',biases:['framing']});
+const ga=context.ddBuildAction(gx,'communication',gc,{name:'Mensaje',channel:'Correo',actionMessage:'Comunicado'});
+assert.equal(ga.audienceGroupIds.join(','),'g2');
+assert.equal(ga.activationSequence[0].audienceIds.length,0,'Nunca envía a audiencia madre automáticamente');
+assert.equal(ga.activationSequence[0].audienceGroupIds.join(','),'g2');
+assert.match(context.ivActionMeta(gx,ga),/Grupo: Líderes transversales/);
+assert.throws(()=>context.ddMakeRecord(gx,'learning',{audienceGroupIds:['missing'],behaviorId:'b2'}),/grupos/);
+console.log('Grupos intra e interaudiencias: membresía, selección múltiple, malla y alcance seguro OK.');
