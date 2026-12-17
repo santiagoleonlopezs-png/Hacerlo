@@ -193,3 +193,22 @@ const other=context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceId
 assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g-missing']}),/audiencia o grupo/);
 assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceIds:['a2'],start:'2026-12-23',end:'2026-12-22'}),/fechas/);
 console.log('Duplicar actividad: audiencia/grupos, momento, fecha, copia independiente, estado limpio y reutilización OK.');
+
+// Reasignar una actividad, sin copiarla ni perder temas o sesiones hermanas.
+const reassign={id:'scope-move',audiences:gx.audiences,behaviors:gx.behaviors,audienceGroupsV1:gx.audienceGroupsV1,audiencePeople:gx.audiencePeople,actions:[]};
+const rr=context.ddMakeRecord(reassign,'learning',{audienceIds:['a1'],behaviorIds:['b2'],topics:'Tema'});reassign.learningDesignV1=[rr];
+const ra=context.ddBuildAction(reassign,'learning',rr,{name:'Actividad',learningTopic:'Tema'});
+reassign.actions.push(ra);context.lcUpdatePlacement(reassign,context.lcRef(rr,'Tema'),{moment:5});
+const newScope={audienceIds:['a1','a2'],audienceGroupIds:['g2'],behaviorIds:['b2']};
+assert.equal(context.ddLearningScopeMove(reassign,rr,ra,newScope,'Tema').updateRecord,true);
+const sibling=context.ddBuildAction(reassign,'learning',rr,{name:'Otra actividad',learningTopic:'Tema'});reassign.actions.push(sibling);
+const moved=context.ddLearningScopeMove(reassign,rr,ra,newScope,'Tema');assert.equal(moved.newRecord,true);assert.equal(moved.placement.moment,5);
+assert.equal(moved.record.audienceGroupIds.join(','),'g2');assert.equal(rr.audienceIds.join(','),'a1');assert.equal(reassign.actions.length,2);
+reassign.learningDesignV1.push(moved.record);context.lcUpdatePlacement(reassign,context.lcRef(moved.record,'Tema'),moved.placement);
+assert.equal(context.ddLearningScopeMove(reassign,rr,ra,newScope,'Tema').record.id,moved.record.id);
+const originalCurrent=context.current;context.current=()=>reassign;
+context.confirm=()=>false;context.ddDeleteLearningAction(0,ra.id,null);assert.equal(reassign.actions.length,2);
+context.confirm=()=>true;context.ddDeleteLearningAction(0,ra.id,null);
+assert.equal(reassign.actions.length,1);assert.equal(reassign.actions[0].id,sibling.id);assert.equal(reassign.learningDesignV1.length,2);
+context.current=originalCurrent;
+console.log('Reasignación de sesiones y eliminación confirmada: ID original, otros temas, malla y acciones conservados.');

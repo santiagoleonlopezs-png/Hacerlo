@@ -61,3 +61,20 @@
 .dd-learning-actions>li>.dd-button-row{flex-shrink:1}
 .dd-learning-actions>li>.dd-button-row button{white-space:normal}
 @media(max-width:600px){.dd-copy-dates{grid-template-columns:1fr}}
+
+/* Aprendizaje: el título y la audiencia tienen mayor jerarquía que los controles. */
+.dd-learning-actions>li{padding:9px 10px;gap:6px 10px;align-items:center}
+.dd-learning-action-main{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.dd-learning-action-main strong{font-size:14px;line-height:1.35;font-weight:600}
+.dd-learning-action-main small{font-size:11.5px;line-height:1.4;margin-top:2px}
+.dd-learning-actions>li>.dd-learning-action-tools{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px;margin:0}
+.dd-learning-actions>li>.dd-learning-action-tools button,.dd-learning-context-tools button,.dd-learning-record .dd-learning-context-tool{width:auto!important;min-width:0!important;min-height:28px!important;padding:4px 7px!important;font-size:11.5px!important;line-height:1.35!important;font-weight:500!important;border:1px solid transparent!important;border-radius:5px!important;background:transparent!important;box-shadow:none!important;white-space:nowrap}
+.dd-learning-actions>li>.dd-learning-action-tools button:hover,.dd-learning-context-tools button:hover,.dd-learning-record .dd-learning-context-tool:hover{background:#7796aa18!important;border-color:var(--hp-line,#294853)!important}
+.dd-learning-actions>li>.dd-learning-action-tools button:focus-visible,.dd-learning-context-tools button:focus-visible,.dd-learning-record .dd-learning-context-tool:focus-visible{outline:2px solid #42bcb0;outline-offset:1px}
+.dd-learning-actions>li>.dd-learning-action-tools .dd-learning-delete{color:var(--hp-danger,#dc737d)!important}
+.dd-learning-list .dd-heading h3{font-size:13px;margin:0}
+.dd-learning-list .dd-heading>span{font-size:11px}
+.dd-learning-record>summary strong{font-size:14px;overflow-wrap:anywhere}
+.dd-learning-record>summary small,.lc-source>summary{font-size:11.5px;font-weight:400;color:var(--hp-muted,#a9c0cb)}
+.dd-learning-record>summary>span:first-child{min-width:0}
+@media(max-width:720px){.dd-learning-actions>li>.dd-learning-action-tools{justify-content:flex-start}.dd-learning-actions>li>.dd-learning-action-tools button,.dd-learning-context-tools button,.dd-learning-record .dd-learning-context-tool{min-height:36px!important;padding:6px 8px!important}}

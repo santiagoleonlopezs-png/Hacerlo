@@ -119,6 +119,34 @@ async function checkDrafts(){
  assert.equal(copy.start,'2026-12-23');assert.equal(copy.status,'Pendiente');assert.equal(JSON.stringify(x.actions[2]),oldAction);
  assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),JSON.stringify(x.actions[2].learningDesign.instructionalDesignV1));
  assert.equal(w.lcModel(x,'group').routes[0].id,'grupo-copia');
+ // Cambiar el destino de la misma sesión sin crear otra acción; conservar las otras sesiones.
+ const copiedId=copy.id,copiedPlan=JSON.stringify(copy.learningDesign.instructionalDesignV1),sourceRecord=x.learningDesignV1.find(r=>r.id===copy.designOrigin.id);
+ w.ddEdit('learning',x.learningDesignV1.indexOf(sourceRecord));
+ const reassignRow=q('#dd-editor .dd-learning-actions > li');
+ reassignRow.querySelector('button[onclick^="ddOpenLearningAction"]').click();
+ session=q('#dd-editor .dd-learning-action-editor form');
+ assert.ok(session.querySelector('[name="audienceGroupIds"][value="grupo-copia"]').checked);
+ session.querySelector('[name="audienceIds"][value="a1"]').click();
+ session.querySelector('[name="audienceIds"][value="a2"]').click();submit(session);
+ assert.equal(x.actions.length,6);assert.equal(copy.id,copiedId);assert.equal(copy.audienceGroupIds.length,0);assert.equal(copy.audienceIds.join(','),'a1,a2');
+ assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),copiedPlan);assert.equal(JSON.stringify(x.actions[2]),oldAction);
+ assert.equal(sourceRecord.audienceIds.join(','),'a1,a2','La malla acompaña el cambio de audiencia');
+ // Cambiar una sesión de un diseño compartido no altera el resto de las acciones.
+ w.ddEdit('learning',0);
+ const reassignOriginal=Array.from(q('#dd-editor .dd-learning-actions').children).find(li=>li.querySelector('strong').textContent==='Sesión de líderes');
+ reassignOriginal.querySelector('button[onclick^="ddOpenLearningAction"]').click();
+ session=q('#dd-editor .dd-learning-action-editor form');session.querySelector('[name="audienceGroupIds"][value="grupo-copia"]').click();submit(session);
+ assert.equal(x.actions.length,6);assert.equal(action.id,actionId);assert.equal(action.audienceGroupIds.join(','),'grupo-copia');assert.equal(action.audienceIds.join(','),'a2');
+ assert.notEqual(action.designOrigin.id,x.actions[3].designOrigin.id);assert.equal(x.actions[3].name,'Otra sesión');
+ assert.equal(w.lcModel(x,'group').routes[0].id,'grupo-copia');
+ // Eliminar es explícito, cancelable, y no elimina temas ni las sesiones restantes.
+ w.ddEdit('learning',x.learningDesignV1.indexOf(sourceRecord));
+ const remove=q('#dd-editor .dd-learning-actions button[onclick^="ddDeleteLearningAction"]');
+ assert.ok(remove);assert.equal(remove.textContent,'Eliminar');
+ w.confirm=()=>false;remove.click();assert.equal(x.actions.length,6);
+ w.confirm=()=>true;remove.click();assert.equal(x.actions.length,5);assert.ok(!x.actions.some(a=>a.id===copiedId));assert.ok(x.actions.some(a=>a.id===actionId));
+ assert.ok(x.learningDesignV1.includes(sourceRecord));assert.ok(sourceRecord.topics.includes('Escucha activa'));
+
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});

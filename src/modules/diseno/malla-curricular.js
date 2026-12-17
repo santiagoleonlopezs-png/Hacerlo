@@ -112,9 +112,9 @@ function lcDetail(x,model,s){
  return '<section class="panel lc-detail"><div class="lc-detail-head"><div><small>Momento '+n.moment+(name?' · '+safe(name):'')+(n.routes.length>1?' · Tema compartido':'')+'</small><h3>'+safe(n.title)+'</h3></div><button class="secondary" type="button" onclick="lcCloseDetail()">Cerrar</button></div><div class="lc-tags">'+routeLabels.map(l=>'<span>'+safe(l)+'</span>').join('')+'</div>'+
  '<form class="lc-move-form" onsubmit="lcMoveStation(event)"><label>Mover al momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" required value="'+n.moment+'"></label><button class="secondary" type="submit">Mover tema'+(n.refs.length>1?' en todos sus diseños':'')+'</button></form>'+
  n.refs.map((o,i)=>{
- const r=o.record,p=o.placement,aud=ddAudienceTarget(x,r),beh=ddBehavior(x,ddBehaviorIds(r));
- return '<details class="lc-source" '+(n.refs.length===1||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+' <small>· '+safe(beh?.name||'Comportamiento no disponible')+'</small></span></summary><div class="lc-source-body">'+(r.gap?'<p class="dd-note">'+safe(r.gap)+'</p>':'')+
- '<div class="lc-source-buttons"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar diseño</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button>'+((n.refs.length>1||p.separate)?'<button class="secondary" type="button" onclick="lcToggleSeparate('+i+')">'+(p.separate?'Permitir cruces':'Separar tema')+'</button>':'')+'</div>'+ddActionUI(x,'learning',r,o.index,o.topic,p)+'</div></details>';
+ const r=o.record,p=o.placement,aud=ddAudienceTarget(x,r),learningUI=ddState(x,'learning');
+ return '<details class="lc-source" '+(n.refs.length===1||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+'</span></summary><div class="lc-source-body">'+
+ '<div class="lc-source-buttons dd-learning-context-tools"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar enfoque</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button>'+((n.refs.length>1||p.separate)?'<button class="secondary" type="button" onclick="lcToggleSeparate('+i+')">'+(p.separate?'Permitir cruces':'Separar tema')+'</button>':'')+'</div>'+(learningUI.edit===ddId(r.id)||learningUI.legacyOpen&&learningUI.openId===ddId(r.id)?'':ddActionUI(x,'learning',r,o.index,o.topic,p))+'</div></details>';
  }).join('')+'</section>';
 }
 function lcRender(x){
@@ -130,7 +130,7 @@ function lcRender(x){
 }
 function lcOK(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
 function lcSetView(field,value){const s=lcState(current());if(s[field]===value||!lcOK())return;s[field]=value;s.camera=null;s.route=null;render();}
-function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;const design=ddState(x,'learning');design.legacyOpen=false;design.edit=null;design.editor=false;design.learningEditKey=null;design.learningCopyKey=null;s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
 function lcChooseMoment(n){if(!lcOK())return;const s=lcState(current());s.moment=n;s.node=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
 function lcChooseRoute(i){const x=current(),s=lcState(x),r=lcModel(x,s.view).routes[i];if(!r||!lcOK())return;s.route=s.route===r.id?null:r.id;render();}
 function lcClearRoute(){if(!lcOK())return;lcState(current()).route=null;render();}
