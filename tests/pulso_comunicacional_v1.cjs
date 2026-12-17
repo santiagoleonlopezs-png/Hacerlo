@@ -46,6 +46,15 @@ assert.equal(m.count,4);assert.equal(m.moments[3].diagnostics.length,1);
 assert.equal(m.moments[1].diagnostics.length,1);
 const html=ctx.cpRender(x);assert.match(html,/Pulso del cambio/);assert.match(html,/Encuesta de diagnóstico/);assert.match(html,/data-cp-viewport/);assert.match(html,/Vincular encuesta/);
 assert.doesNotMatch(html,/NaN/);assert.match(html,/\+100 Positiva/);assert.match(html,/−100 Negativa/);assert.doesNotMatch(html,/±2|−2 Negativa/);
+// The chart uses the real action name (not the count as a peak label), and labels
+// each diagnostic point with its actual score and survey title, including its wave.
+assert.match(html, /class="cp-action"[^>]+><i aria-hidden="true"><\/i><span>Lanzamiento<\/span>/);
+assert.match(html, /class="cp-survey-label"[^>]*><strong>\+100<\/strong><small>SENTIR en la conciencia · Antes<\/small>/);
+assert.match(html, /title="SENTIR en la conciencia · ¿Cómo te sientes\? · Después · \+100 puntos · n=1"/);
+assert.doesNotMatch(html, /font-size="12" fill="currentColor" text-anchor="middle">[0-9]+<\/text>/);
+assert.equal(ctx.cpScoreLabel(0),'0');assert.equal(ctx.cpScoreLabel(-50),'-50');assert.equal(ctx.cpScoreLabel(12.34),'+12,3');
+const lay=ctx.cpChartLayout({rows:[a,b],diagnostics:[{mean:100},{mean:100},{mean:null}]});
+assert.equal(lay.measured.length,2);assert.ok(lay.size>=lay.actionWidth+300);
 const detail=ctx.cpDetail(x,a,0);assert.match(detail,/2 respuestas/);assert.match(detail,/Enlaces de valoración/);assert.match(detail,/Crear encuesta de emocionalidad/);
 ctx.cpUnlinkDiagnostic(x.communicationPulseV1.diagnosticLinks[0].id);assert.equal(JSON.stringify(x.surveys),original);assert.equal(x.communicationPulseV1.diagnosticLinks.length,1);
 const edge=fs.readFileSync('supabase/functions/hacerlo-activation-email/index.ts','utf8');

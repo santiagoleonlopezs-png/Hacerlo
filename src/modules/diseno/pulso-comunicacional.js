@@ -77,25 +77,31 @@ function cpModel(x,state=cpState(x)){
 }
 function cpChannelColor(model,channel){return CP_CHANNEL_COLORS[Math.max(0,model.channels.indexOf(channel))%CP_CHANNEL_COLORS.length];}
 function cpDateLabel(date){return date?date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(0,4):'';}
-function cpValence(v){
- if(v==null||!Number.isFinite(v))return 'Sin respuestas';
+function cpScoreLabel(v){
+ if(v==null||!Number.isFinite(v))return '';
  const n=Math.round(v*10)/10;
- return (n>0?'+':'')+n.toLocaleString('es-CO',{maximumFractionDigits:1})+' puntos';
+ return (n>0?'+':'')+n.toLocaleString('es-CO',{maximumFractionDigits:1});
+}
+function cpValence(v){const score=cpScoreLabel(v);return score?score+' puntos':'Sin respuestas';}
+// Keep labels in separate horizontal slots: a measurement may coincide in value
+// with another survey or a communication reaction without covering either.
+function cpChartLayout(m){
+ const measured=m.diagnostics.filter(d=>d.mean!=null&&Number.isFinite(d.mean)),actionWidth=m.rows.length?Math.max(170,m.rows.length*132+24):0;
+ return {measured,actionWidth,size:Math.max(170,actionWidth+measured.length*150+(measured.length?16:0))};
 }
 function cpChart(x,model,s){
- const list=model.moments,width=Math.max(560,94+list.reduce((sum,m)=>sum+Math.max(170,m.rows.length*70+44),0)),height=365,base=155,high=85,max=Math.max(1,...list.map(m=>m.rows.length)),emotionCenter=263,emotionScale=44/100;
- let left=86,segments=[],controls=[],emotions=[],stageData=[],prev=null;
- for(const m of list){
-  const size=Math.max(170,m.rows.length*70+44),cx=left+size/2,k=m.rows.length,top=base-k/max*high;
+ const list=model.moments,layouts=list.map(cpChartLayout),width=Math.max(560,110+layouts.reduce((sum,m)=>sum+m.size,0)),height=365,base=155,high=85,max=Math.max(1,...list.map(m=>m.rows.length)),emotionCenter=263,emotionScale=44/100;
+ let left=102,segments=[],controls=[],emotions=[],stageData=[],prev=null;
+ for(const [mi,m] of list.entries()){
+  const {size,measured,actionWidth}=layouts[mi],k=m.rows.length,cx=left+(actionWidth||size)/2,top=base-k/max*high;
   const label=m.number?'Momento '+m.number:'Sin momento',title=m.name||label;
   controls.push('<button type="button" class="cp-moment" style="left:'+left+'px;width:'+size+'px" title="'+safe(title)+'" '+(m.number?'onclick="cpChooseMoment('+m.number+')"':'disabled')+'><span>'+safe(label)+'</span>'+(m.name&&m.number?'<small>'+safe(m.name)+'</small>':m.date?'<small>'+cpDateLabel(m.date)+'</small>':'')+'</button>');
   if(k)segments.push('<path d="M '+(left+5)+' '+base+' H '+(cx-22)+' L '+(cx-12)+' '+(base-7)+' L '+(cx-6)+' '+base+' L '+cx+' '+top+' L '+(cx+7)+' '+(base+12)+' L '+(cx+15)+' '+base+' H '+(left+size-5)+'" fill="none" stroke="#42d6c5" stroke-width="2.5" stroke-linejoin="round"/>');
   else segments.push('<line x1="'+(left+5)+'" y1="'+base+'" x2="'+(left+size-5)+'" y2="'+base+'" stroke="#42d6c5" opacity=".45" stroke-dasharray="4 5"/>');
   stageData.push('<line x1="'+left+'" x2="'+left+'" y1="42" y2="327" stroke="currentColor" opacity=".07" stroke-dasharray="3 5"/>');
-  if(k)stageData.push('<text x="'+cx+'" y="'+Math.max(50,top-9)+'" font-size="12" fill="currentColor" text-anchor="middle">'+k+'</text>');
   m.rows.forEach((r,i)=>{
-   const px=left+size/2+(i-(k-1)/2)*70,color=cpChannelColor(model,r.channel),stats=r.stats,tip=[r.action.name,r.channel,ddPlanStatus(r.action),stats.n?stats.n+' valoraciones · '+cpValence(stats.mean):'Sin valoraciones'].filter(Boolean).join(' · ');
-   controls.push('<button type="button" class="cp-action" style="left:'+(px-32)+'px;top:168px;--cp-color:'+color+'" onclick="ddOpenCommunicationRow('+r.index+')" title="'+safe(tip)+'"><i></i><span>'+safe(String(r.action.name||'Comunicación').slice(0,31))+'</span></button>');
+   const px=cx+(i-(k-1)/2)*132,color=cpChannelColor(model,r.channel),stats=r.stats,name=String(r.action.name||'Comunicación'),tip=[name,r.channel,ddPlanStatus(r.action),stats.n?stats.n+' valoraciones · '+cpValence(stats.mean):'Sin valoraciones'].filter(Boolean).join(' · ');
+   controls.push('<button type="button" class="cp-action" style="left:'+(px-64)+'px;top:'+(top-29)+'px;--cp-color:'+color+'" onclick="ddOpenCommunicationRow('+r.index+')" title="'+safe(tip)+'" aria-label="'+safe(tip)+'"><i aria-hidden="true"></i><span>'+safe(name)+'</span></button>');
    if(stats.n){const py=emotionCenter-stats.mean*emotionScale;emotions.push('<circle cx="'+px+'" cy="'+py+'" r="3.5" fill="'+color+'" opacity=".85"><title>'+safe(r.action.name+' · '+cpValence(stats.mean)+' · n='+stats.n)+'</title></circle>');}
   });
   if(!m.number)prev=null;
@@ -103,9 +109,10 @@ function cpChart(x,model,s){
    if(prev)emotions.unshift('<path d="M '+prev.x+' '+prev.y+' C '+(prev.x+cx)/2+' '+prev.y+' '+(prev.x+cx)/2+' '+y+' '+cx+' '+y+'" fill="none" stroke="#bba0f3" stroke-width="2.5"/>');
    emotions.push('<circle cx="'+cx+'" cy="'+y+'" r="6" fill="#bba0f3" stroke="#102d39" stroke-width="1.5"><title>'+safe(label+' · '+cpValence(m.stats.mean)+' · n='+m.stats.n)+'</title></circle><text x="'+cx+'" y="'+(y-10)+'" fill="#bba0f3" font-size="10" text-anchor="middle">n='+m.stats.n+'</text>');prev={x:cx,y};
   }else{prev=null;}
-  m.diagnostics.forEach((d,i)=>{
-   if(d.mean==null)return;const px=cx+(i-(m.diagnostics.length-1)/2)*18,py=emotionCenter-d.mean*emotionScale;
-   emotions.push('<path d="M '+px+' '+(py-6)+' L '+(px+6)+' '+py+' L '+px+' '+(py+6)+' L '+(px-6)+' '+py+' Z" fill="#f2c078" stroke="#102d39" stroke-width="1.2"><title>'+safe(d.label+' · '+cpValence(d.mean)+' · n='+d.n)+'</title></path>');
+  measured.forEach((d,i)=>{
+   const px=left+actionWidth+i*150+16,py=emotionCenter-d.mean*emotionScale,tip=d.label+' · '+cpValence(d.mean)+' · n='+d.n;
+   emotions.push('<path d="M '+px+' '+(py-6)+' L '+(px+6)+' '+py+' L '+px+' '+(py+6)+' L '+(px-6)+' '+py+' Z" fill="#f2c078" stroke="#102d39" stroke-width="1.2"><title>'+safe(tip)+'</title></path>');
+   controls.push('<span class="cp-survey-label" style="left:'+(px+11)+'px;top:'+(py-9)+'px" tabindex="0" title="'+safe(tip)+'" aria-label="'+safe(tip)+'"><strong>'+safe(cpScoreLabel(d.mean))+'</strong><small>'+safe(d.surveyName+(d.wave?' · '+d.wave:''))+'</small></span>');
   });
   left+=size;
  }
@@ -123,7 +130,7 @@ function cpRender(x){
  '<div class="cp-filters"><select aria-label="Audiencia" onchange="cpFilter(\'audience\',this.value)">'+cpOption(aud,s.audience,'Todas las audiencias')+'</select><select aria-label="Comportamiento" onchange="cpFilter(\'behavior\',this.value)">'+cpOption(beh,s.behavior,'Todos los comportamientos')+'</select><select aria-label="Canal" onchange="cpFilter(\'channel\',this.value)">'+cpOption(model.channels.map(c=>({id:c,name:c})),s.channel,'Todos los canales')+'</select></div>'+
  '<div class="cp-heading cp-chart-head"><span><i class="cp-line"></i> Cantidad de acciones <i class="cp-line cp-emotion"></i> Reacción del comunicado (−100 a +100) <i class="cp-diagnostic-mark"></i> Encuesta de diagnóstico</span><div class="cp-tools"><button type="button" class="secondary" onclick="cpZoom(.8)" aria-label="Alejar">−</button><button type="button" class="secondary" onclick="cpZoom(1.25)" aria-label="Acercar">+</button><button type="button" class="secondary" onclick="cpFit()">Ver pulso</button><button type="button" class="secondary" onclick="cpAddMoment()" '+(model.count>=CP_MAX_MOMENT?'disabled':'')+'>＋ Momento</button></div></div>'+
  (model.moments.length?cpChart(x,model,s):'<div class="cp-empty">Crea acciones de comunicación para comenzar a visualizar su ritmo.</div>')+
- '<div class="cp-legend">'+model.channels.map(c=>'<span><i style="background:'+cpChannelColor(model,c)+'"></i>'+safe(c)+'</span>').join('')+'</div><p class="dd-note">Los picos cuentan acciones; la línea representa reacciones directas. Los rombos corresponden a encuestas de diagnóstico vinculadas. Arrastra o desplaza el lienzo para recorrer los momentos.</p>'+
+ '<div class="cp-legend">'+model.channels.map(c=>'<span><i style="background:'+cpChannelColor(model,c)+'"></i>'+safe(c)+'</span>').join('')+'</div><p class="dd-note">La altura de los picos indica cuántas acciones hubo. La línea muestra reacciones directas; los rombos, el resultado de las encuestas vinculadas. Pasa el cursor sobre las etiquetas para ver el detalle.</p>'+
  (s.error?'<p class="notice" role="status">'+safe(s.error)+'</p>':'')+
  cpDiagnosticUI(x,null)+(s.moment!==null?'<form class="cp-moment-form" onsubmit="cpSaveMoment(event,'+s.moment+')"><label>Momento '+s.moment+' · Nombre opcional<input name="momentName" maxlength="80" value="'+safe(cpMomentName(x,s.moment))+'"></label><button type="submit" class="primary">Guardar</button><button type="button" class="secondary" onclick="cpCloseMoment()">Cancelar</button></form>':'')+'</section>';
 }
@@ -245,7 +252,8 @@ function cpDiagnosticPoints(x,state,all,number){
   const survey=cpSurveys(x).find(s=>ddId(s.id)===link.surveyId),q=survey?.questions.find(v=>v.id===link.questionId&&v.type==='scale');
   if(!survey||!q||!(q.max>q.min))continue;
   const values=cpSurveyRows(survey,state).filter(r=>(!state.audience||ddId(r.audienceId)===state.audience)&&(!link.wave||String(r.wave||survey.wave||'')===link.wave)).map(r=>r.answers?.[q.id]).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=q.min&&v<=q.max).map(v=>cpEmotionScore(v,q.min,q.max,link.reverse));
-  result.push({id:link.id,label:survey.title+' · '+q.label+(link.wave?' · '+link.wave:''),n:values.length,mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null});
+  const surveyName=String(survey.title||'Encuesta de diagnóstico');
+  result.push({id:link.id,surveyName,wave:link.wave||'',label:surveyName+' · '+q.label+(link.wave?' · '+link.wave:''),n:values.length,mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null});
  }
  return result;
 }
