@@ -233,6 +233,22 @@ Deno.serve(async(request:Request)=>{
   contacts:contactNames,manual_count:manualEmail?1:0,
   note:'Destinatarios únicos verificados. Cada persona recibirá un correo privado.'});
  if(Number(body?.expected_count)!==count)return json({error:'La cantidad de destinatarios cambió. Revisa la vista previa antes de enviar.'},409);
+ // No aceptar URLs arbitrarias del navegador: resolver el enlace desde la publicación
+ // autorizada de esta misma organización, iniciativa, acción y versión.
+ let pulseUrl='';
+ if(body?.pulse_publication_id){
+  const pid=text(body.pulse_publication_id,60);
+  if(kind!=='comunicacion'||!uuid.test(pid)||!sequenceId||!action?.id)return json({error:'Enlace de valoración inválido.'},400);
+  const {data:publication,error:pulseError}=await caller.from('ee_publications')
+   .select('id,token,active,survey_local_id,snapshot').eq('id',pid).eq('initiative_id',initiative.id)
+   .eq('organization_id',initiative.organization_id).eq('active',true).maybeSingle();
+  const pulse=publication?.snapshot?.communicationPulseV1;
+  if(pulseError||!publication||pulse?.actionId!==String(action.id)||pulse?.versionId!==sequenceId||
+     publication.survey_local_id!=='pulse:v1:'+String(action.id)+':'+sequenceId||!uuid.test(String(publication.token))||
+     publication.snapshot?.anonymous!==true)
+   return json({error:'No se pudo comprobar el enlace de valoración de este comunicado. No se envió ningún correo.'},422);
+  pulseUrl='https://app.hacerlofc.com/responder.html?t='+encodeURIComponent(String(publication.token));
+ }
  const resendKey=await activationResendKey();
  const from=activationSender;
  // Mantener las respuestas en el buzón comercial, aunque el remitente use un subdominio.
@@ -275,12 +291,14 @@ Deno.serve(async(request:Request)=>{
   .replace(/\{\{nombre\}\}/g,name).replace(/\{\{intervencion\}\}/g,text(action?.name,150));
  const contentFor=(name:string)=>{
   const individualSubject=personalize(subject,name),individualMessage=personalize(message,name),individualCta=personalize(cta,name);
-  const textBody=individualMessage+(individualCta?'\n\nAcción esperada: '+individualCta:'');
+  const textBody=individualMessage+(individualCta?'\n\nAcción esperada: '+individualCta:'')+
+   (pulseUrl?'\n\nTu opinión cuenta. ¿Cómo te sentiste con esta comunicación? Valórala de forma voluntaria: '+pulseUrl:'');
   const html='<div style="font:16px/1.65 Arial,sans-serif;max-width:640px;margin:auto;color:#193047">'+
    '<div style="font-weight:bold;font-size:13px;letter-spacing:1px;color:#176d68">HACERLO · ACTIVACIÓN CONDUCTUAL</div>'+
    '<h1 style="font-size:22px;line-height:1.3">'+escapeHtml(individualSubject)+'</h1>'+
    '<div style="white-space:pre-line">'+escapeHtml(individualMessage)+'</div>'+
    (individualCta?'<p style="padding:14px 16px;background:#f0f7f5;border-radius:10px"><strong>Acción esperada</strong><br>'+escapeHtml(individualCta)+'</p>':'')+
+   (pulseUrl?'<div style="margin-top:22px;padding:16px;background:#eef8f6;border-radius:10px"><strong>Tu opinión cuenta</strong><p style="margin:6px 0 12px">¿Cómo te sentiste con esta comunicación? Tu respuesta es voluntaria y no solicita nombre ni correo.</p><a href="'+escapeHtml(pulseUrl)+'" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#176d68;color:#ffffff;text-decoration:none;font-weight:bold">Valorar comunicación</a></div>':'')+
    '<p style="font-size:12px;color:#687781">Enviado desde HACERLO · Fábrica del Comportamiento</p></div>';
   return {subject:individualSubject,html,text:textBody};
  };

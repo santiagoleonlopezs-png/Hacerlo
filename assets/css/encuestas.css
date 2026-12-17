@@ -532,3 +532,12 @@
 
 /* Resultados agregados por segmentos */
 .ee-segment-results-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.ee-segment-results-controls label,.ee-segment-results-controls select{min-width:0;width:100%}.ee-segment-results-scroll{overflow-x:auto;margin:12px 0}.ee-segment-results-scroll td small{display:block;font-size:11px;margin-top:3px}.ee-segment-results-scroll th:not(:first-child),.ee-segment-results-scroll td:not(:first-child){text-align:right}.ee-segment-results-scroll td:first-child{min-width:160px}@media(max-width:580px){.ee-segment-results-controls{grid-template-columns:1fr}}
+
+/* Microvaloración emocional: no modifica los demás instrumentos. */
+.ee-pulse-faces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 18px}
+.ee-pulse-faces label{position:relative;display:block;cursor:pointer;margin:0!important}
+.ee-pulse-faces input{position:absolute;opacity:0;width:1px;height:1px}
+.ee-pulse-faces label>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #86a5ab70;background:#102d3915;border-radius:12px;padding:10px 3px;min-height:90px;text-align:center}
+.ee-pulse-faces b{font-size:29px;line-height:1.2;font-weight:400}.ee-pulse-faces small{font-size:11px;line-height:1.25}
+.ee-pulse-faces input:checked+span,.ee-pulse-faces input:focus-visible+span{outline:2px solid #19a99a;border-color:#19a99a;background:#19a99a22}
+@media(max-width:390px){.ee-pulse-faces{gap:3px}.ee-pulse-faces b{font-size:24px}.ee-pulse-faces small{font-size:10px}}

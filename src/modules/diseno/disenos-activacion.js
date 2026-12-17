@@ -331,12 +331,13 @@ function ddCommunicationPlan(x){
  const row=rows.find(r=>r.index===state.openPlanIndex);
  if(row)return ddCommunicationDetail(x,row,state.external);
  const pending=rows.filter(r=>ddPlanStatus(r.action)==='Pendiente de comunicar').length;
- return '<section class="panel dd-plan"><div class="dd-heading"><h2>Acciones de comunicación</h2><span>'+rows.length+' en el plan de cambio · '+pending+' pendientes</span></div>'+
+ const pulse=typeof cpRender==='function';
+ return (pulse?'<div id="cp-board">'+cpRender(x)+'</div><details class="panel cp-legacy"><summary>Lista de acciones ('+rows.length+' · '+pending+' pendientes)</summary>':'<section class="panel dd-plan"><div class="dd-heading"><h2>Acciones de comunicación</h2><span>'+rows.length+' en el plan de cambio · '+pending+' pendientes</span></div>')+
  (rows.length?rows.map(({action:a,index})=>{
   const aud=ddRows(a.audienceIds).map(id=>ddAudience(x,id)?.name).filter(Boolean).join(', ');
   return '<button type="button" class="dd-plan-row" onclick="ddOpenCommunicationRow('+index+')"><span><strong>'+safe(a.name||'Comunicación')+'</strong><small>'+safe([ddPlanChannel(a),aud,a.start||'Sin fecha'].filter(Boolean).join(' · '))+'</small></span><span>'+safe(ddPlanStatus(a))+' ›</span></button>';
  }).join(''):'<p class="dd-note">Crea un comunicado desde un diseño guardado en Mensajes y sesgos.</p>')+
- '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddSelectTab(\'messages\')">Ir a mensajes y sesgos</button></div></section>';
+ '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddSelectTab(\'messages\')">Ir a mensajes y sesgos</button></div>'+(pulse?'</details>':'</section>');
 }
 function ddMessagePreview(label,body){
  if(!body)return '';
@@ -383,7 +384,7 @@ function ddCommunicationDetail(x,{action:a,index},external){
   history=(step.body!==original?ddMessagePreview(step.status==='draft'?'Borrador actual':'Mensaje de la solicitud',step.body):'')+ddActivationButton(index,i,step);
  }else if(email)history='<button type="button" class="secondary" onclick="ddOpenActivation('+index+')">Preparar correo en Activación</button>';
  return head+ddMessagePreview('Mensaje planificado',original)+
- (manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+history+
+ (manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+history+(typeof cpDetail==='function'?'<div id="cp-feedback-box" data-action-index="'+index+'">'+cpDetail(x,a,index)+'</div>':'')+
  '<details class="dd-more-action"><summary>Más opciones</summary>'+ddMessagePreview('Contexto de la acción',info)+
  '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en Intervenciones ↗</button></div></details></section>';
 }

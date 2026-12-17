@@ -123,6 +123,7 @@ function cacDraft(form,step,row){
  const kind=String(d.kind||step.kind);
  const mechanisms=actionMechanisms(row.action);
  return {title,body,cta,audienceIds,contactIds,manualEmail,manualName,kind:mechanisms.includes(kind)?kind:step.kind,
+  pulseFeedback:d.pulseFeedback==='on',
   scheduledFor:d.scheduledFor?new Date(d.scheduledFor).toISOString():'',
   stage:String(d.stage||step.stage)};
 }
@@ -147,7 +148,7 @@ function cacDuplicateForAudience(){
  if(!cacKeepVisibleDraft())return;
  const copy={...cacEnsureNew(row.action,draft.stage,draft.kind),...draft,
   id:crypto.randomUUID(),standalone:true,status:'draft',
-  audienceIds:[],contactIds:[],manualEmail:'',manualName:'',scheduledFor:'',requestKey:'',logId:'',acceptedCount:0,failedCount:0,
+  audienceIds:[],contactIds:[],manualEmail:'',manualName:'',scheduledFor:'',requestKey:'',logId:'',pulsePublicationId:'',acceptedCount:0,failedCount:0,
   createdAt:new Date().toISOString()};
  row.action.activationSequence=[...cacSteps(row.action),copy];
  cacStepId=copy.id;cacEditorOpen=true;
@@ -175,6 +176,7 @@ function cacPreview(){
   '<h3>'+esc(personalize(val('subject')||'Asunto del correo'))+'</h3>'+
   '<div class="cac-preview-message">'+esc(personalize(val('message')||'Aquí aparecerá el contenido que recibirá el destinatario.')).replace(/\n/g,'<br>')+'</div>'+
   (val('cta')?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+esc(personalize(val('cta')))+'</p>':'')+
+  (form.querySelector('input[name="pulseFeedback"]')?.checked?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+
   '<small>La vista previa no envía mensajes.</small>';
 }
 // Copiloto opcional: propone asunto, mensaje y acción. Nunca activa un envío.
@@ -491,6 +493,7 @@ async function cacActivateStep(){
   const confirmation='Intervención: '+row.action.name+'\nPropósito: '+cacStage(draft.stage).label+
    '\nDestinatarios: '+names+'\nDirecciones únicas: '+n+'\n'+
    (scheduled?'Programación: '+scheduled.toLocaleString('es-CO'):'Envío: ahora')+
+   (draft.kind==='comunicacion'&&draft.pulseFeedback?'\nValoración emocional: se incluirá un enlace voluntario al final.':'')+
    '\n\n¿Confirmas el envío de este mensaje desde HACERLO?';
   cacActionFeedback('Se validaron '+n+' destinatario(s). Falta tu confirmación para activar.','info');
   if(!confirm(confirmation)){
@@ -514,6 +517,12 @@ async function cacActivateStep(){
     save();
    }
   }
+  if(draft.kind==='comunicacion'&&draft.pulseFeedback){
+   if(typeof cpEnsurePublication!=='function')throw Error('No está disponible el enlace de valoración. Recarga la plataforma.');
+   if(current()!==x||x.actions?.[row.index]!==row.action)throw Error('Cambió la iniciativa o la acción; vuelve a revisar el envío.');
+   const publication=await cpEnsurePublication(x,row.action,step.id,draft.audienceIds);
+   payload.pulse_publication_id=publication.id;step.pulsePublicationId=publication.id;save();
+  }else delete step.pulsePublicationId;
   // Reutilizar el identificador ante fallos inciertos evita envíos duplicados.
   const key=step.requestKey||crypto.randomUUID();
   step.requestKey=key;save();
@@ -673,6 +682,7 @@ function cacStepEditor(x,row,step){
    field('Mensaje','<textarea name="message" maxlength="2400" rows="6" required '+(immutable?'readonly':'')+
     ' placeholder="Un mensaje sencillo, directo y útil.">'+cacSafe(step.body||'')+'</textarea>')+
    field('Acción esperada o refuerzo','<textarea name="cta" maxlength="450" rows="2" '+(immutable?'readonly':'')+'>'+cacSafe(step.cta||'')+'</textarea>')+
+   (step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'?(immutable?(step.pulsePublicationId?'<p class="cac-inline-help">Incluye enlace de valoración emocional.</p>':''):'<label class="cac-check"><input type="checkbox" name="pulseFeedback" '+(step.pulseFeedback!==false?'checked':'')+'><span>Incluir valoración emocional al final del correo (voluntaria y sin nombre o correo).</span></label>'):'')+
   '</section>'+
   '<section class="cac-form-block cac-recipients-block"><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">02 · DESTINATARIOS</span><h4>¿A quién va dirigido?</h4>'+
@@ -717,7 +727,7 @@ function cacStepEditor(x,row,step){
    '<div class="cac-preview-paper" id="cac-preview"><div class="cac-preview-brand">✣ HACERLO <span>· ACTIVACIÓN CONDUCTUAL</span></div>'+
     '<h3>'+cacSafe(step.title||'Asunto del correo')+'</h3>'+
     '<div class="cac-preview-message">'+cacSafe(step.body||'Aquí aparecerá el mensaje.').replace(/\n/g,'<br>')+'</div>'+
-    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+'</div>'+
+    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+'</div>'+
    '<div class="cac-preview-check"><b>Chequeo conductual</b><p>¿Queda claro qué hacer, cuándo y por qué importa?</p></div>'+
    '</aside></div></section>';
 }

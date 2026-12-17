@@ -103,6 +103,7 @@ function eePage(x){
      '<details class="ee-instrument-options"><summary>Opciones del instrumento</summary>'+
        '<div class="ee-options-content"><div class="ee-options-actions">'+
          '<button class="secondary" type="button" onclick="eeClone()">Duplicar / nueva versión</button>'+ 
+         (typeof cpFromSurvey==='function'&&typeof cpSurveys==='function'&&cpSurveys(x).some(v=>v.id===s.id)?'<button class="secondary" type="button" onclick="cpFromSurvey()">Vincular al Pulso del cambio ↗</button>':'')+
           (!eeIsPriority(s)?'<button class="primary" type="button" onclick="eeChainCreateNext()">＋ Crear siguiente medición vinculada</button>':'')+ 
           (s.kind==='CNPS'&&!(s.questions||[]).some(q=>q.id==='voces_01')?'<button class="secondary" type="button" onclick="eeRestoreCnpsBank()">Cargar plantilla CNPS (10 preguntas)</button>':'')+
          '<button class="secondary" type="button" onclick="eeDeleteSurvey()">Eliminar encuesta</button>'+

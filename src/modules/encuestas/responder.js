@@ -6,6 +6,10 @@ let formDefinition,submitting=false;const token=new URLSearchParams(location.sea
 async function rpc(name,body){const res=await fetch(EE_PUBLIC_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:EE_PUBLIC_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw Error(data.message||'No se pudo conectar.');return data;}
 function responseControl(q){
  const attrs='name="'+esc(q.id)+'" '+(q.required?'required':'');
+ if(formDefinition?.communicationPulseV1&&q.id==='reaction'&&q.type==='choice'){
+  const faces=['😟','🙁','😐','🙂','😄'];
+  return '<div class="ee-pulse-faces" role="radiogroup" aria-label="'+esc(q.label)+'">'+q.options.map((o,i)=>'<label><input type="radio" name="'+esc(q.id)+'" value="'+esc(o)+'" '+(q.required?'required':'')+'><span><b aria-hidden="true">'+(faces[i]||'•')+'</b><small>'+esc(o)+'</small></span></label>').join('')+'</div>';
+ }
  if(q.type==='text')return '<textarea '+attrs+' maxlength="5000"></textarea>';
  if(['choice','knowledge'].includes(q.type))
   return '<div class="ee-choice-options" role="radiogroup" aria-label="'+esc(q.label)+'">'+
