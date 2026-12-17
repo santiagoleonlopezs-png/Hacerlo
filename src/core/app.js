@@ -289,6 +289,7 @@ function go(n){
   phase=HACERLO_PAGE_PHASE[n];expandedNavStep=phase;
  }
  if(n!=='Laboratorio'&&typeof labAdaptiveStopAudio==='function')labAdaptiveStopAudio();
+ if(n==='Diseño comunicacional'&&typeof ddResetCommunication==='function')ddResetCommunication();
  page=n;nav();render();
  setMobileNav(false,true);
  if(typeof hcxAfterNavigation==='function')hcxAfterNavigation();

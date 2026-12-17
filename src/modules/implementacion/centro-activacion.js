@@ -662,8 +662,8 @@ function cacStepEditor(x,row,step){
   '<div class="cac-compose-grid"><form id="cac-form" onsubmit="cacSaveStep(event)" oninput="cacPreview()">'+
   '<section class="cac-form-block cac-message-block"><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">01 · CONTENIDO</span><h4>'+(designed?'Mensaje del diseño comunicacional':'¿Qué necesitas comunicar?')+'</h4>'+
-   '<p>'+(designed?'El mensaje y la audiencia se tomaron del comunicado del plan. Esta pantalla prepara correos; para otro canal registra su realización en el plan.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
-   (designed?'<div class="cac-ai-assist"><div><strong>Vinculado al plan de comunicación</strong><small>'+cacSafe(typeof ddPlanChannel==='function'?ddPlanChannel(row.action):'Correo')+' · '+cacSafe(typeof ddDesignForAction==='function'?ddDesignForAction(x,row.action)?.topic||row.action.name:row.action.name)+'</small></div><button type="button" class="secondary" onclick="ddGoCommunication(\'plan\')">Ver plan ↗</button></div>':(immutable?'':'<div class="cac-ai-assist"><div><strong>✦ Crear una propuesta con IA</strong>'+
+   '<p>'+(designed?'El mensaje y la audiencia se tomaron del comunicado del plan. Esta pantalla prepara correos; para otro canal registra su realización en Acciones de comunicación.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
+   (designed?'<div class="cac-ai-assist"><div><strong>Acción de comunicación vinculada</strong><small>'+cacSafe(typeof ddPlanChannel==='function'?ddPlanChannel(row.action):'Correo')+' · '+cacSafe(typeof ddDesignForAction==='function'?ddDesignForAction(x,row.action)?.topic||row.action.name:row.action.name)+'</small></div><button type="button" class="secondary" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div>':(immutable?'':'<div class="cac-ai-assist"><div><strong>✦ Crear una propuesta con IA</strong>'+
     '<small>Considera la intervención y el diagnóstico. Puedes editar todo.</small></div>'+
     '<button id="cac-ai-create" type="button" class="secondary" onclick="cacAiSuggest()">✦ Redactar con IA</button></div>'+
     '<p class="cac-ai-state" id="cac-ai-state" role="status">'+cacSafe(cacAiNotice)+'</p>'+
@@ -830,6 +830,6 @@ function renderCentroActivacion(x){
   '</div></details>';
  return '<div class="cac-home cac-home-streamlined">'+title+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
-  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Plan de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones planificadas o registradas. Consulta lo pendiente y lo ejecutado.</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver plan ↗</button></div></section>':'')+content+technical+
+  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones planificadas o registradas. Consulta lo pendiente y lo ejecutado.</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+content+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';
 }

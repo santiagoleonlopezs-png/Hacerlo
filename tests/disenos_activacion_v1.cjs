@@ -39,12 +39,14 @@ assert.equal(x.actions[0].activationSequence[0].scheduledFor,'');
 assert.equal(x.actions[0].activationSequence[0].body,r.message);
 assert.equal(x.actions[0].communicationDesign.biases.length,3);
 assert.match(context.ddCommunicationPlan(x),/Pendiente de comunicar/);
-assert.match(context.ddCommunicationPlan(x),/Mensaje planificado/);
+assert.doesNotMatch(context.ddCommunicationPlan(x),/Mensaje planificado/);
+context.ddState(x,'communication').openPlanIndex=0;assert.match(context.ddCommunicationPlan(x),/Mensaje planificado/);
 x.actions[0].activationSequence[0].status='scheduled';assert.equal(context.ddPlanStatus(x.actions[0]),'Programado');
 x.actions[0].activationSequence[0].status='sent';assert.equal(context.ddPlanStatus(x.actions[0]),'Aceptado para envío');
 assert.match(context.ddCommunicationPlan(x),/Pregunta al equipo/);
 x.actions[0].activationSequence[0].status='draft';
 assert.match(context.ddDesignPage(x,'communication'),/Narrativa y concepto visual/);
+assert.equal(context.ddState(x,'communication').tab,'narrative');context.ddState(x,'communication').tab='messages';
 assert.match(context.ddDesignPage(x,'communication'),/Crear comunicado y agregar al plan/);
 assert.match(context.ivFilterPanel(x),/<details class="panel iv-filters iv-filters-compact"  ontoggle/);
 
