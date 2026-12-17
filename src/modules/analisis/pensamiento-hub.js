@@ -24,9 +24,10 @@ function sysHubOpen(id){
 }
 function sysHubHome(x){
  return `<div class="sh-shell">
-  <header class="sh-home-hero">
+  <header class="sh-home-hero hcx-module-heading">
+   ${typeof hcxModuleMark==='function'?hcxModuleMark('Pensamiento Sistémico'):''}<div class="hcx-module-copy">
    <div class="sh-eyebrow">RDAIM · ANÁLISIS · ${safe(x.name||'Iniciativa')}</div>
-   <h1>Pensamiento Sistémico</h1>
+   <h1>Pensamiento Sistémico</h1></div>
   </header>
   <div class="sh-modules">
    ${SYS_HUB_MODULES.map(m=>`<button type="button" class="sh-module" onclick="sysHubOpen('${m.id}')">
@@ -48,10 +49,11 @@ function sysHubNavigation(active){
 }
 function sysHubCapacityPage(x){
  return `<div class="sh-capacity-layout">
-  <header class="sh-capacity-hero">
+  <header class="sh-capacity-hero hcx-module-heading">
+   ${typeof hcxModuleMark==='function'?hcxModuleMark('Capacidad Adaptativa'):''}<div class="hcx-module-copy">
    <div class="sh-eyebrow">PENSAMIENTO SISTÉMICO · DATOS DE LA INICIATIVA</div>
    <h1>Capacidad Adaptativa</h1>
-   <p>Explora la evidencia de cuatro dimensiones. Revisa primero las preguntas vinculadas y después sus resultados.</p>
+   <p>Explora la evidencia de cuatro dimensiones. Revisa primero las preguntas vinculadas y después sus resultados.</p></div>
   </header>
   ${caDynView(x)}
  </div>`;

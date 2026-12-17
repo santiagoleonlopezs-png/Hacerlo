@@ -156,7 +156,7 @@ function renderInitiativesHome(){
  ];
  const categories=[['all','Todas',initiatives.length],['running','En ejecución',running],['strategic','Estratégicas',strategic],['pending','Por evaluar',pending]];
  return '<section class="pf-home" aria-label="Centro de iniciativas">'+
-  '<div class="pf-heading"><div><span class="pf-eyebrow">HACERLO · PORTAFOLIO</span><h2>Centro de iniciativas</h2>'+
+  '<div class="pf-heading hcx-module-heading">'+(typeof hcxModuleMark==='function'?hcxModuleMark('Centro de iniciativas'):'')+'<div class="hcx-module-copy"><span class="pf-eyebrow">HACERLO · PORTAFOLIO</span><h2>Centro de iniciativas</h2>'+
   '</div></div>'+
   '<div class="pf-metrics">'+metrics.map(([icon,label,value,hint])=>'<div class="pf-metric"><div class="pf-metric-icon">'+pfIcon(icon)+'</div><div><span>'+label+'</span><strong>'+value+'</strong><small>'+hint+'</small></div></div>').join('')+'</div>'+
   '<nav class="pf-main-tabs" aria-label="Vistas de Iniciativas">'+

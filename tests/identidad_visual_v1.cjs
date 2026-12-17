@@ -21,3 +21,31 @@ assert.match(read('src/modules/implementacion/operaciones.js'),/behavior-radar/)
 assert.match(read('src/modules/analisis/grafos.js'),/graphWorkspaceOpen\('connect'\)/);
 assert.match(read('src/modules/implementacion/centro-activacion.js'),/cacRefreshDeliveryHistory\(\)/);
 console.log('Identidad visual OK: paleta, respaldo en otros sitios, cabeceras compactas y herramientas conservadas.');
+
+/* La personalidad vuelve como señal de reconocimiento en lugar de más banners. */
+const modules=[
+ ['Resultado global','results'],['Comportamiento objetivo','results'],['Diagnóstico','results'],['Indicadores','results'],['Encuestas y experiencias','results'],
+ ['Gestión de audiencias','design'],['Diseño de comportamientos','design'],['Diseño comunicacional','design'],['Diseño del aprendizaje','design'],
+ ['Grafo de adopción','analysis'],['Pensamiento sistémico','analysis'],['Simulación de agentes','analysis'],['Inteligencia integrada','analysis'],
+ ['Intervenciones','implementation'],['Gestionar intervenciones','implementation'],['Plan de cambio','implementation'],['Centro de Activación Conductual','implementation'],['Laboratorio','implementation'],
+ ['Medición y aprendizaje','measurement'],['Inicio','brand'],['Centro de iniciativas','brand']
+];
+for(const [name,tone] of modules){
+ const mark=ctx.hcxModuleMark(name);
+ assert.match(mark,new RegExp('hcx-tone-'+tone));
+ assert.match(mark,/aria-hidden="true".*<svg aria-hidden="true" focusable="false"/);
+ assert.doesNotMatch(mark,/button|onclick|orbit/);
+}
+assert.notEqual(ctx.hcxModuleIcon('Gestión de audiencias'),ctx.hcxModuleIcon('Grafo de adopción'),'Iconos de personas y red son diferentes');
+assert.notEqual(ctx.hcxModuleIcon('Diseño de comportamientos'),ctx.hcxModuleIcon('Diseño del aprendizaje'));
+assert.match(ctx.hcxModuleIcon('módulo futuro','<img>'),/^&lt;img>/);
+assert.match(h,/class="hcx-hero hcx-module-heading"><span class="hcx-module-mark hcx-tone-design"/);
+assert.match(css,/\.hcx-module-mark\{[\s\S]*?width:44px;height:44px/);
+for(const path of ['src/core/iniciativas-home.js','src/core/centro-inteligencia.js','src/modules/analisis/pensamiento-hub.js','src/modules/analisis/sistemico-lienzo.js','src/modules/analisis/agentes-experiencia.js','src/modules/implementacion/laboratorio.js','src/modules/encuestas/encuestas.js']){
+ assert.match(read(path),/hcxModuleMark/);
+ assert.match(index,new RegExp(path.replaceAll('.','\\.')+'\\?[^"]+visual=2'));
+}
+assert.match(read('src/core/app.js'),/hcxModuleIcon\(n,icon\)/);
+assert.match(css,/\.nav-symbol svg\{width:17px;height:17px/);
+assert.match(css,/max-width:1160px/);
+console.log('Iconografía mínima OK: formas, tonos RDAIM, navegación, cabeceras especiales y versiones de caché.');

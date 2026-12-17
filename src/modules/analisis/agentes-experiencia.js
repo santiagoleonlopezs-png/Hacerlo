@@ -239,10 +239,10 @@ function renderABMExperiencePage(x){
   const info=abmV2StartingInfo(x,behavior,target);
   const research=behaviors.length&&audiences.length?renderABMResearchPanel(x,bi):'';
   return '<div class="abm-ux">'+
-    '<header class="abm-hero"><div><span class="abm-eyebrow">HACERLO · LABORATORIO DE DECISIONES · '+safe(x.name||'Iniciativa')+'</span>'+
+    '<header class="abm-hero hcx-module-heading">'+(typeof hcxModuleMark==='function'?hcxModuleMark('Simulación de agentes'):'')+'<div class="hcx-module-copy"><span class="abm-eyebrow">HACERLO · LABORATORIO DE DECISIONES · '+safe(x.name||'Iniciativa')+'</span>'+
       '<h1>¿Qué pasaría si…?</h1>'+
       '<span class="abm-hero-tag">Resultados exploratorios · Simulación de agentes</span></div>'+
-      '<div class="abm-orbit" aria-hidden="true"><span class="abm-orbit-core">H</span><i class="abm-node-1"></i><i class="abm-node-2"></i><i class="abm-node-3"></i><i class="abm-node-4"></i></div></header>'+
+      '</header>'+
     (!behaviors.length||!audiences.length?
       '<section class="abm-empty-setup"><h2>Preparemos tu primer experimento</h2><p>Solo necesitas definir al menos un comportamiento y una audiencia en Diseño. No tienes que programar ningún modelo.</p>'+
       '<button class="primary" onclick="go(&quot;Diseño de comportamientos&quot;)">Ir a Diseño</button> <button class="secondary" onclick="go(&quot;Gestión de audiencias&quot;)">Gestionar audiencias</button></section>':

@@ -126,8 +126,8 @@ function eePage(x){
     eeTab==='resultados'?(eeIsPriority(s)&&typeof prioritySurveyResults==='function'?prioritySurveyResults(x,s):'')+eeResultsAudienceScope(x,s)+eeResults(x,s):eeSharePanel(s)):
     '<section class="panel empty"><h2>Empieza con un instrumento</h2>'+
       '<p>Carga un archivo Excel o crea una encuesta SENTIR, NPS, CNPS, Conocimiento o Libre.</p></section>';
- return '<section class="panel ee-hero"><div class="flex" style="justify-content:space-between">'+
-   '<div><span class="pill">RDAIM · RESULTADOS · DIAGNÓSTICO · '+safe(x.name)+'</span>'+
+ return '<section class="panel ee-hero"><div class="hcx-module-heading">'+(typeof hcxModuleMark==='function'?hcxModuleMark('Encuestas y experiencias'):'')+
+   '<div class="hcx-module-copy"><span class="hcx-eyebrow">RDAIM · RESULTADOS · DIAGNÓSTICO · '+safe(x.name)+'</span>'+
    '<h2>Encuestas y experiencias</h2>'+
    '</div>'+
    '</div>'+

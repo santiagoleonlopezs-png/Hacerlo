@@ -270,14 +270,14 @@ function toggleMobileNav(){
 }
 function nav(){
  rememberWorkspacePosition();
- $('nav').innerHTML=`<div class="nav-workspace">${HACERLO_NAV_GROUPS[0].items.map(([n,icon])=>`<button type="button" class="nav nav-child ${page===n?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${icon}</span><span>${n}</span></button>`).join('')}</div><div class="nav-framework-label">Marco RDAIM</div>`+
+ $('nav').innerHTML=`<div class="nav-workspace">${HACERLO_NAV_GROUPS[0].items.map(([n,icon])=>`<button type="button" ${page===n?'aria-current="page" ':''}class="nav nav-child ${page===n?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${typeof hcxModuleIcon==='function'?hcxModuleIcon(n,icon):icon}</span><span>${n}</span></button>`).join('')}</div><div class="nav-framework-label">Marco RDAIM</div>`+
  HACERLO_NAV_GROUPS.filter(g=>g.step!==undefined).map(group=>{
   const opened=expandedNavStep===group.step;
   const active=HACERLO_PAGE_PHASE[page]===group.step || (page==='RDAIM'&&phase===group.step);
   const id=`nav-stage-${group.step}`;
-  return `<section class="nav-accordion ${opened?'is-open':''} ${active?'has-active':''}">
+  return `<section data-stage="${group.step}" class="nav-accordion ${opened?'is-open':''} ${active?'has-active':''}">
    <button type="button" class="nav-stage ${active?'is-current':''}" aria-expanded="${opened}" aria-controls="${id}" onclick="toggleNavStep(${group.step})"><span class="nav-stage-mark" style="--stage-color:${phases[group.step][2]}">${phases[group.step][0]}</span><span>${group.title}</span><span class="nav-chevron" aria-hidden="true">${opened?'⌄':'›'}</span></button>
-   <div class="nav-stage-children" id="${id}" ${opened?'':'hidden'}>${group.items.map(([n,icon])=>`<button type="button" class="nav nav-child ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${icon}</span><span>${n}</span></button>`).join('')}</div>
+   <div class="nav-stage-children" id="${id}" ${opened?'':'hidden'}>${group.items.map(([n,icon])=>`<button type="button" ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'aria-current="page" ':''}class="nav nav-child ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${typeof hcxModuleIcon==='function'?hcxModuleIcon(n,icon):icon}</span><span>${n}</span></button>`).join('')}</div>
   </section>`;
  }).join('');
 }
@@ -348,9 +348,9 @@ if(page==='Diseño de comportamientos')head=hcxHero('Diseño de comportamientos'
  if(page==='RDAIM'||page==='Diseño de comportamientos'){
 let p=phases[phase],body='';
 if(phase===0)body=resultadosHome(x);
-if(phase===1)body=`<div class="grid">${[['Gestión de audiencias','Caracteriza los grupos a los que necesitas movilizar.'],['Diseño de comportamientos','Define las acciones observables para cada audiencia.'],['Diseño comunicacional','Diseña mensajes clave y las acciones para comunicarlos.'],['Diseño del aprendizaje','Define los temas y actividades para cerrar brechas de aprendizaje.']].map(([title,desc])=>`<section class="panel"><h2>${title}</h2><p class="muted">${desc}</p><button class="primary" onclick="go('${title}')">Abrir módulo →</button></section>`).join('')}</div>`;
+if(phase===1)body=`<div class="grid">${[['Gestión de audiencias','Caracteriza los grupos a los que necesitas movilizar.'],['Diseño de comportamientos','Define las acciones observables para cada audiencia.'],['Diseño comunicacional','Diseña mensajes clave y las acciones para comunicarlos.'],['Diseño del aprendizaje','Define los temas y actividades para cerrar brechas de aprendizaje.']].map(([title,desc])=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(title):''}<h2>${title}</h2></div><p class="muted">${desc}</p><button class="primary" onclick="go('${title}')">Abrir módulo →</button></section>`).join('')}</div>`;
 if(page==='Diseño de comportamientos')body=behaviorDesignPage(x);
-if(phase===2)body=`<div class="analysis-grid">${[['Grafo de adopción','Relaciones entre personas, equipos y barreras','Grafo de adopción','network'],['Pensamiento sistémico','Variables y relaciones causales hipotéticas','Pensamiento sistémico','workflow'],['Simulación de agentes','Simulación de adopción y análisis científico','Simulación de agentes','users'],['Inteligencia integrada','Modelo organizacional, escenarios y aprendizaje','Inteligencia integrada','brain']].map(v=>`<section class="panel"><h2>${v[0]}</h2><p class="muted">${v[1]}</p><button class="primary" onclick="go('${v[2]}')">Abrir módulo →</button></section>`).join('')}</div><section class="panel"><h2>Indicadores para contrastar hipótesis</h2>${indicatorTable(x)}<button class="secondary" onclick="go('Indicadores')">Editar indicadores</button></section>`;
+if(phase===2)body=`<div class="analysis-grid">${[['Grafo de adopción','Relaciones entre personas, equipos y barreras','Grafo de adopción','network'],['Pensamiento sistémico','Variables y relaciones causales hipotéticas','Pensamiento sistémico','workflow'],['Simulación de agentes','Simulación de adopción y análisis científico','Simulación de agentes','users'],['Inteligencia integrada','Modelo organizacional, escenarios y aprendizaje','Inteligencia integrada','brain']].map(v=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(v[0]):''}<h2>${v[0]}</h2></div><p class="muted">${v[1]}</p><button class="primary" onclick="go('${v[2]}')">Abrir módulo →</button></section>`).join('')}</div><section class="panel"><h2>Indicadores para contrastar hipótesis</h2>${indicatorTable(x)}<button class="secondary" onclick="go('Indicadores')">Editar indicadores</button></section>`;
 if(phase===3)body=`<section class="panel"><div class="flex" style="justify-content:space-between"><h2>Intervenciones</h2><button class="primary" onclick="go('Intervenciones')">Gestionar acciones →</button></div></section>`+(typeof atPanel==='function'?atPanel('initiative'):'')+renderLearningLabTile();
 if(phase===4)body=renderMeasurementPage(x,true);
 
@@ -623,14 +623,14 @@ function resultadosHome(x){
  const card=(number,title,subtitle,detail,ready,destination,action,tone)=>{
   const state=ready?'Completado':'Pendiente';
   return `<article class="results-home-card results-home-card--${tone}" aria-label="${safe(title)}: ${safe(state)}">
-   <div class="results-home-card-top"><span class="results-home-state ${ready?'is-ready':''}">${ready?'✓ ':''}${state}</span></div>
+   <div class="results-home-card-top">${typeof hcxModuleMark==='function'?hcxModuleMark(title):''}<span class="results-home-state ${ready?'is-ready':''}">${ready?'✓ ':''}${state}</span></div>
    <div class="results-home-card-body"><h3>${safe(title)}</h3><p>${safe(subtitle)}</p></div>
    <div class="results-home-card-foot"><span class="results-home-card-detail" title="${safe(detail)}">${safe(detail)}</span><button type="button" class="results-home-card-action" onclick="go('${destination}')">${action}<span aria-hidden="true">↗</span></button></div>
   </article>`;
  };
  return `<div class="results-home results-stage-stack">
  <section class="results-home-hero" aria-labelledby="results-home-heading">
-   <div class="results-home-hero-copy"><span class="results-home-eyebrow"><span class="results-home-eyebrow-dot" aria-hidden="true"></span> RDAIM · RESULTADOS</span><h2 id="results-home-heading">Avance de Resultados</h2></div>
+   <div class="results-home-hero-copy hcx-module-heading">${typeof hcxModuleMark==='function'?hcxModuleMark('Resultados'):''}<div class="hcx-module-copy"><span class="results-home-eyebrow"><span class="results-home-eyebrow-dot" aria-hidden="true"></span> RDAIM · RESULTADOS</span><h2 id="results-home-heading">Avance de Resultados</h2></div></div>
    <div class="results-home-progress"><span class="results-home-progress-label">Avance de la etapa</span><div class="results-home-progress-number">${complete}<span>/3</span></div><div class="results-home-progress-track" role="progressbar" aria-label="Espacios con información" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${complete}"><span style="width:${Math.round(complete/3*100)}%"></span></div><small>${complete===3?'Los tres espacios tienen información':complete===0?'Comienza por cualquiera de los espacios':complete===1?'1 espacio con información':complete+' espacios con información'}</small></div>
  </section>
  <section class="results-home-main" aria-label="Espacios de Resultados">

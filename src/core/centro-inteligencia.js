@@ -147,7 +147,7 @@ function renderIntelligenceHome(){
  const factor=(name,count,style)=>'<div class="ci-factor"><div><span>'+name+'</span><strong>'+count+'</strong></div>'+
  '<div class="ci-factor-track"><span class="'+style+'" style="width:'+(total?Math.round(count*100/total):0)+'%"></span></div></div>';
  return '<div class="ci-home">'+
- '<div class="ci-heading"><div><span class="ci-eyebrow">HACERLO · CENTRO DE INTELIGENCIA</span><h2>Panorama del comportamiento</h2>'+
+ '<div class="ci-heading hcx-module-heading">'+(typeof hcxModuleMark==='function'?hcxModuleMark('Panorama del comportamiento'):'')+'<div class="hcx-module-copy"><span class="ci-eyebrow">HACERLO · CENTRO DE INTELIGENCIA</span><h2>Panorama del comportamiento</h2>'+
  '</div></div>'+
  '<section class="ci-cycle" aria-label="Marco RDAIM"><div class="ci-section-head"><div>'+
  '<h3>Marco RDAIM</h3></div></div>'+

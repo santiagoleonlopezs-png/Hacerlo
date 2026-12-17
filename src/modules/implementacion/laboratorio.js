@@ -10,8 +10,8 @@ function renderLearningLabTile(){
  </section>`;
 }
 function renderLearningLabPage(){
- return `<section class="hcx-hero hcx-lab-hero" aria-labelledby="hcx-lab-title">
- <div class="hcx-hero-copy"><span class="hcx-eyebrow">RDAIM · IMPLEMENTACIÓN</span>
+ return `<section class="hcx-hero hcx-lab-hero hcx-module-heading" aria-labelledby="hcx-lab-title">
+ ${typeof hcxModuleMark==='function'?hcxModuleMark('Laboratorio'):''}<div class="hcx-hero-copy"><span class="hcx-eyebrow">RDAIM · IMPLEMENTACIÓN</span>
   <h1 id="hcx-lab-title">Laboratorio de Aprendizaje y Decisión</h1>
   <p>Experimenta y explora las consecuencias de tus decisiones.</p>
   <div class="hcx-lab-actions">
