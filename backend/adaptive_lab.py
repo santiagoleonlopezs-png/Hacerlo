@@ -16,8 +16,26 @@ def rows(value):
     return [r for r in value if isinstance(r, dict)] if isinstance(value, list) else []
 
 
-def context_for(state, behavior_id, audience_id=None, audience_ids=None, training="behavior", topic=""):
-    behavior = next((b for b in rows(state.get("behaviors")) if str(b.get("id")) == behavior_id), None)
+def resolve_behaviors(state, behavior_id, behavior_ids=None):
+    selected = behavior_ids if behavior_ids is not None else [behavior_id]
+    if not isinstance(selected, list) or not selected or any(not isinstance(v, str) or not v or len(v) > 100 for v in selected):
+        raise ValueError("Selecciona uno o varios comportamientos de esta iniciativa.")
+    selected = list(dict.fromkeys(selected))
+    available = {str(b["id"]): b for b in rows(state.get("behaviors")) if b.get("id") is not None}
+    transversal = selected == ["__transversal__"]
+    if not transversal and any(v not in available for v in selected):
+        raise ValueError("La selección contiene un comportamiento que no pertenece a esta iniciativa.")
+    return (list(available.values()) if transversal else [available[v] for v in selected], transversal)
+
+
+def behavior_details(behaviors):
+    # Contexto acotado, con nombres y criterios separados para no mezclar objetivos.
+    return [{"nombre": compact(b.get("name") or b.get("behavior"), 360),
+             "criterio": compact(b.get("adoptionCriteria"), 220)} for b in behaviors[:50]]
+
+
+def context_for(state, behavior_id, audience_id=None, audience_ids=None, training="behavior", topic="", behavior_ids=None):
+    behaviors, behavior_transversal = resolve_behaviors(state, behavior_id, behavior_ids)
     all_audiences = {str(a["id"]): a for a in rows(state.get("audiences")) if a.get("id") is not None}
     selected = audience_ids if audience_ids is not None else [audience_id]
     if not isinstance(selected, list) or not selected or any(not isinstance(a, str) or not a for a in selected):
@@ -30,11 +48,12 @@ def context_for(state, behavior_id, audience_id=None, audience_ids=None, trainin
         selected = list(all_audiences)
     if not selected:
         raise ValueError("Registra al menos una audiencia de esta iniciativa.")
-    if behavior_id == "__transversal__":
-        names = [compact(b.get("name") or b.get("behavior"), 140) for b in rows(state.get("behaviors"))]
-        behavior = {"name": "Transversal. Comportamientos de la iniciativa. " + " / ".join(names)}
-    if behavior is None:
+    details = behavior_details(behaviors)
+    names = " / ".join(b["nombre"] for b in details if b["nombre"])
+    objective = ("Transversal. Comportamientos de la iniciativa. " if behavior_transversal else "") + names
+    if not objective:
         raise ValueError("Selecciona un comportamiento de esta iniciativa.")
+    selected_behaviors = {str(b.get("id")) for b in behaviors}
     audiences = [all_audiences[a] for a in selected]
     topic = compact(topic, 600)
     if training == "learning" and not topic:
@@ -44,13 +63,17 @@ def context_for(state, behavior_id, audience_id=None, audience_ids=None, trainin
     # Keep contexts bounded, no individual person records; transversal remains explicitly all groups.
     audience_context = [{"nombre": compact(a.get("name"), 100),
                          "barreras": compact(a.get("barriers"), 220),
-                         "comportamiento_aplica": behavior.get("scope") != "specific" or
-                         str(a.get("id")) in [str(i) for i in (behavior.get("audienceIds") or [])]}
+                         "comportamiento_aplica": behavior_transversal or all(b.get("scope") != "specific" or
+                         str(a.get("id")) in [str(i) for i in (b.get("audienceIds") or [])] for b in behaviors)}
                         for a in audiences[:50]]
     label = "Audiencias transversales (todas)" if transversal else " / ".join(r["nombre"] for r in audience_context)
     return {
-        "comportamiento": compact(behavior.get("name") or behavior.get("behavior"), 360),
-        "criterio_adopcion": compact(behavior.get("adoptionCriteria"), 220),
+        "comportamiento": compact(objective, 1200),
+        "criterio_adopcion": compact(" / ".join(b["criterio"] for b in details if b["criterio"]), 1200),
+        "comportamientos": details,
+        "numero_comportamientos": len(behaviors),
+        "alcance_comportamientos": "transversal" if behavior_transversal else "seleccionados",
+        "contexto_comportamientos_truncado": len(behaviors) > len(details),
         "audiencia": compact(label, 1200),
         "alcance_audiencias": "transversal" if transversal else "seleccionadas",
         "numero_audiencias": len(audiences),
@@ -63,8 +86,8 @@ def context_for(state, behavior_id, audience_id=None, audience_ids=None, trainin
         "hallazgos_generales": [compact(f.get("text") or f.get("title"), 240)
                                 for f in rows(state.get("diagnosisFindings"))[:5]],
         "intervenciones": [compact(a.get("name") or a.get("title"), 140)
-                           for a in rows(state.get("actions")) if behavior_id == "__transversal__" or "__transversal__" in (a.get("behaviorIds") or []) or str(a.get("behaviorId")) == behavior_id or
-                           behavior_id in [str(i) for i in (a.get("behaviorIds") or [])]][:5],
+                           for a in rows(state.get("actions")) if behavior_transversal or "__transversal__" in (a.get("behaviorIds") or []) or str(a.get("behaviorId")) in selected_behaviors or
+                           bool(selected_behaviors.intersection(str(i) for i in (a.get("behaviorIds") or [])))][:5],
         "tecnicas_disponibles": TECHNIQUES,
     }
 
