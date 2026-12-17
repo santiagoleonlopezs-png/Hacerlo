@@ -83,3 +83,24 @@ def messages_from_response(raw):
     if not result:
         raise ValueError("No se generaron mensajes válidos.")
     return result
+
+def learning_context(state, audience_id, behavior_id, gap):
+    data = communication_context(state, audience_id, behavior_id, "Aprendizaje", "none")
+    return {**{k:data[k] for k in ("audiencia","comportamiento_observable","criterio","vinculo_previo")},
+            "brecha_opcional": compact(gap, 600)}
+
+def learning_topics(raw):
+    topics = decode(raw).get("topics")
+    result, seen = [], set()
+    if isinstance(topics, list):
+        for item in topics[:5]:
+            if not isinstance(item,dict) or not isinstance(item.get("topic"),str):
+                continue
+            topic = compact(item["topic"],180)
+            if not topic or topic.casefold() in seen:
+                continue
+            seen.add(topic.casefold())
+            result.append({"message":topic,"reason":compact(item.get("practice"),260)})
+    if not result:
+        raise ValueError("Sin temas válidos")
+    return result
