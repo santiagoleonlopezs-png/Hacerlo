@@ -8,7 +8,7 @@ class CommunicationDesignApiTests(unittest.TestCase):
     def setUp(self):
         _communication_design_requests.clear()
         self.client=TestClient(app)
-        self.data={"initiative_id":"93779f2b-2cdb-4f37-87e6-981f528b71ab","audience_id":"a","behavior_id":"b","topic":"Conocer el proceso","bias":"framing"}
+        self.data={"initiative_id":"93779f2b-2cdb-4f37-87e6-981f528b71ab","audience_id":"a","behavior_id":"b","topic":"Conocer el proceso","biases":["framing","reciprocity"]}
         self.headers={"Authorization":"Bearer test","X-Supabase-Apikey":"test"}
         self.state={"audiences":[{"id":"a","name":"Equipo"}],"behaviors":[{"id":"b","name":"Solicitar apoyo"}]}
         self.rows=[{"organization_id":"org","app_state":self.state}]
@@ -26,3 +26,4 @@ class CommunicationDesignApiTests(unittest.TestCase):
             self.assertEqual(r.json()["messages"],response["messages"])
             self.assertEqual(post.call_count,2)
             self.assertIn('openrouter.ai',post.call_args_list[1].args[0])
+            self.assertIn('Reciprocidad',post.call_args_list[1].args[1]['messages'][1]['content'])

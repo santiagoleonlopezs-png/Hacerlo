@@ -11,7 +11,11 @@ class CommunicationDesignTests(unittest.TestCase):
         self.assertNotIn("Nombre privado",str(c))
         self.assertNotIn("prueba@mail.com",str(c))
         self.assertIn("no inventar",c["sesgo_o_mecanismo"])
-        with self.assertRaises(ValueError):communication_context(self.state,"b","beh","Tema","framing")
+        c2=communication_context(self.state,"b","beh","Tema",["framing","reciprocity"])
+        self.assertIn("Relación explícita",c2["vinculo_previo"])
+        self.assertIn("Reciprocidad",c2["sesgo_o_mecanismo"])
+        with self.assertRaises(ValueError):communication_context(self.state,"b","missing","Tema",["framing"])
+        with self.assertRaises(ValueError):communication_context(self.state,"a","beh","Tema",["none","framing"])
         with self.assertRaises(ValueError):communication_context(self.state,"a","beh","Tema","unknown")
     def test_validates_structured_messages(self):
         raw=json.dumps({"messages":[{"message":"Conoce el paso que debes realizar","reason":"Claridad"},{"message":"Conoce el paso que debes realizar"},{"message":"Pregunta qué apoyo necesita tu equipo","reason":"Escucha"}]})

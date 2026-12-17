@@ -11,20 +11,41 @@ BIASES = {
     "salience": "Saliencia: destacar la acción prioritaria y facilitar su recuerdo.",
     "confirmation": "Sesgo de confirmación: reconocer dudas e invitar a contrastar evidencia.",
     "overconfidence": "Exceso de confianza: invitar a comprobar y pedir apoyo.",
+    "anchoring": "Anclaje: punto de referencia real y contextualizado.",
+    "availability": "Disponibilidad: ejemplos cercanos y representativos, no casos extremos.",
+    "default": "Opción por defecto: sugerencia transparente con alternativas claras.",
+    "authority": "Autoridad: fuentes pertinentes y comprobables; no obediencia ciega.",
+    "reciprocity": "Reciprocidad: apoyo disponible sin generar deuda personal.",
+    "commitment": "Compromiso y coherencia: compromiso voluntario, concreto y revisable.",
+    "optimism": "Optimismo: riesgos reales y preparación sin alarmar.",
+    "ambiguity": "Aversión a la ambigüedad: explicar qué se sabe, incertidumbre y ayuda.",
+    "endowment": "Dotación: reconocer prácticas actuales y lo que se conserva.",
+    "sunk_cost": "Coste hundido: decidir según costes y beneficios futuros.",
+    "choice_overload": "Sobrecarga de elección: organizar opciones y criterios claros.",
+    "planning_fallacy": "Falacia de planificación: pasos realistas y obstáculos habituales.",
+    "identifiable_example": "Ejemplo identificado: caso verificado, con permiso y sin datos personales.",
+    "goal_gradient": "Gradiente de meta: avances reales y próximo paso alcanzable.",
+    "implementation_intentions": "Intenciones de implementación: si ocurre X, haré Y.",
+    "messenger": "Mensajero: voz confiable y transparente sobre su rol.",
+    "feedback": "Retroalimentación: cómo conocer resultados y ajustar la práctica.",
+    "simplicity": "Simplicidad y fluidez cognitiva: reducir esfuerzo de comprensión.",
     "none": "Sin sesgo específico: mensaje directo, claro y concreto.",
 }
 
 def communication_context(state, audience_id, behavior_id, topic, bias):
-    if bias not in BIASES:
-        raise ValueError("Selecciona un sesgo o mecanismo válido.")
+    choices = [bias] if isinstance(bias, str) else bias
+    if not isinstance(choices, list) or not choices or len(choices) > len(BIASES) or any(not isinstance(v, str) or v not in BIASES for v in choices):
+        raise ValueError("Selecciona uno o varios sesgos o mecanismos válidos.")
+    choices = list(dict.fromkeys(choices))
+    if "none" in choices and len(choices) > 1:
+        raise ValueError("Sin sesgo específico no puede combinarse con otros mecanismos.")
     def find(key, id):
         return next((r for r in state.get(key, []) if isinstance(r, dict) and str(r.get("id")) == id), None)
     audience = find("audiences", audience_id)
     behavior = find("behaviors", behavior_id)
     if audience is None or behavior is None:
         raise ValueError("La audiencia o el comportamiento no existen en esta iniciativa.")
-    if behavior.get("scope") == "specific" and audience_id not in [str(v) for v in (behavior.get("audienceIds") or [])]:
-        raise ValueError("El comportamiento seleccionado no aplica a esta audiencia.")
+    linked = behavior.get("scope") != "specific" or audience_id in [str(v) for v in (behavior.get("audienceIds") or [])]
     selected_topic = compact(topic, 600)
     objective = compact(behavior.get("name") or behavior.get("behavior"), 360)
     group = compact(audience.get("name"), 130)
@@ -35,7 +56,10 @@ def communication_context(state, audience_id, behavior_id, topic, bias):
         "comportamiento_observable":objective,
         "criterio":compact(behavior.get("adoptionCriteria"), 200),
         "tema":selected_topic,
-        "sesgo_o_mecanismo":BIASES[bias],
+        "sesgo_o_mecanismo": " | ".join(BIASES[v] for v in choices),
+        "vinculo_previo": "Sí" if linked else "Relación explícita para este diseño; no inferir que la audiencia ya estaba vinculada.",
+        "narrativa": {k: compact((state.get("planPresentation") or {}).get(k), 280)
+                      for k in ("title", "metaphor", "message")},
     }
 
 def messages_from_response(raw):
