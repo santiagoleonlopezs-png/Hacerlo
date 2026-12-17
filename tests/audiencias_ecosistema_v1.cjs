@@ -135,7 +135,19 @@ assert.match(html,/VP Operaciones<\/td><td>Servicio<\/td><td>Analista/);assert.m
 ctx.audPersonFilter('person:vicepresidency',JSON.stringify(['value','VP Comercial']));ctx.audPersonFilter('person:direction',JSON.stringify(['value','Ventas']));ctx.audPersonFilter('person:job',JSON.stringify(['value','Líder']));
 assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p2']);assert.equal(evalIn('audPersonSelection.size'),2);
 assert.equal(ctx.audSelectionStats(project).hidden,1);assert.match(html,/1 fuera del filtro/);
-ctx.audClearPeopleFilters();evalIn('audPersonSelection.clear()');ctx.audPersonFilter('audienceId','a');
+ctx.audClearPeopleFilters();
+ctx.audPersonFilter('audienceId',['a','b','b']);
+assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p1','p2'],'Coincidir en cualquiera de varias audiencias, sin duplicar personas');
+ctx.audPersonFilter('person:job',[JSON.stringify(['value','Analista']),JSON.stringify(['value','Líder'])]);
+ctx.audPersonFilter('person:direction',[JSON.stringify(['value','Servicio']),JSON.stringify(['value','Ventas'])]);
+assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p1','p2']);
+ctx.audPersonFilter('person:vicepresidency',[JSON.stringify(['value','VP Comercial'])]);assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p2'],'Criterios de distintos campos se intersectan');
+assert.equal(evalIn('audPersonSelection.size'),2);
+ctx.audClearPeopleFilters();project.audienceGroupsV1=[{id:'g1',name:'Grupo A',audienceId:'a',personIds:['p1']},{id:'g2',name:'Grupo B',audienceId:'b',personIds:['p2','p1']}];
+ctx.audPersonFilter('groupId',['g1','g2']);assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p1','p2']);
+ctx.audPersonFilter('groupId',['g1']);assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p1']);
+ctx.audClearPeopleFilters();delete project.audienceGroupsV1;evalIn('audPersonSelection.clear()');ctx.audPersonFilter('audienceId','a');
+console.log('Filtros múltiples: unión por campo, intersección entre campos, grupos, audiencias y selección de personas OK.');
 assert.match(styles,/\.aud-people-table \.aud-action-cell\{[^}]*position:sticky;right:0/);assert.match(styles,/\.aud-ficha-button\{[^}]*min-width:82px/);
 
 ctx.audHomeTab('ecosistema');
@@ -224,3 +236,19 @@ const typedImport=ctx.audBuildPeopleImport(file,mapping,{},project);
 assert.equal(typedImport[0].customFields[0].value,'2.5');
 assert.match(typedImport[1].errors.join(' '),/número válido/);
 console.log('Columnas personalizadas: visibilidad persistente, tipos y validación de reimportaciones OK.');
+
+// Importación de diferencias: nuevo, modificado y existente sin cambios.
+const df={id:'import-delta',audiences:[{id:'a',name:'Equipo A'}],behaviors:[],audiencePersonFields:[{id:'f1',label:'Estado',scope:'general',behaviorId:''}],audiencePeople:[
+ {id:'existing',code:'001',name:'Ana',job:'Analista',direction:'Ventas',audienceId:'a',customFields:{f1:'Activo'},updatedAt:'old'},
+ {id:'existing-2',code:'002',name:'Bea',job:'Líder',audienceId:'a',customFields:{f1:'Activo'}}]};
+const delta=ctx.audBuildPeopleImport({headers:['c','n','j','a','d','estado'],rows:[
+ {c:'001',n:'Ana',j:'Analista',a:'',d:'',estado:'Activo'},{c:'002',n:'Bea',j:'Especialista',a:'',d:'',estado:''},{c:'003',n:'Carlos',j:'Analista',a:'Equipo A',d:'Servicio',estado:'Activo'}
+]},['codigo','nombre','cargo','audiencia','direccion',{key:'custom:5',label:'Estado',scope:'general'}],{},df);
+assert.ok(delta.every(row=>!row.errors.length));assert.equal(delta[0].inferredAudience,true);
+const plan=ctx.audImportPlan(df,delta,true,'delta');assert.equal(plan.map(v=>v.kind).join(','),'skip,update,add');
+assert.equal(Object.keys(plan[1].patch.standard).join(','),'job');assert.equal(plan[1].patch.custom.length,0);
+assert.equal(plan[2].patch.standard.audienceId,'a');
+assert.equal(ctx.audImportPlan(df,delta,true,'skip').map(v=>v.kind).join(','),'skip,skip,add');
+assert.equal(ctx.audImportPlan(df,delta,true,'update').map(v=>v.kind).join(','),'update,update,add');
+assert.equal(df.audiencePeople[0].updatedAt,'old');
+console.log('Importación solo cambios: separar nuevos, modificados e idénticos sin borrar celdas vacías OK.');

@@ -166,10 +166,61 @@ function audBuildMappedImport(data,mapping,bulk,x){const selected=mapping.filter
 function audValidateMappedImport(e){e.preventDefault();const target=document.getElementById('aud-mapped-preview'),st=audExcelSetup;audV22Rows=[];if(!st||st.initiativeId!==current().id)return;try{const fd=new FormData(e.target),mapping=[...e.target.querySelectorAll('[data-aud-map]')].map(el=>{const row=el.closest('[data-aud-column]');return el.value.startsWith('custom:')?{key:el.value,label:row.querySelector('[data-aud-label]').value,scope:row.querySelector('[data-aud-scope]').value,behaviorId:row.querySelector('[data-aud-behavior]').value}:el.value;});const bulk={role:String(fd.get('bulkRole')||'').trim(),audience:String(fd.get('bulkAudience')||''),overwrite:fd.get('overwrite')==='on'},assignments=Object.fromEntries([...e.target.querySelectorAll('[data-person-assignment]')].map(el=>[el.dataset.personAssignment,el.value]));audV22Rows=st.mode==='personas'?audBuildPeopleImport(st.data,mapping,bulk,current(),assignments):audBuildMappedImport(st.data,mapping,bulk,current());audV22ImportInitiative=st.initiativeId;audRenderMappedPreview(target,st.fileName);}catch(err){target.textContent='Error: '+err.message;}}
 function audRenderMappedPreview(target,fileName){
  const valid=audV22Rows.filter(r=>!r.errors.length),people=audExcelSetup?.mode==='personas',hasFields=audV22Rows.some(r=>r.customFields?.length);
- target.innerHTML=`<p>${safe(fileName)} · ${valid.length} filas válidas · ${audV22Rows.length-valid.length} con errores</p><details><summary>Vista previa de ${people?'personas':'audiencias'}</summary><div style="max-height:300px;overflow:auto"><table><thead><tr><th>Fila</th><th>Nombre</th><th>Rol</th><th>Audiencia de destino</th>${hasFields?'<th>Campos y estados</th>':''}<th>Resultado</th></tr></thead><tbody>${audV22Rows.slice(0,100).map(r=>`<tr><td>${r.line}</td><td>${safe(r.d.nombre||r.d.codigo)}</td><td>${safe(r.d.rol_cambio||'')}</td><td>${safe((current().audiences||[]).find(a=>a.id===r.d.parent_audience_id)?.name||'')}</td>${hasFields?`<td>${(r.customFields||[]).map(f=>`<p><b>${safe(f.label)}:</b> ${safe(f.value||'Sin dato')}<br><small>${safe(f.scope==='behavior'?'Por comportamiento · '+audBehaviorName(current().behaviors.find(b=>b.id===f.behaviorId)):'Dato del Excel')}</small></p>`).join('')}</td>`:''}<td>${r.errors.length?safe(r.errors.join(', ')):'Válida'}</td></tr>`).join('')}</tbody></table></div>${audV22Rows.length>100?'<small>Vista previa: primeras 100 filas. Se validaron todas las filas.</small>':''}</details>${audV22Rows.filter(r=>r.errors.length).slice(0,10).map(r=>`<p class="notice">Fila ${r.line}: ${safe(r.errors.join(', '))}</p>`).join('')}<label>Duplicados por ${people?'código de persona':'nombre'}<select id="aud-v22-mode"><option value="skip">Omitir existentes</option><option value="update">Actualizar existentes</option></select></label><button class="primary" ${valid.length?'':'disabled'} onclick="commitAudienceCSVV22()">Importar ${valid.length} ${people?'personas':'audiencias'} válidas</button>`;
+ target.innerHTML=`<p>${safe(fileName)} · ${valid.length} filas válidas · ${audV22Rows.length-valid.length} con errores</p><details><summary>Vista previa de ${people?'personas':'audiencias'}</summary><div style="max-height:300px;overflow:auto"><table><thead><tr><th>Fila</th><th>Nombre</th><th>Rol</th><th>Audiencia de destino</th>${hasFields?'<th>Campos y estados</th>':''}<th>Resultado</th></tr></thead><tbody>${audV22Rows.slice(0,100).map(r=>`<tr><td>${r.line}</td><td>${safe(r.d.nombre||r.d.codigo)}</td><td>${safe(r.d.rol_cambio||'')}</td><td>${safe((current().audiences||[]).find(a=>a.id===r.d.parent_audience_id)?.name||'')}</td>${hasFields?`<td>${(r.customFields||[]).map(f=>`<p><b>${safe(f.label)}:</b> ${safe(f.value||'Sin dato')}<br><small>${safe(f.scope==='behavior'?'Por comportamiento · '+audBehaviorName(current().behaviors.find(b=>b.id===f.behaviorId)):'Dato del Excel')}</small></p>`).join('')}</td>`:''}<td>${r.errors.length?safe(r.errors.join(', ')):'Válida'}</td></tr>`).join('')}</tbody></table></div>${audV22Rows.length>100?'<small>Vista previa: primeras 100 filas. Se validaron todas las filas.</small>':''}</details>${audV22Rows.filter(r=>r.errors.length).slice(0,10).map(r=>`<p class="notice">Fila ${r.line}: ${safe(r.errors.join(', '))}</p>`).join('')}<label>Duplicados por ${people?'código de persona':'nombre'}<select id="aud-v22-mode" onchange="audRefreshImportMode()"><option value="skip">Omitir existentes</option><option value="update">Actualizar existentes</option><option value="delta">Importar solo cambios</option></select></label><small class="muted" id="aud-v22-mode-note"></small><p id="aud-v22-mode-summary" role="status"></p><button type="button" class="primary" id="aud-v22-commit" ${valid.length?'':'disabled'} onclick="commitAudienceCSVV22()">Importar ${valid.length} ${people?'personas':'audiencias'} válidas</button>`;
+ audRefreshImportMode();
 }
 
-function commitAudienceCSVV22(){if(audExcelSetup?.mode==='personas')return audCommitPeopleImport();let x=current();if(audV22ImportInitiative!==x.id){audV22Rows=[];return alert('Vuelve a cargar el archivo en esta iniciativa.');}let mode=document.getElementById('aud-v22-mode').value,added=0,updated=0;let map={nombre:'name',tipo:'kind',poblacion:'population',cargo:'job',direccion:'direction',equipo:'team',correo:'email',rol_cambio:'changeRole',autoridad:'authority',interes_influencia:'position',impacto:'impact',segmento:'segment',impactos_especificos:'specificImpact',historial_cambio:'changeHistory',evidencia:'classificationEvidence',parent_audience_id:'parentAudienceId'};for(let {d,errors} of audV22Rows){if(errors.length)continue;let a=x.audiences.find(a=>a.name.trim().toLocaleLowerCase('es')===d.nombre.trim().toLocaleLowerCase('es'));if(a&&mode==='skip')continue;if(!a){a={id:'aud-'+crypto.randomUUID()};x.audiences.push(a);added++}else updated++;for(let [from,to] of Object.entries(map))if(d[from]!==undefined)a[to]=d[from]}audV22Rows=[];audExcelSetup=null;save();alert(`Importadas: ${added} nuevas, ${updated} actualizadas`);render()}
+const AUD_AUDIENCE_IMPORT_MAP={nombre:'name',tipo:'kind',poblacion:'population',cargo:'job',direccion:'direction',equipo:'team',correo:'email',rol_cambio:'changeRole',autoridad:'authority',interes_influencia:'position',impacto:'impact',segmento:'segment',impactos_especificos:'specificImpact',historial_cambio:'changeHistory',evidencia:'classificationEvidence',parent_audience_id:'parentAudienceId'};
+function audImportKey(value){return String(value??'').trim().toLocaleLowerCase('es');}
+function audImportMode(){const mode=document.getElementById('aud-v22-mode')?.value;return ['skip','update','delta'].includes(mode)?mode:'skip';}
+function audImportIndex(x,people){const records=new Map();for(const record of (people?x.audiencePeople||[]:x.audiences||[])){const key=audImportKey(people?record.code:record.name);if(!records.has(key))records.set(key,record);}return records;}
+function audImportChanged(old,value){return String(value??'').trim()!==''&&String(old??'')!==String(value??'');}
+function audMappedImportPatch(record,row,map,mode,people=false){
+ return Object.fromEntries(Object.entries(map).filter(([from,to])=>{
+  if(row.d[from]===undefined)return false;
+  if(people&&record&&from==='parent_audience_id'&&row.inferredAudience)return false;
+  if(!record||mode!=='delta')return true;
+  if(people&&from==='codigo')return false; // el código identifica, no se cambia por mayúsculas.
+  if(people&&from==='rol_cambio'&&row.inferredRole&&record.changeRole)return false;
+  return audImportChanged(record[to],row.d[from]);
+ }).map(([from,to])=>[to,row.d[from]]));
+}
+function audPeopleImportPatch(x,record,row,mode){
+ const standard=audMappedImportPatch(record,row,AUD_PERSON_IMPORT_MAP,mode,true);
+ const custom=(row.customFields||[]).filter(f=>{
+  if(!record||mode!=='delta')return true;
+  const definition=audExistingField(x,f);
+  return audImportChanged(definition?record.customFields?.[definition.id]:undefined,f.value);
+ });
+ return {standard,custom};
+}
+function audImportPlan(x,rows,people,mode){
+ const index=audImportIndex(x,people),plan=[];
+ for(const row of rows){
+  if(row.errors.length)continue;
+  const record=index.get(audImportKey(people?row.d.codigo:row.d.nombre));
+  if(record&&mode==='skip'){plan.push({row,record,kind:'skip'});continue;}
+  const patch=people?audPeopleImportPatch(x,record,row,mode):{standard:audMappedImportPatch(record,row,AUD_AUDIENCE_IMPORT_MAP,mode),custom:[]};
+  const changed=Object.keys(patch.standard).length>0||patch.custom.length>0;
+  plan.push({row,record,patch,kind:!record?'add':mode==='delta'&&!changed?'skip':'update'});
+ }
+ return plan;
+}
+function audImportCounts(plan){return {added:plan.filter(item=>item.kind==='add').length,updated:plan.filter(item=>item.kind==='update').length,skipped:plan.filter(item=>item.kind==='skip').length};}
+function audRefreshImportMode(){
+ const mode=audImportMode(),people=audExcelSetup?.mode==='personas',plan=audImportPlan(current(),audV22Rows,people,mode),{added,updated,skipped}=audImportCounts(plan),total=added+updated;
+ const note=document.getElementById('aud-v22-mode-note'),summary=document.getElementById('aud-v22-mode-summary'),button=document.getElementById('aud-v22-commit');
+ if(note)note.textContent={skip:'Importa solo los registros nuevos; conserva los existentes.',update:'Actualiza los campos del archivo, incluso si están vacíos.',delta:'Agrega registros nuevos y modifica solo valores diferentes. Las celdas vacías conservan los datos guardados.'}[mode];
+ if(summary)summary.textContent=added+' nuevas · '+updated+' para actualizar · '+skipped+(mode==='delta'?' sin cambios':' omitidas');
+ if(button){button.disabled=!total;button.textContent=total?'Importar '+total+(people?' personas':' audiencias'):'Sin registros nuevos o cambios para importar';}
+}
+function commitAudienceCSVV22(){
+ if(audExcelSetup?.mode==='personas')return audCommitPeopleImport();
+ const x=current();if(audV22ImportInitiative!==x.id){audV22Rows=[];return alert('Vuelve a cargar el archivo en esta iniciativa.');}
+ const mode=audImportMode(),plan=audImportPlan(x,audV22Rows,false,mode),{added,updated,skipped}=audImportCounts(plan);
+ for(const item of plan){if(item.kind==='skip')continue;const record=item.record||{id:'aud-'+crypto.randomUUID()};Object.assign(record,item.patch.standard);if(item.kind==='add')x.audiences.push(record);}
+ audV22Rows=[];audExcelSetup=null;if(added||updated)save();alert(`Importadas: ${added} nuevas, ${updated} actualizadas, ${skipped} omitidas.`);render();
+}
 
 function audienceRegistration(x){const html=audienceRegistrationBase(x),start=html.indexOf('<form'),end=html.indexOf('</form>',start)+7,i=html.indexOf('<p class="muted">Carga tu archivo'),j=html.indexOf('<h3>Audiencias',i),list=html.slice(j,html.lastIndexOf('</section>'));return `<section class="panel aud-setup"><h2>Gestionar audiencias</h2><details ${audienceEditing||audQuickCreateOpen||!x.audiences.length?'open':''}><summary class="secondary">${audienceEditing?'Editar audiencia':'＋ Crear audiencia'}</summary>${html.slice(start,end)}</details><details><summary class="secondary">↑ Importar Excel</summary>${html.slice(i,j)}</details><details><summary class="secondary">Ver audiencias · ${x.audiences.length}</summary>${list}</details></section>`+audGroupPanel(x)+audPeoplePanel(x);}
 
@@ -231,16 +282,16 @@ function audBuildPeopleImport(data,mapping,bulk,x,assignments={}){
  const extra=fields.map((m,i)=>m.key.startsWith('custom:')?{...audValidatePersonField(x,m),sourceHeader:String(data.headers[i]||'').trim()}:null),identities=extra.filter(Boolean).map(audFieldIdentity);
  if(new Set(identities).size!==identities.length)throw Error('Hay campos propios repetidos con el mismo nombre y alcance.');
  const sourceColumns=fields.map((m,i)=>({field:m.key,label:String(data.headers[i]||'').trim()})).filter(c=>c.field&&!c.field.startsWith('custom:'));
- const seen=new Set();return data.rows.map((row,i)=>{
+ const seen=new Set(),existingByCode=audImportIndex(x,true);return data.rows.map((row,i)=>{
   const d={},customFields=[];fields.forEach((field,j)=>{const value=String(row[data.headers[j]]??'').trim();if(extra[j])customFields.push({...extra[j],value});else if(field.key)d[field.key]=value;});
   const errors=[],key=String(d.codigo||'').toLocaleLowerCase('es');if(!key)errors.push('Código vacío');if(seen.has(key))errors.push('Código repetido en el archivo');seen.add(key);
   if(bulk.role&&(bulk.overwrite||!d.rol_cambio))d.rol_cambio=bulk.role;
-  const fileAudience=d.audiencia||'';if(fileAudience&&!d.rol_cambio)d.rol_cambio=fileAudience;
-  const destination=bulk.audience&&(bulk.overwrite||!fileAudience)?bulk.audience:(assignments[fileAudience]||fileAudience),audience=(x.audiences||[]).find(a=>a.id===destination||a.name.trim().toLocaleLowerCase('es')===destination.toLocaleLowerCase('es'));
+  const fileAudience=d.audiencia||'',inferredRole=!!(fileAudience&&!d.rol_cambio);if(inferredRole)d.rol_cambio=fileAudience;
+  const existing=existingByCode.get(key),explicitDestination=bulk.audience&&(bulk.overwrite||!fileAudience)?bulk.audience:(assignments[fileAudience]||fileAudience),inferredAudience=!explicitDestination&&!!existing?.audienceId,destination=explicitDestination||existing?.audienceId||'',audience=(x.audiences||[]).find(a=>String(a.id)===String(destination)||a.name.trim().toLocaleLowerCase('es')===String(destination).toLocaleLowerCase('es'));
   if(!audience)errors.push('Selecciona una audiencia de destino');else d.parent_audience_id=audience.id;
   for(const f of customFields)if(f.value&&f.scope==='behavior'&&audience&&!audApplicable((x.behaviors||[]).find(b=>b.id===f.behaviorId),{audienceId:audience.id}))errors.push('El comportamiento de «'+f.label+'» no aplica a esta audiencia');
   for(const f of customFields){try{f.value=audCustomValue(audExistingField(x,f)||f,f.value);}catch(err){errors.push(err.message);}}
-  return {d,customFields,sourceColumns,errors,line:i+2};
+  return {d,customFields,sourceColumns,inferredRole,inferredAudience,errors,line:i+2};
  });
 }
 const AUD_PERSON_IMPORT_MAP={codigo:'code',nombre:'name',tipo:'kind',poblacion:'population',cargo:'job',vicepresidencia:'vicepresidency',direccion:'direction',equipo:'team',correo:'email',rol_cambio:'changeRole',parent_audience_id:'audienceId',segmento:'segment',autoridad:'authority',interes_influencia:'position',impacto:'impact',evidencia:'classificationEvidence',impactos_especificos:'specificImpact',historial_cambio:'changeHistory'};
@@ -256,17 +307,20 @@ function audRememberImportedColumn(x,key,label,sourceHeader=label){
 }
 function audCommitPeopleImport(){
  const x=current(),st=audExcelSetup;if(!st||st.initiativeId!==x.id||audV22ImportInitiative!==x.id)return alert('Vuelve a cargar el archivo en esta iniciativa.');
- const mode=document.getElementById('aud-v22-mode').value,valid=audV22Rows.filter(r=>!r.errors.length);x.audiencePeople ||= [];
+ const mode=audImportMode(),valid=audV22Rows.filter(r=>!r.errors.length);
  try{for(const {d,customFields=[]} of valid){if(!x.audiences.some(a=>a.id===d.parent_audience_id))throw Error('La audiencia de destino ya no existe. Vuelve a validar.');for(const f of customFields){audValidatePersonField(x,f);f.value=audCustomValue(audExistingField(x,f)||f,f.value);if(f.value&&f.scope==='behavior'&&!audApplicable(x.behaviors.find(b=>b.id===f.behaviorId),{audienceId:d.parent_audience_id}))throw Error('El alcance del comportamiento cambió. Vuelve a validar.');}}}catch(err){return alert(err.message);}
- let added=0,updated=0;for(const {d,customFields=[],sourceColumns=[]} of valid){
-  let person=x.audiencePeople.find(p=>String(p.code||'').trim().toLocaleLowerCase('es')===d.codigo.toLocaleLowerCase('es'));if(person&&mode==='skip')continue;
-  if(!person){person={id:'person-'+crypto.randomUUID(),code:d.codigo,createdAt:new Date().toISOString()};x.audiencePeople.push(person);added++;}else updated++;
-  for(const [key,field] of Object.entries(AUD_PERSON_IMPORT_MAP))if(d[key]!==undefined)person[field]=d[key];
-  for(const c of sourceColumns){const property=AUD_PERSON_IMPORT_MAP[c.field]||(c.field==='audiencia'&&!sourceColumns.some(col=>col.field==='rol_cambio')?'changeRole':'');if(property)audRememberImportedColumn(x,'person:'+property,c.label);}
-  for(const f of customFields){const definition=audEnsurePersonField(x,f);person.customFields ||= {};person.customFields[definition.id]=f.value;audRememberImportedColumn(x,'custom:'+definition.id,definition.label,f.sourceHeader||definition.label);}
+ const plan=audImportPlan(x,valid,true,mode),{added,updated,skipped}=audImportCounts(plan);
+ if(added)x.audiencePeople ||= [];
+ for(const {row,record,patch,kind} of plan){
+  if(kind==='skip')continue;
+  const person=record||{id:'person-'+crypto.randomUUID(),code:row.d.codigo,createdAt:new Date().toISOString()};
+  Object.assign(person,patch.standard);
+  if(kind==='add')x.audiencePeople.push(person);
+  for(const c of row.sourceColumns||[]){const property=AUD_PERSON_IMPORT_MAP[c.field]||(c.field==='audiencia'&&!row.sourceColumns.some(col=>col.field==='rol_cambio')?'changeRole':'');if(property&&(kind==='add'||mode!=='delta'||Object.hasOwn(patch.standard,property)))audRememberImportedColumn(x,'person:'+property,c.label);}
+  for(const f of patch.custom){const definition=audEnsurePersonField(x,f);person.customFields ||= {};person.customFields[definition.id]=f.value;audRememberImportedColumn(x,'custom:'+definition.id,definition.label,f.sourceHeader||definition.label);}
   person.updatedAt=new Date().toISOString();
  }
- audV22Rows=[];audExcelSetup=null;audFilterRows=[];save();alert(`Personas importadas: ${added} nuevas, ${updated} actualizadas.`);render();
+ audV22Rows=[];audV22ImportInitiative=null;audExcelSetup=null;audFilterRows=[];if(added||updated)save();alert(`Personas importadas: ${added} nuevas, ${updated} actualizadas, ${skipped} omitidas${mode==='delta'?' por no tener cambios':''}.`);render();
 }
 // V2.6.13: valoración individual, selección masiva y distribución filtrada.
 let audPeopleExpanded=false;
@@ -389,7 +443,7 @@ function audRemoveDataFilter(key){const index=audFilterRows.indexOf(key);if(inde
 function audDataFiltersHTML(x){
  const fields=audSyncFilterRows(x),active=Object.values(audPersonFilters).some(Boolean),canAdd=!audFilterRows.includes('')&&fields.some(f=>!audFilterRows.includes(f.key));
  const options=selected=>['Datos de la lista','Seguimiento'].map(group=>{const list=fields.filter(f=>f.group===group&&(f.key===selected||!audFilterRows.includes(f.key)));return list.length?`<optgroup label="${group}">${list.map(f=>`<option value="${safe(f.key)}" ${f.key===selected?'selected':''}>${safe(f.group==='Datos de la lista'?audDataFieldLabel(x,f):f.label)}</option>`).join('')}</optgroup>`:'';}).join('');
- return `<section class="aud-list-data-filters aud-simple-filters" aria-label="Filtrar lista">${audFilterRows.map((key,index)=>{const field=fields.find(f=>f.key===key);return `<div class="aud-simple-filter-row"><label>Campo<select aria-label="Campo del filtro ${index+1}" onchange="audChangeFilterField(${index},this.value)"><option value="">Selecciona un campo de tu lista</option>${options(key)}</select></label>${field?audFilterSelect(field.key,'Valor',audSimpleFilterOptions(x,field)):'<label>Valor<select disabled><option>Elige un campo</option></select></label>'}${audFilterRows.length>1||audPersonFilters[key]?`<button type="button" class="secondary aud-filter-remove" aria-label="Quitar filtro ${index+1}" onclick="audRemoveFilterRow(${index})">×</button>`:''}</div>`;}).join('')}<div class="aud-filter-actions">${canAdd?'<button type="button" class="aud-filter-link" onclick="audAddFilterRow()">＋ Agregar filtro</button>':''}${active?'<button type="button" class="aud-filter-link" onclick="audClearPeopleFilters()">Limpiar filtros</button>':''}</div></section>`;
+ return `<section class="aud-list-data-filters aud-simple-filters" aria-label="Filtrar lista">${audFilterRows.map((key,index)=>{const field=fields.find(f=>f.key===key);return `<div class="aud-simple-filter-row"><label>Campo<select aria-label="Campo del filtro ${index+1}" onchange="audChangeFilterField(${index},this.value)"><option value="">Selecciona un campo de tu lista</option>${options(key)}</select></label>${field?audFilterSelect(field.key,'Valores',audSimpleFilterOptions(x,field)):'<label>Valores<select disabled><option>Elige un campo</option></select></label>'}${audFilterRows.length>1||audPersonFilters[key]?`<button type="button" class="secondary aud-filter-remove" aria-label="Quitar filtro ${index+1}" onclick="audRemoveFilterRow(${index})">×</button>`:''}</div>`;}).join('')}<div class="aud-filter-actions">${canAdd?'<button type="button" class="aud-filter-link" onclick="audAddFilterRow()">＋ Agregar filtro</button>':''}${active?'<button type="button" class="aud-filter-link" onclick="audClearPeopleFilters()">Limpiar filtros</button>':''}</div></section>`;
 }
 function audPersonDataHTML(x,p,bulk){
  const fields=(x.audiencePersonFields||[]).map(f=>({...f,key:'custom:'+f.id})).filter(f=>bulk||audDataFieldApplies(x,p,f));
@@ -425,7 +479,8 @@ function audOpenPersonForm(id) {
 function audIdentityDialog(x, person) {
  const p = person || {}, ids = audPersonAudienceIds(p);
  if (!person) {
-  const contextual = x.audiences.find(a => String(a.id) === audPersonFilters.audienceId);
+  const selectedAudiences=audFilterValues(audPersonFilters.audienceId);
+  const contextual = selectedAudiences.length===1?x.audiences.find(a => String(a.id) === selectedAudiences[0]):null;
   if (contextual || x.audiences.length === 1) ids.push(String((contextual || x.audiences[0]).id));
  }
  return `<dialog id="aud-person-drawer" class="aud-drawer" aria-labelledby="aud-drawer-title" oncancel="audCloseDrawer(event)">
@@ -543,16 +598,30 @@ function audArgs(v){return safe(JSON.stringify(String(v)));}
 function audUIRender(){const y=typeof window!=='undefined'?window.scrollY:0;render();if(typeof window!=='undefined')window.scrollTo(0,y);audMountDrawer();}
 function audChangePeopleView(view){audPeopleView=['position','authority','adoption','data'].includes(view)?view:'adoption';audPersonFilters={...audPersonFilters,position:'',authority:'',adoptionState:''};audPeoplePage=0;audUIRender();}
 function audChangeBehavior(id){audBehaviorId=id;audPersonFilters.adoptionState='';audPeoplePage=0;audUIRender();}
-function audPersonRows(x){const fields=new Map(audPersonDataFields(x).map(f=>[f.key,f]));return (x.audiencePeople||[]).filter(p=>Object.entries(audPersonFilters).every(([k,v])=>{
- if(!v)return true;if(k==='search')return audFieldLabelKey(String(p.code||'')+' '+(p.name||'')).includes(audFieldLabelKey(v));
- if(k==='audienceId')return audPersonAudienceIds(p).includes(v);
- if(k==='groupId')return audGroupMembers(x,audGroups(x).find(g=>String(g.id)===v)).some(m=>String(m.id)===String(p.id));
- if(k==='quadrant')return (audQuadrant(p)||'unclassified')===v;
- if(k==='adoptionState'){if(audBehaviorId===AUD_GENERAL_ADOPTION)return audGeneralAdoptionState(p)===v;const b=audCurrentBehavior(x);if(b)return audAdoptionState(p,b)===v;const behaviors=audAdoptionBehaviors(x,p),general=audLatestAdoption(p,AUD_GENERAL_ADOPTION);return v==='notApplicable'?!behaviors.length&&!general:general?.stage===v||behaviors.some(b=>audAdoptionState(p,b)===v);}
- if(k.startsWith('person:')||k.startsWith('custom:')){const field=fields.get(k);return !!field&&audDataFieldToken(x,p,field)===v;}
- return (p[k]||'unclassified')===v;
- }));}
-function audPersonFilter(k,v){audPersonFilters[k]=v;audPeoplePage=0;audUIRender();}
+// Un valor o varios por campo; OR dentro de cada filtro, AND entre campos.
+function audFilterValues(raw){return [...new Set((Array.isArray(raw)?raw:[raw]).filter(v=>v!==null&&v!==undefined&&String(v)!=='').map(String))];}
+function audPersonRows(x){
+ const fields=new Map(audPersonDataFields(x).map(f=>[f.key,f]));
+ const filters=Object.entries(audPersonFilters).map(([key,value])=>[key,audFilterValues(value)]).filter(([,values])=>values.length);
+ const groupIds=audFilterValues(audPersonFilters.groupId),members=new Set(groupIds.flatMap(id=>audGroupMembers(x,audGroups(x).find(g=>String(g.id)===id)).map(p=>String(p.id))));
+ return (x.audiencePeople||[]).filter(p=>filters.every(([k,values])=>{
+ if(k==='search')return audFieldLabelKey(String(p.code||'')+' '+(p.name||'')).includes(audFieldLabelKey(values[0]));
+ if(k==='audienceId')return audPersonAudienceIds(p).some(id=>values.includes(String(id)));
+ if(k==='groupId')return members.has(String(p.id));
+ if(k==='quadrant')return values.includes(audQuadrant(p)||'unclassified');
+ if(k==='adoptionState'){
+  if(audBehaviorId===AUD_GENERAL_ADOPTION)return values.includes(audGeneralAdoptionState(p));
+  const b=audCurrentBehavior(x);if(b)return values.includes(audAdoptionState(p,b));
+  const behaviors=audAdoptionBehaviors(x,p),general=audLatestAdoption(p,AUD_GENERAL_ADOPTION);
+  return values.some(v=>v==='notApplicable'?!behaviors.length&&!general:general?.stage===v||behaviors.some(b=>audAdoptionState(p,b)===v));
+ }
+ if(k.startsWith('person:')||k.startsWith('custom:')){const field=fields.get(k);return !!field&&values.includes(audDataFieldToken(x,p,field));}
+ return values.includes(String(p[k]||'unclassified'));
+ }));
+}
+function audPersonFilter(k,v){
+ const selected=audFilterValues(v);audPersonFilters[k]=selected.length>1?selected:selected[0]||'';audPeoplePage=0;audUIRender();
+}
 // Actualiza los resultados sin reconstruir el buscador ni perder el foco al escribir.
 function audPersonSearch(input){
  const value=input.value;if(value===audPersonFilters.search)return;audPersonFilters.search=value;audPeoplePage=0;
@@ -562,12 +631,37 @@ function audPersonSearch(input){
 }
 function audClearPeopleFilters(){audFilterRows=[];audPersonFilters={audienceId:'',direction:'',team:'',search:''};audPeoplePage=0;audUIRender();}
 function audFilterSelect(key,label,options,empty='Todos'){
- return `<label>${safe(label)}<select data-aud-filter-key="${safe(key)}" onchange="audPersonFilter(${audArgs(key)},this.value)"><option value="">${empty}</option>${options.map(([v,n])=>`<option value="${safe(v)}" ${audPersonFilters[key]===v?'selected':''}>${safe(n)}</option>`).join('')}</select></label>`;
+ const selected=new Set(audFilterValues(audPersonFilters[key])),labels=options.filter(([value])=>selected.has(String(value))).map(([,name])=>String(name));
+ const caption=selected.size===0?empty:selected.size===1?(labels[0]||'1 seleccionado'):selected.size+' seleccionados';
+ return `<div class="aud-filter-field"><span class="aud-filter-label">${safe(label)}</span><details class="aud-filter-multi" data-aud-filter-key="${safe(key)}"><summary aria-label="${safe(label+': '+caption)}" title="${safe(labels.join(', ')||empty)}" onclick="audFilterCloseOthers(this)"><span data-aud-filter-caption>${safe(caption)}</span></summary><div class="aud-filter-popover">${options.length>7?'<input type="search" class="aud-filter-option-search" data-aud-filter-search aria-label="Buscar opciones" placeholder="Buscar opciones…" oninput="audFilterSearch(this)">':''}<div class="aud-filter-options" data-aud-filter-options>${options.map(([v,n])=>`<label class="aud-filter-choice" data-aud-filter-choice data-aud-search-label="${safe(audFieldLabelKey(n))}"><input type="checkbox" value="${safe(v)}" ${selected.has(String(v))?'checked':''} onchange="audToggleFilterValue(this)"><span>${safe(n)}</span></label>`).join('')||'<small class="muted">No hay opciones disponibles</small>'}<small class="muted" data-aud-filter-no-results hidden>No hay coincidencias</small></div><div class="aud-filter-popover-actions">${selected.size?'<button type="button" class="aud-filter-link" onclick="audClearFilterPicker(this)">Limpiar</button>':''}<button type="button" class="aud-filter-link" onclick="audFinishFilterPicker(this)">Listo</button></div></div></details></div>`;
 }
+function audFilterCloseOthers(summary){const currentPicker=summary.closest('[data-aud-filter-key]');document.querySelectorAll('.aud-filter-multi[open]').forEach(picker=>{if(picker!==currentPicker)picker.open=false;});}
+function audFilterSearch(input){
+ const picker=input.closest('[data-aud-filter-key]'),query=audFieldLabelKey(input.value),options=Array.from(picker.querySelectorAll('[data-aud-filter-choice]'));
+ options.forEach(option=>{option.hidden=!option.dataset.audSearchLabel.includes(query);});
+ const none=picker.querySelector('[data-aud-filter-no-results]');if(none)none.hidden=!options.length||options.some(option=>!option.hidden);
+}
+function audApplyFilterPicker(picker,selected,focusValue=null){
+ const key=picker.dataset.audFilterKey,search=picker.querySelector('[data-aud-filter-search]')?.value||'',scroll=picker.querySelector('[data-aud-filter-options]')?.scrollTop||0;
+ audPersonFilter(key,selected);
+ const next=Array.from(document.querySelectorAll('.aud-filter-multi')).find(el=>el.dataset.audFilterKey===key);if(!next)return;
+ next.open=true;
+ const searchInput=next.querySelector('[data-aud-filter-search]');if(searchInput){searchInput.value=search;audFilterSearch(searchInput);}
+ const list=next.querySelector('[data-aud-filter-options]');if(list)list.scrollTop=scroll;
+ const focus=focusValue===null?next.querySelector('summary'):Array.from(next.querySelectorAll('input[type="checkbox"]')).find(input=>input.value===focusValue);
+ focus?.focus({preventScroll:true});
+}
+function audToggleFilterValue(input){
+ const picker=input.closest('[data-aud-filter-key]'),selected=new Set(audFilterValues(audPersonFilters[picker.dataset.audFilterKey]));
+ if(input.checked)selected.add(input.value);else selected.delete(input.value);
+ audApplyFilterPicker(picker,[...selected],input.value);
+}
+function audClearFilterPicker(button){audApplyFilterPicker(button.closest('[data-aud-filter-key]'),[]);}
+function audFinishFilterPicker(button){const picker=button.closest('[data-aud-filter-key]');picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});}
 function audPersonFilterHTML(x){
  return `<div class="aud-filterbar"><label>Buscar persona<input type="search" data-aud-person-search placeholder="Código o nombre" value="${safe(audPersonFilters.search||'')}" oninput="audPersonSearch(this)"></label>${audFilterSelect('audienceId','Audiencia',(x.audiences||[]).map(a=>[a.id,a.name]),'Todas')}</div>${audDataFiltersHTML(x)}`;
 }
-function audViewBehaviors(x){return audAdoptionBehaviors(x).filter(b=>!audPersonFilters.audienceId||audApplicable(b,{audienceId:audPersonFilters.audienceId}));}
+function audViewBehaviors(x){const ids=audFilterValues(audPersonFilters.audienceId);return audAdoptionBehaviors(x).filter(b=>!ids.length||ids.some(id=>audApplicable(b,{audienceId:id})));}
 function audAssignedSummary(x,p){const behaviors=audAdoptionBehaviors(x,p),assessed=behaviors.filter(b=>{const r=audLatestAdoption(p,b.id);return r&&r.stage!=='unknown';}).length;return {total:behaviors.length,assessed,behaviors};}
 function audPersonAdoptionCell(x,p,b){
  if(b)return audStateBadge(p,b);if(audBehaviorId===AUD_GENERAL_ADOPTION)return audGeneralStateBadge(p);
