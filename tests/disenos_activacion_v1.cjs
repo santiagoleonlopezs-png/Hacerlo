@@ -81,7 +81,7 @@ context.ivState(x).audience='';context.ivState(x).dimension='';context.ivState(x
 const grouped=context.ivGroup(x,'audience');assert.equal(grouped.find(g=>g.id==='a1').rows.length,3);assert.equal(grouped.find(g=>g.id==='a2').rows.length,1);assert.equal(grouped.find(g=>g.id==='__unassigned__').rows.length,1);
 assert.match(context.atChangePlanPanel(x,true),/Plan de cambio por audiencias/);
 assert.match(context.atChangePlanPanel(x,true),/4 acciones únicas/);
-assert.match(context.atChangePlanPanel(x,true),/más de una columna/);
+assert.match(context.atChangePlanPanel(x,true),/más de un grupo/);
 context.ivState(x).behavior='__unassigned__';assert.equal(context.ivRows(x).length,1);assert.equal(context.ivRows(x)[0].index,3);
 context.ivEnsureVisible(x,0);assert.equal(context.ivRows(x).length,4,'Acción seleccionada se vuelve visible');
 assert.equal(saves,4,'Los filtros no guardan ni modifican datos');
