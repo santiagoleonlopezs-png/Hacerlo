@@ -32,3 +32,22 @@
 
 /* Acciones del diseño actual, dentro del editor pero en formularios independientes. */
 .dd-design-linked-actions{margin:12px 0 16px;padding:0 0 12px;border-bottom:1px solid var(--hp-line,#294853)}
+
+
+/* Pasos compactos: solo el contenido solicitado ocupa espacio. */
+.dd-instruction-steps{gap:7px}
+.dd-instruction-step{padding:7px 10px}
+.dd-step-extras{display:flex;flex-wrap:wrap;gap:3px 12px;padding-top:3px;margin-left:31px;border-top:1px solid var(--hp-line,#294853)}
+.dd-step-extra{flex:1 1 210px;min-width:0;margin:0;border:0;padding:0;background:transparent}
+.dd-step-extra[open]{flex-basis:100%}
+.dd-step-extra>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;min-height:29px;padding:3px 2px;font-size:12px;font-weight:400;color:var(--hp-muted,#a9c0cb)}
+.dd-step-extra>summary::-webkit-details-marker{display:none}
+.dd-step-extra>summary:after{content:'⌄';margin-left:auto;color:var(--hp-accent,#42d6c5);font-size:14px;line-height:1}
+.dd-step-extra[open]>summary:after{content:'⌃'}
+.dd-step-extra>summary:hover,.dd-step-extra>summary:focus-visible,.dd-step-extra[open]>summary{color:inherit}
+.dd-step-extra>summary:focus-visible{outline:2px solid var(--hp-accent,#42d6c5);outline-offset:2px;border-radius:4px}
+.dd-step-filled{color:var(--hp-accent,#42d6c5);font-size:12px;line-height:1}
+.dd-step-filled[hidden]{display:none!important}
+.dd-step-extra>input,.dd-step-extra>textarea{display:block;width:100%;box-sizing:border-box;font-size:13px;padding:8px;margin:2px 0 7px;min-width:0}
+.dd-step-extra>textarea{resize:vertical}
+@media(max-width:600px){.dd-step-extras{margin-left:0}.dd-step-extra{flex-basis:100%}.dd-step-extra>summary{min-height:34px}.dd-instruction-step{padding:7px 9px}}
