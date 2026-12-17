@@ -1,3 +1,4 @@
+require('./audiencias_ecosistema_v1.cjs');
 /* Datos ficticios: importación, persistencia, filtros y estados por alcance. */
 const {JSDOM}=require('jsdom'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
