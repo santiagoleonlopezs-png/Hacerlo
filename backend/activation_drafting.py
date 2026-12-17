@@ -51,6 +51,8 @@ def activation_context(state: dict, action_index: int, kind: str,
         for b in behaviors if isinstance(b, dict)
         and str(b.get("id")) in action_behavior_ids
     ][:3]
+    if "__transversal__" in action_behavior_ids:
+        linked = [{"id": "__transversal__", "objetivo": "Movilizar todos los comportamientos de la iniciativa", "criterio": compact(" / ".join(str(b.get("name") or "") for b in behaviors if isinstance(b, dict)), 600)}]
     # Si no hay enlace, mostrar solamente el comportamiento global:
     # no inventar una asociación a otro comportamiento distinto.
     result = state.get("objective") or state.get("expected") or ""

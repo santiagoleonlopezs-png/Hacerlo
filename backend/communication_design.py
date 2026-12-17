@@ -43,6 +43,9 @@ def communication_context(state, audience_id, behavior_id, topic, bias):
         return next((r for r in state.get(key, []) if isinstance(r, dict) and str(r.get("id")) == id), None)
     audience = find("audiences", audience_id)
     behavior = find("behaviors", behavior_id)
+    if behavior_id == "__transversal__":
+        names = [compact(b.get("name") or b.get("behavior"), 140) for b in (state.get("behaviors") or []) if isinstance(b, dict)]
+        behavior = {"name": "Transversal. Movilizar todos los comportamientos de esta iniciativa. " + " / ".join(names)}
     if audience is None or behavior is None:
         raise ValueError("La audiencia o el comportamiento no existen en esta iniciativa.")
     linked = behavior.get("scope") != "specific" or audience_id in [str(v) for v in (behavior.get("audienceIds") or [])]
