@@ -205,6 +205,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 let logoutPending=false;
 async function logoutHacerlo(){
  if(logoutPending)return false;
+ if(typeof ddDrafts!=='undefined'&&ddDrafts.size&&!confirm('Al cerrar sesión se perderán los borradores temporales de diseño. ¿Continuar?'))return false;
  if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return false;
  logoutPending=true;
  try{
@@ -214,6 +215,7 @@ async function logoutHacerlo(){
   }
   const {error}=await sb.auth.signOut();
   if(error)throw error;
+  if(typeof ddClearTemporary==='function')ddClearTemporary();
   if(typeof labAdaptiveClear==='function')labAdaptiveClear();
   clearTimeout(syncTimer);cloudReady=false;cloudOrgId=null;cloudUserId=null;syncPending=false;
    page='Inicio';phase=0;expandedNavStep=null;

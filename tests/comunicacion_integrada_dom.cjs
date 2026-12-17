@@ -32,5 +32,22 @@ q('.dd-plan-row').click();assert.equal(d.querySelectorAll('.dd-single').length,1
 assert.equal(q('.dd-single h2').textContent,'Comunicado 1');q('.dd-single button').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
 d.querySelectorAll('.dd-plan-row')[1].click();assert.equal(q('.dd-single h2').textContent,'Comunicado 2');q('.dd-single button[onclick^="ddOpenActivation"]').click();
 assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.equal(q('#cac-ai-create'),null);assert.equal(x.actions[0].activationSequence.length,1);
-assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
+async function checkDrafts(){
+ x._cloudId='fixture';w.cloudReady=true;w.SUPABASE_URL='https://fixture.invalid';w.SUPABASE_PUBLISHABLE_KEY='fixture';w.confirmCloudSave=async()=>({ok:true});w.sb={auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}};
+ w.page='Diseño comunicacional';w.ddResetCommunication();w.render();w.ddSelectTab('messages');
+ const form=q('#dd-design-form');form.querySelector('[name="audienceId"]').value='a1';form.querySelector('[name="behaviorId"]').value='b1';form.querySelector('[name="topic"]').value='Acompañamiento';form.querySelector('[value="framing"]').click();
+ assert.equal(form.querySelector('[name="message"]').required,false);
+ let release;const wait=new Promise(r=>{release=r});w.fetch=async()=>{await wait;return {ok:true,json:async()=>({messages:[{message:'Mensaje generado de prueba'}]})}};
+ const job=w.ddGenerateMessages(form.querySelector('[data-dd-generate]'));
+ w.ddSelectTab('plan');release();await job;w.ddResetCommunication();w.render();w.ddSelectTab('messages');
+ assert.equal(q('[name="topic"]').value,'Acompañamiento');assert.equal(q('[name="message"]').value,'');
+ q('.dd-suggestions button').click();assert.equal(q('[name="message"]').value,'Mensaje generado de prueba');
+ w.render=()=>{d.getElementById('app').innerHTML=w.ddDesignPage(x,'learning')};w.render();
+ assert.ok(!q('[name="gap"]').required&&!q('[name="topics"]').required);
+ w.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).payload.learning,true);return {ok:true,json:async()=>({topics:[{message:'Escucha activa',reason:'Simula una conversación'}]})}};
+ await w.ddGenerateMessages(q('[data-dd-generate]'));q('.dd-suggestions button').click();q('.dd-suggestions button').click();
+ assert.equal(q('[name="topics"]').value,'Escucha activa');assert.equal(x.actions.length,2);
+ assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
+}
+checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});
 console.log('DOM comunicación integrada OK: selección, sesgos, dos acciones únicas, plan y reutilización en Activación.');

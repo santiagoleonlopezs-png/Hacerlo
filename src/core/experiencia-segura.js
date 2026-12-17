@@ -36,5 +36,5 @@ render=function(){
  return result;
 };
 window.addEventListener('beforeunload',event=>{
- if(hcxPendingForms().length||cloudSaveVersion>cloudConfirmedVersion){event.preventDefault();event.returnValue='';}
+ if((typeof ddDrafts!=='undefined'&&ddDrafts.size)||hcxPendingForms().length||cloudSaveVersion>cloudConfirmedVersion){event.preventDefault();event.returnValue='';}
 });

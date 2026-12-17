@@ -21,3 +21,9 @@ class CommunicationDesignTests(unittest.TestCase):
         raw=json.dumps({"messages":[{"message":"Conoce el paso que debes realizar","reason":"Claridad"},{"message":"Conoce el paso que debes realizar"},{"message":"Pregunta qué apoyo necesita tu equipo","reason":"Escucha"}]})
         self.assertEqual(len(messages_from_response(raw)),2)
         with self.assertRaises(ValueError):messages_from_response('{"messages":[]}')
+    def test_learning_optional_gap(self):
+        from communication_design import learning_context, learning_topics
+        c=learning_context(self.state,"a","beh","")
+        self.assertEqual(c["brecha_opcional"],"")
+        self.assertNotIn("narrativa",c)
+        self.assertEqual(len(learning_topics('{"topics":[{"topic":"Escucha"},{"topic":"escucha"}]}')),1)
