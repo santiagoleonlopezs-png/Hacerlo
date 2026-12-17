@@ -163,7 +163,7 @@ function eeImportRegisteredSegments(button){
 }
 function eeSegmentReuseControls(){
  return '<div class="ee-segment-reuse"><label>Origen<select name="segmentImportScope"><option value="portfolio">Portafolio de la empresa</option><option value="initiative">Esta iniciativa</option></select></label>'+
- '<button type="button" class="secondary" onclick="eeImportRegisteredSegments(this)">Traer vicepresidencias y direcciones ya registradas</button></div>'+
+ '<button type="button" class="secondary ee-segment-reuse-btn" aria-label="Traer vicepresidencias y direcciones ya registradas" title="Traer vicepresidencias y direcciones ya registradas" onclick="eeImportRegisteredSegments(this)">↓ Traer registradas</button></div>'+
  '<p class="muted ee-segment-import-status" data-ee-segment-import-status role="status" aria-live="polite"></p>';
 }
 function eeAppConfigPanel(x,s){

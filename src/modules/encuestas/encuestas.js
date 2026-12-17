@@ -409,6 +409,54 @@ async function eePreviewImport(){const state=eeImport,s=eeSurvey(),x=current();i
  }catch(e){eeMsg(e.message,true);}}
 function eeCommitImport(){const s=eeSurvey();if(!eeImport?.accepted||eeImport.errors.length||eeImport.surveyId!==s.id||eeImport.initiativeId!==current().id||s.status!=='active')return;const seen=new Set(s.responses.flatMap(r=>[r.id,r.externalId,r.importKey].filter(Boolean)));const rows=eeImport.accepted.filter(r=>!seen.has(r.importKey)&&!seen.has(r.id));eeStampImport(s,rows,eeImport.fileName||'',eeImport.importMoment||s.wave);s.responses.push(...rows);eeIntegrate(current(),s);eeImport=null;save();eeTab='resultados';render();eeMsg(rows.length+' respuestas importadas.');}
 function eeSummaryPanel(x){if(typeof page==='string'&&page==='Indicadores')return '';const list=EE.init(x).filter(s=>s.responses.length);if(!list.length)return '';return `<section class="panel"><div class="flex" style="justify-content:space-between"><h2>Evidencia de encuestas y experiencias</h2><button class="secondary" onclick="go('Encuestas y experiencias')">Abrir módulo →</button></div>${list.map(s=>{const a=EE.summarize(s);return `<p><b>${safe(s.title)}</b> · ${a.n} respuestas · ${a.metrics.map(m=>safe(m.label)+': '+(m.value??'—')+safe(m.unit)).join(' · ')}</p>`;}).join('')}${(x.surveyPriorities||[]).length?`<h3>Señales para priorizar</h3>${x.surveyPriorities.map(p=>`<p>${safe(p.label)}: ${p.value} · ${safe(p.reason)} · n=${p.n}</p>`).join('')}<p class="muted">Señales descriptivas; conservan la priorización manual de impacto y esfuerzo.</p>`:''}<button class="secondary" onclick="eeExportSimulation()">↓ Entradas para Simulación de Capacidad de Cambio</button></section>`;}
+function eePublicationProblem(s){
+ if(!String(s.title||'').trim())return {section:'questions',message:'Escribe y guarda el nombre de la encuesta.'};
+ if(!Array.isArray(s.questions)||!s.questions.length||s.questions.length>100)return {section:'questions',message:'Agrega y guarda entre 1 y 100 preguntas.'};
+ for(const [index,q] of s.questions.entries()){
+  if(q.type==='choice'&&(q.missingChoiceOptions||(Array.isArray(q.options)&&q.options.some(v=>/^Completar opción\b/i.test(v)))))return {section:'questions',message:'Completa las alternativas de la pregunta '+(index+1)+' y guarda el diseño.'};
+  try{EE.validateQuestions([q]);}catch(err){return {section:'questions',message:'Pregunta '+(index+1)+': '+err.message+' Revisa y guarda el diseño.'};}
+ }
+ try{EE.validateQuestions(s.questions);}catch(err){return {section:'questions',message:err.message+' Revisa y guarda el diseño.'};}
+ if(eeIsPriority(s)&&(typeof priorityScoreReady!=='function'||!priorityScoreReady(s)))return {section:'questions',message:'Completa los valores de respuesta para Impacto y Esfuerzo.'};
+ if(s.anonymous!==false&&s.segmentedIdentity===true){
+  for(const f of eeSegmentFields(s)){
+   const options=s.segmentOptions?.[f.key];
+   if(!Array.isArray(options)||!options.length||options.length>200||options.some(o=>typeof o!=='string'||!o.trim()||o.length>120))
+    return {section:'apply',message:'Configura las opciones de '+f.label+' y pulsa Guardar aplicación.'};
+  }
+ }
+ if(Boolean(s.applicationStart)!==Boolean(s.applicationEnd)||(s.applicationStart&&(!Number.isFinite(Date.parse(s.applicationStart))||!Number.isFinite(Date.parse(s.applicationEnd))||Date.parse(s.applicationEnd)<=Date.parse(s.applicationStart))))
+  return {section:'apply',message:'Corrige las fechas de inicio y fin, o déjalas ambas vacías, y guarda la aplicación.'};
+ return null;
+}
+function eeGoShareDesign(section){
+ eeTab='diseño';eeDesignOpen=section==='questions'?'questions':'apply';eeImport=null;render();
+}
+function eeShareReadiness(s){
+ const problem=eePublicationProblem(s);
+ const state=s.status==='draft'?'Encuesta en borrador. Puedes activarla y generar el enlace aquí.':s.status==='closed'?'Captura cerrada. Reabrirla permite recibir nuevas respuestas.':'';
+ const window=eeApplicationCheck(s);
+ const messages=[problem?.message||state,!window.ok?window.message:'',!s.publication?.id?'Aún no hay enlace guardado. Recuperar respuestas buscará si ya existe uno en el servidor.':''].filter(Boolean);
+ if(!messages.length)return '';
+ return '<div class="ee-share-readiness"><span>'+messages.map(safe).join(' ')+'</span>'+
+  (problem?'<button type="button" class="secondary" onclick="eeGoShareDesign(\''+problem.section+'\')">'+(problem.section==='questions'?'Revisar preguntas':'Revisar aplicación')+'</button>':'')+'</div>';
+}
+function eeShareFeedback(message,error=false){
+ const el=$('ee-share-feedback');
+ if(!el)return eeMsg(message,error);
+ el.textContent=message;el.setAttribute('role',error?'alert':'status');el.setAttribute('data-error',String(error));
+}
+function eeShareError(error){
+ const message=error?.message||'Revisa la conexión e inténtalo nuevamente.';
+ if(error?.code==='42501'||error?.status===403||/row.level security|permission denied/i.test(message))return 'No tienes permiso para esta operación en la empresa. Solicita acceso al administrador.';
+ if(error?.status===401||['PGRST301','PGRST302'].includes(error?.code))return 'Tu sesión no está autorizada. Vuelve a iniciar sesión e inténtalo de nuevo.';
+ if(/failed to fetch|networkerror|network request failed/i.test(message))return 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+ return message;
+}
+let eePublishing=false;
+function eeShareBusy(busy){
+ for(const id of ['ee-publish-button','ee-pull-button','ee-revoke-button']){const el=$(id);if(el)el.disabled=busy;}
+}
 function eeSharePanel(s){
  const x=current(),audiences=x?.audiences||[],selected=eeAssignedAudiences(x,s);
  const audienceSettings=audiences.length?
@@ -424,11 +472,13 @@ function eeSharePanel(s){
  return '<section class="panel ee-share-panel"><h3>Compartir instrumento</h3>'+
  '<p class="muted">Un enlace general y un solo QR para las audiencias que definas. Los enlaces específicos por audiencia y ola siguen disponibles como opción avanzada.</p>'+
  audienceSettings+
- '<div class="ee-share-actions flex"><button class="primary" '+(s.status!=='active'?'disabled':'')+' onclick="eePublish()">'+
- (s.publication&&!s.publication.revoked?'Actualizar enlace':'Generar enlace')+'</button>'+
- '<button class="secondary" '+(!s.publication?'disabled':'')+' onclick="eePull()">Recuperar respuestas</button>'+
- (s.publication?'<button class="secondary" onclick="eeRevoke()">Cerrar enlace</button>':'')+'</div>'+
- '<div id="ee-public-link">'+(s.publication&&!s.publication.revoked?eePublishLinks(s):'')+'</div>'+
+ eeShareReadiness(s)+
+ '<div class="ee-share-actions flex"><button type="button" id="ee-publish-button" class="primary" '+(eePublishing||eePulling?'disabled':'')+' onclick="eePublish()">'+
+ (s.status==='draft'?'Activar y generar enlace':s.status==='closed'?'Reabrir y habilitar enlace':s.publication&&!s.publication.revoked?'Actualizar enlace':'Generar enlace')+'</button>'+
+ '<button type="button" id="ee-pull-button" class="secondary" '+(eePublishing||eePulling?'disabled':'')+' onclick="eePull()">Recuperar respuestas</button>'+
+ (s.publication?.id&&!s.publication.revoked?'<button type="button" id="ee-revoke-button" class="secondary" '+(eePublishing||eePulling?'disabled':'')+' onclick="eeRevoke()">Cerrar enlace</button>':'')+'</div>'+
+ '<div id="ee-share-feedback" class="ee-share-feedback" role="status" aria-live="polite"></div>'+
+ '<div id="ee-public-link">'+(s.publication?.id&&s.publication.token&&!s.publication.revoked?eePublishLinks(s):'')+'</div>'+
  '<details class="ee-share-optional-settings"><summary>Otras condiciones de aplicación</summary><p class="muted">Las fechas, la ola y la identificación se configuran en Diseño → Aplicación del instrumento.</p><button class="secondary" type="button" onclick="eeSetTab(\'diseño\')">Ir al diseño</button></details></section>';
 }
 async function eeSaveShareTargets(event){
@@ -517,38 +567,117 @@ function eePublishLinks(s){
  }
  return html;
 }
+async function eeEnsureShareCloud(x,flush=false){
+ if(typeof cloudReady==='undefined'||!cloudReady||!cloudOrgId||typeof sb==='undefined')throw Error('Conéctate a HACERLO y comprueba tu conexión antes de continuar.');
+ const org=cloudOrgId;
+ if((flush||!x._cloudId)&&typeof confirmCloudSave==='function'){
+  const result=await confirmCloudSave();
+  if(!result?.ok)throw Error(result?.message||'No se pudo guardar la iniciativa. Reintenta el guardado.');
+ }
+ if(org!==cloudOrgId||!x._cloudId)throw Error('La iniciativa aún no está sincronizada. Revisa el estado de guardado y vuelve a intentar.');
+ return org;
+}
+function eePublicationQuery(x,s,org){
+ return sb.from('ee_publications').select('id,token,active,survey_local_id')
+  .eq('organization_id',org).eq('initiative_id',x._cloudId).eq('survey_local_id',s.id);
+}
+async function eeFindPublication(x,s,org){
+ // Primero valida el enlace conocido; si se perdió la referencia local,
+ // busca el mismo instrumento dentro de su iniciativa y empresa.
+ if(s.publication?.id){
+  const known=await eePublicationQuery(x,s,org).eq('id',s.publication.id).maybeSingle();
+  if(known.error)throw known.error;
+  if(known.data)return known.data;
+ }
+ const result=await eePublicationQuery(x,s,org).maybeSingle();
+ if(result.error){
+  if(result.error.code==='PGRST116')throw Error('Hay más de un enlace asociado al instrumento. No se creará otro; contacta soporte para recuperar el correcto.');
+  throw result.error;
+ }
+ return result.data;
+}
+function eeRememberPublication(s,pub){
+ if(!pub?.id||!pub.token)throw Error('El servidor no confirmó los datos del enlace.');
+ const prior=s.publication||{},revoked=pub.active===true?false:prior.id===pub.id&&s.status==='closed'?!!prior.revoked:true;
+ const publication={...prior,id:pub.id,token:pub.token,revoked};
+ const changed=JSON.stringify(prior)!==JSON.stringify(publication);
+ s.publication=publication;
+ return changed;
+}
 async function eePublish(){
- const s=eeSurvey(),x=current();if(s.status!=='active')return;
+ const s=eeSurvey(),x=current();if(!s||!x)return;
+ if(eePublishing||eePulling||eeDeletingResponse)return eeShareFeedback('Hay una operación en curso. Espera un momento.',true);
+ const problem=eePublicationProblem(s);
+ if(problem)return eeShareFeedback(problem.message,true);
+ if(!['draft','active','closed'].includes(s.status))return eeShareFeedback('Revisa el estado de la encuesta en Diseño.',true);
+ eePublishing=true;eeShareBusy(true);
+ const same=()=>current()?.id===x.id&&eeSurvey()?.id===s.id;
  try{
-  if(eeHasUnfinishedChoices(s))throw Error('Completa las opciones de las preguntas antes de publicar.');
-  if(eeIsPriority(s)&&(typeof priorityScoreReady!=='function'||!priorityScoreReady(s)))
-   throw Error('Completa los valores de respuesta para Impacto y Esfuerzo.');
-  if(!x._cloudId||!cloudOrgId)throw Error('Espera a que la iniciativa se guarde en Supabase.');
+  eeShareFeedback('Verificando el instrumento y la conexión…');
+  const org=await eeEnsureShareCloud(x,true);
+  if(!same())return;
   const snapshot=eePublicSnapshot(s);
-  if(!s.publication){
-   eeMsg('Creando enlace…');
-   const {data,error}=await sb.from('ee_publications')
-    .insert({initiative_id:x._cloudId,organization_id:cloudOrgId,survey_local_id:s.id,snapshot,active:true})
-    .select('id,token').single();
-   if(error)throw error;
-   s.publication=data;save();
-  }else{
-   // Actualizar la configuración del enlace existente sin cambiar token ni respuestas.
-   const {data:updated,error}=await sb.from('ee_publications').update({snapshot,active:true}).eq('id',s.publication.id).select('id');
-   if(error)throw error;
-   if(!updated?.length)throw Error('Supabase no confirmó la actualización del enlace.');
-   if(s.publication.revoked){s.publication.revoked=false;save();}
+  let publication=await eeFindPublication(x,s,org);
+  let created=false;
+  if(!same()||cloudOrgId!==org)return;
+  if(!publication){
+   if(s.publication?.id)throw Error('No se encontró el enlace guardado de esta encuesta. Revisa la conexión o los permisos antes de crear otro.');
+   eeShareFeedback('Creando enlace…');
+   const result=await sb.from('ee_publications').insert({initiative_id:x._cloudId,organization_id:org,survey_local_id:s.id,snapshot,active:true}).select('id,token,active,survey_local_id').single();
+   if(result.error?.code==='23505'){
+    publication=await eeFindPublication(x,s,org);
+    if(!publication)throw Error('Ya existe un enlace, pero no fue posible recuperarlo. Revisa tus permisos.');
+   }else if(result.error)throw result.error;
+   else {publication=result.data;created=true;}
   }
-  const container=$('ee-public-link');
-  if(container)container.innerHTML=eePublishLinks(s);
-  eeMsg('Enlace general listo para compartir.');
- }catch(e){eeMsg('No se pudo compartir: '+e.message,true);}
+  // Un enlace existente conserva su token y todas las respuestas.
+  if(!publication?.id)throw Error('El servidor no confirmó la publicación.');
+  if(!created){
+   const updated=await sb.from('ee_publications').update({snapshot,active:true})
+   .eq('id',publication.id).eq('organization_id',org).eq('initiative_id',x._cloudId).eq('survey_local_id',s.id)
+   .select('id,token,active,survey_local_id').maybeSingle();
+   if(updated.error)throw updated.error;
+   if(!updated.data)throw Error('El servidor no confirmó la actualización. Revisa si tienes permiso de edición.');
+   publication=updated.data;
+  }
+  if(cloudOrgId!==org||!EE.init(x).some(v=>v.id===s.id))return;
+  eeRememberPublication(s,publication);
+  s.status='active';s.updatedAt=EE.now();save();
+  if(same()){
+   render();
+   const window=eeApplicationCheck(s);
+   eeShareFeedback('Enlace general listo para compartir.'+(!window.ok?' '+window.message:''));
+  }
+  if(typeof confirmCloudSave==='function'){
+   const synced=await confirmCloudSave();
+   if(!synced?.ok&&same())eeShareFeedback('El enlace se creó en el servidor, pero no se confirmó su guardado en la iniciativa. Usa Recuperar respuestas para volver a localizarlo. '+(synced?.message||''),true);
+  }
+ }catch(e){if(same())eeShareFeedback('No se pudo compartir: '+eeShareError(e),true);}
+ finally{eePublishing=false;eeShareBusy(eePulling);}
 }
 async function eeCopyLink(button){const input=button?.closest('.ee-share-link')?.querySelector('input');if(!input)return;try{await navigator.clipboard.writeText(input.value);eeMsg('Enlace de aplicación copiado.');}catch{input.select();eeMsg('Selecciona y copia el enlace.');}}
-async function eeRevoke(){const s=eeSurvey();if(!s.publication)return;try{const token=EE.uid();const {error}=await sb.from('ee_publications').update({active:false,token}).eq('id',s.publication.id);if(error)throw error;s.publication.token=token;s.publication.revoked=true;save();render();eeMsg('Enlace revocado. Todas las respuestas se conservan y pueden recuperarse.');}catch(e){eeMsg(e.message,true);}}
+async function eeRevoke(){const s=eeSurvey();if(!s?.publication)return;if(eePublishing||eePulling)return eeShareFeedback('Hay una operación en curso. Espera un momento.',true);try{const token=EE.uid();const {error}=await sb.from('ee_publications').update({active:false,token}).eq('id',s.publication.id);if(error)throw error;s.publication.token=token;s.publication.revoked=true;save();render();eeMsg('Enlace revocado. Todas las respuestas se conservan y pueden recuperarse.');}catch(e){eeMsg(e.message,true);}}
 let eePulling=false;
-async function eePull(quiet=false){const s=eeSurvey(),x=current();if(!s?.publication||eePulling||eeDeletingResponse)return;eePulling=true;try{const seen=new Set(s.responses.map(r=>r.id)),rows=[];let start=0;while(true){const {data,error}=await sb.from('ee_submissions').select('id,answers,respondent,created_at,audience_id,wave').eq('publication_id',s.publication.id).order('created_at').order('id').range(start,start+499);if(error)throw error;rows.push(...data);if(data.length<500)break;start+=500;if(start>=100000)throw Error('Más de 100000 respuestas: exporta desde Supabase por lotes.');}
- if(!EE.init(x).some(z=>z.id===s.id))return;let added=0,rejected=0,removed=0;
+async function eePull(quiet=false){
+ const s=eeSurvey(),x=current();
+ if(!s||!x)return;
+ if(quiet&&!s.publication?.id)return;
+ if(eePulling||eePublishing||eeDeletingResponse){if(!quiet)eeShareFeedback('Hay una operación en curso. Espera un momento.',true);return;}
+ eePulling=true;eeShareBusy(true);
+ const same=()=>current()?.id===x.id&&eeSurvey()?.id===s.id;
+ try{
+  if(!quiet)eeShareFeedback('Buscando el enlace y recuperando respuestas…');
+  const org=await eeEnsureShareCloud(x);
+  const publication=await eeFindPublication(x,s,org);
+  if(!publication){
+   if(!quiet&&same())eeShareFeedback(s.publication?.id?'No se encontró el enlace guardado. Revisa tu conexión y los permisos de esta encuesta.':'Esta encuesta aún no tiene un enlace publicado. Genera el enlace primero; si tienes respuestas de otro formulario, usa Importar.',true);
+   return;
+  }
+  if(cloudOrgId!==org||!EE.init(x).some(v=>v.id===s.id))return;
+  if(eeRememberPublication(s,publication))save();
+  const seen=new Set(s.responses.map(r=>r.id)),rows=[];let start=0;
+  while(true){const {data,error}=await sb.from('ee_submissions').select('id,answers,respondent,created_at,audience_id,wave').eq('publication_id',publication.id).order('created_at').order('id').range(start,start+499);if(error)throw error;if(!Array.isArray(data))throw Error('El servidor no confirmó la consulta de respuestas.');rows.push(...data);if(data.length<500)break;start+=500;if(start>=100000)throw Error('Más de 100000 respuestas: exporta desde Supabase por lotes.');}
+ if(cloudOrgId!==org||!EE.init(x).some(z=>z.id===s.id))return;let added=0,rejected=0,removed=0;
  // Reconciliar registros públicos eliminados desde otra sesión, sin tocar capturas internas ni importadas.
  const live=new Set(rows.map(r=>String(r.id))),missing=s.responses.filter(r=>r.source==='public'&&!live.has(String(r.id)));
  if(missing.length){
@@ -563,8 +692,15 @@ async function eePull(quiet=false){const s=eeSurvey(),x=current();if(!s?.publica
   }
  }
  for(const r of rows){if(seen.has(r.id))continue;const v=EE.validateResponse(s,r.answers);if(v.errors.length){rejected++;continue;}s.responses.push({id:r.id,date:r.created_at,respondent:r.respondent||'',audienceId:r.audience_id||'',wave:r.wave||s.wave,answers:v.answers,segments:eeSegmentValues(r.answers),source:'public'});seen.add(r.id);added++;}
- if(added||removed){eeIntegrate(x,s);save();}if(current()?.id===x.id&&eeSurvey()?.id===s.id&&(!quiet||added||rejected||removed)){render();if(!quiet||added||rejected||removed)eeMsg(`${added} respuestas nuevas · ${rejected} inválidas${removed?' · '+removed+' eliminadas':''}. ${quiet?'Actualización automática.':''}`);}
- }catch(e){if(!quiet)eeMsg('No se pudieron recuperar respuestas: '+e.message,true);}finally{eePulling=false;}}
+ if(added||removed){eeIntegrate(x,s);save();}
+ if(same()&&(!quiet||added||rejected||removed)){
+  eePulling=false;render();
+  const message=rows.length?`${added} respuestas nuevas · ${s.responses.length} registradas${rejected?' · '+rejected+' no compatibles con el diseño actual':''}${removed?' · '+removed+' eliminadas':''}.`:'El enlace existe, pero no tiene respuestas públicas disponibles.'+(removed?' Se actualizaron '+removed+' respuestas eliminadas.':' Las respuestas internas e importadas se conservan.');
+  eeShareFeedback(message+(quiet?' Actualización automática.':''));
+ }
+ }catch(e){if(!quiet&&same())eeShareFeedback('No se pudieron recuperar respuestas: '+eeShareError(e),true);}
+ finally{eePulling=false;eeShareBusy(eePublishing);}
+}
 
 function eeWaveComparison(s){
  const waves=[...new Set(s.responses.map(r=>r.wave))];if(waves.length<2)return '';

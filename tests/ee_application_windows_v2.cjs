@@ -211,3 +211,73 @@ assert.equal(fields.segment_vicepresidencia.value.split('\n').length,200);
 assert.equal(fields.segment_direccion.value,'Original','No se aplica una importación parcial');
 ctx.current=()=>({id:'empty'});fields.segmentImportScope.value='initiative';ctx.eeImportRegisteredSegments(reuseButton);assert.match(reuseStatus.textContent,/No encontramos/);
 console.log('Encuestas: reutilización de segmentos del portafolio, deduplicación y conservación de originales OK.');
+
+// Compartir: controles accionables, validación específica y recuperación de enlaces del servidor.
+(async()=>{
+ const org='org-1',project={id:'local-initiative',_cloudId:'initiative-1',audiences:[],surveys:[]};
+ const selected={id:'survey-1',title:'Encuesta de prueba',kind:'Libre',status:'draft',version:1,
+   anonymous:true,questions:[{id:'q',label:'¿Cómo va?',type:'text',required:true}],responses:[]};
+ project.surveys.push(selected);
+ const other={id:'other-pub',token:'other-token',active:true,organization_id:'org-2',initiative_id:project._cloudId,survey_local_id:selected.id};
+ const pubs=[other],submissions=[],notices=[],mutations=[],queries=[];
+ let permissionError=false,cloudOk=true;
+ const controls={};
+ const context={console,crypto:{randomUUID},current:()=>project,save:()=>{},render:()=>{},safe:ctx.safe,
+  cloudReady:true,cloudOrgId:org,confirmCloudSave:async()=>cloudOk?{ok:true}:{ok:false,message:'Guardado pendiente'},
+  URL,location:{href:'https://example.invalid/index.html'},$:id=>id==='ee-share-feedback'?{
+   set textContent(t){notices.push(t)},setAttribute(){}}:(controls[id]||null),
+  alert:m=>{throw Error('Alerta inesperada: '+m)},sb:{from(table){
+   const filters={},query={table,filters};queries.push(query);
+   let op='read',payload;
+   const rows=()=> (table==='ee_publications'?pubs:submissions).filter(r=>Object.keys(filters).every(k=>r[k]===filters[k]));
+   const result=()=>{
+    if(permissionError)return {data:null,error:{code:'42501',message:'permission denied'}};
+    if(op==='insert'){const item={...payload,id:'published-'+(pubs.length+1),token:'token-'+(pubs.length+1)};pubs.push(item);mutations.push('insert');return {data:item,error:null};}
+    if(op==='update'){const found=rows();found.forEach(r=>Object.assign(r,payload));mutations.push('update');return {data:found[0]||null,error:null};}
+    const found=rows();return {data:found[0]||null,error:found.length>1?{code:'PGRST116',message:'Multiple rows'}:null};
+   };
+   const chain={select(){return chain},eq(k,v){filters[k]=v;return chain},insert(v){op='insert';payload=v;return chain},update(v){op='update';payload=v;return chain},
+    maybeSingle:async()=>result(),single:async()=>result(),order(){return chain},range:async()=>({data:rows(),error:null})};
+   return chain;
+  }}};
+ vm.createContext(context);
+ for(const path of ['src/modules/encuestas/motor.js','src/modules/encuestas/programacion.js','src/modules/encuestas/encuestas.js'])vm.runInContext(read(path),context);
+ context.eeSurvey=()=>selected;context.eeIntegrate=()=>{};
+ let html=context.eeSharePanel(selected);
+ assert.match(html,/Activar y generar enlace/);
+ assert.match(html,/Encuesta en borrador/);
+ assert.doesNotMatch(html,/id="ee-publish-button"[^>]*disabled/);
+ assert.doesNotMatch(html,/id="ee-pull-button"[^>]*disabled/);
+ await context.eePull();
+ assert.match(notices.at(-1),/aún no tiene un enlace publicado/);
+ assert.equal(mutations.length,0,'Recuperar sin enlace no publica ni modifica datos');
+ selected.segmentedIdentity=true;selected.segmentOptions={vicepresidencia:['Tecnología'],direccion:[]};
+ html=context.eeSharePanel(selected);assert.match(html,/Configura las opciones de Dirección/);assert.match(html,/Revisar aplicación/);
+ await context.eePublish();assert.match(notices.at(-1),/Guarda[r]? aplicación/i);assert.equal(selected.status,'draft');assert.equal(mutations.length,0);
+ selected.segmentOptions.direccion=['Operaciones'];
+ selected.questions[0].label='';await context.eePublish();assert.match(notices.at(-1),/Pregunta 1/);assert.equal(mutations.length,0);selected.questions[0].label='¿Cómo va?';
+ cloudOk=false;await context.eePublish();assert.match(notices.at(-1),/Guardado pendiente/);assert.equal(mutations.length,0);
+ cloudOk=true;await context.eePublish();assert.equal(selected.status,'active');assert.equal(mutations.filter(m=>m==='insert').length,1);
+ assert.match(notices.at(-1),/Enlace general listo/);assert.equal(pubs.length,2);
+ const originalToken=selected.publication.token,originalId=selected.publication.id;
+ assert.equal(pubs.find(p=>p.id===originalId).snapshot.questions.filter(q=>q.segmentField).length,2);
+ // Un fallo en el guardado local no debe inutilizar la recuperación ni crear otro enlace.
+ delete selected.publication;
+ submissions.push({id:'r1',publication_id:originalId,answers:{q:'Bien',_ee_segment_vp:'Tecnología',_ee_segment_dir:'Operaciones'},created_at:'2026-12-17T13:00:00Z'});
+ selected.status='closed';await context.eePull();
+ assert.equal(selected.publication.id,originalId);
+ assert.equal(selected.publication.token,originalToken);
+ assert.equal(selected.status,'closed','Recuperar respuestas no reabre la captura');
+ assert.equal(selected.responses[0].segments.direccion,'Operaciones');
+ assert.match(notices.at(-1),/1 respuestas nuevas/);
+ await context.eePull();assert.equal(selected.responses.length,1);
+ delete selected.publication;await context.eePublish();
+ assert.equal(selected.publication.token,originalToken);
+ assert.equal(selected.status,'active');
+ assert.equal(mutations.filter(m=>m==='insert').length,1,'Reutiliza la publicación encontrada sin duplicarla');
+ assert.equal(selected.responses.length,1);assert.equal(other.token,'other-token');
+ assert.ok(queries.filter(q=>q.table==='ee_publications'&&q.filters.survey_local_id).every(q=>q.filters.organization_id===org&&q.filters.initiative_id===project._cloudId),'Búsqueda acotada a empresa e iniciativa');
+ permissionError=true;await context.eePublish();assert.match(notices.at(-1),/permiso.*administrador/);
+ await context.eePull();assert.match(notices.at(-1),/permiso.*administrador/);assert.equal(selected.responses.length,1);
+ console.log('Encuestas: activación directa, requisitos visibles, enlace recuperado sin duplicados, permisos y preservación de respuestas OK.');
+})().catch(err=>{console.error(err);process.exitCode=1;});
