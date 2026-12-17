@@ -40,10 +40,29 @@ for(const view of ['audience','behavior'])for(const direction of ['horizontal','
 }
 const s=ctx.lcState(x);s.node=intro.refs[0].ref;s.moment=null;
 let markup=ctx.ddDesignPage(x,'learning');
-for(const label of ['Líneas de aprendizaje','Por audiencia','Por comportamiento','Momento 5','Práctica real','data-lc-node','Mover al momento','Metodología y evidencia','Gestionar diseños','Practicar con IA','Actividad original'])assert.ok(markup.includes(label),label);
+for(const label of ['Líneas de aprendizaje','Por audiencia','Por comportamiento','Momento 5','Práctica real','data-lc-node','Mover al momento','Diseño instruccional','Gestionar diseños','Practicar con IA','Actividad original'])assert.ok(markup.includes(label),label);
 assert.doesNotMatch(markup,/Kolb|Experimentación|Conceptualización|Trenes de formación/);
 assert.match(ctx.ddActionUI(x,'learning',x.learningDesignV1[0],0,'Introducción',{method:'Método libre',evidence:'Evidencia libre'}),/value="Método libre"/);
 assert.doesNotMatch(ctx.ddActionUI(x,'learning',x.learningDesignV1[0],0,'Entrenar uso'),/Actividad original/);
+// Guía del tema: libre, ordenada, duración opcional y copia independiente por sesión.
+const plan=ctx.ddInstructionPlan({objective:'Aplicar el proceso',steps:[{title:'Demostración',activity:'Explorar el caso',minutes:'15',resources:'Guía'},{title:'Práctica',activity:'Resolver en equipo',minutes:'30'},{title:'Cierre',activity:'Retroalimentar'},{title:'',activity:'',minutes:''}]});
+assert.equal(plan.steps.length,3);assert.equal(plan.steps[2].minutes,null);assert.equal(ctx.ddInstructionSummary(plan),'3 pasos · 45 min asignados');
+assert.throws(()=>ctx.ddInstructionPlan({steps:[{title:'Error',minutes:'-3'}]}),/duración/);
+assert.throws(()=>ctx.ddInstructionPlan({steps:[{minutes:'10'}]}),/nombre o la actividad/);
+assert.match(ctx.ddInstructionFields({steps:[{title:'<img src=x>',activity:'<script>texto</script>'}]}),/&lt;img src=x&gt;/);
+assert.doesNotMatch(ctx.ddInstructionFields({steps:[{title:'<img src=x>',activity:'<script>texto</script>'}]}),/<img|<script>/);
+const guideRef=ctx.lcRef(x.learningDesignV1[0],'Entrenar uso');ctx.lcUpdatePlacement(x,guideRef,{method:'Metodología de la empresa',evidence:'Demostración',instructionalDesignV1:plan});
+assert.throws(()=>ctx.ddMakeRecord(x,'learning',{audienceIds:['a','b'],behaviorId:'one',topics:'Introducción\nVerificar datos'},x.learningDesignV1[0]),/diseño instruccional/);
+const first=ctx.ddBuildAction(x,'learning',x.learningDesignV1[0],{name:'Sesión 1',learningTopic:'Entrenar uso'}),second=ctx.ddBuildAction(x,'learning',x.learningDesignV1[0],{name:'Sesión 2',learningTopic:'Entrenar uso',format:'Otro método'});
+assert.equal(first.learningDesign.format,'Metodología de la empresa');assert.equal(second.learningDesign.format,'Otro método');assert.equal(first.measurement,'Demostración');
+assert.equal(first.learningDesign.instructionalDesignV1.steps.length,3);first.learningDesign.instructionalDesignV1.steps[0].title='Adaptado';
+assert.equal(second.learningDesign.instructionalDesignV1.steps[0].title,'Demostración');assert.equal(ctx.lcPlace(x,guideRef).instructionalDesignV1.steps[0].title,'Demostración');
+x.actions.push(first,second);s.node=guideRef;
+assert.match(ctx.ddDesignPage(x,'learning'),/Diseño instruccional de esta sesión/);assert.match(ctx.ddDesignPage(x,'learning'),/3 pasos · 45 min asignados/);
+ctx.lcRelocate(x,ctx.lcModel(x,'audience').nodes.find(n=>n.refs.some(o=>o.ref===guideRef)),2===ctx.lcPlace(x,guideRef).moment?3:4);
+assert.equal(ctx.lcPlace(x,guideRef).instructionalDesignV1.steps.length,3,'Mover el tema conserva su guía');
+assert.equal(ctx.lcPlace(x,intro.refs[1].ref).instructionalDesignV1,undefined,'Los diseños compartidos no se mezclan');
+
 assert.throws(()=>ctx.ddMakeRecord(x,'learning',{audienceIds:['a','b'],behaviorId:'one',topics:'Entrenar uso'},x.learningDesignV1[0]),/Conserva los temas/);
 assert.equal(ctx.lcState({...x,id:'otra'}).node,null);
 assert.equal(ctx.graphClampPosition({x:-900,y:8500}).x,-900);
