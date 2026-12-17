@@ -32,7 +32,7 @@ BIASES = {
     "none": "Sin sesgo específico: mensaje directo, claro y concreto.",
 }
 
-def communication_context(state, audience_id, behavior_id, topic, bias):
+def communication_context(state, audience_id, behavior_id, topic, bias, audience_ids=None):
     choices = [bias] if isinstance(bias, str) else bias
     if not isinstance(choices, list) or not choices or len(choices) > len(BIASES) or any(not isinstance(v, str) or v not in BIASES for v in choices):
         raise ValueError("Selecciona uno o varios sesgos o mecanismos válidos.")
@@ -41,17 +41,24 @@ def communication_context(state, audience_id, behavior_id, topic, bias):
         raise ValueError("Sin sesgo específico no puede combinarse con otros mecanismos.")
     def find(key, id):
         return next((r for r in state.get(key, []) if isinstance(r, dict) and str(r.get("id")) == id), None)
-    audience = find("audiences", audience_id)
+    available = {str(a["id"]): a for a in state.get("audiences", []) if isinstance(a, dict) and a.get("id") is not None}
+    ids = list(dict.fromkeys(audience_ids if audience_ids is not None else [audience_id]))
+    transversal = ids == ["__transversal__"]
+    if transversal:
+        ids = list(available)
+    if not ids or any(a not in available for a in ids):
+        raise ValueError("La selección contiene una audiencia que no existe en esta iniciativa.")
+    groups = [available[a] for a in ids]
     behavior = find("behaviors", behavior_id)
     if behavior_id == "__transversal__":
         names = [compact(b.get("name") or b.get("behavior"), 140) for b in (state.get("behaviors") or []) if isinstance(b, dict)]
         behavior = {"name": "Transversal. Movilizar todos los comportamientos de esta iniciativa. " + " / ".join(names)}
-    if audience is None or behavior is None:
+    if behavior is None:
         raise ValueError("La audiencia o el comportamiento no existen en esta iniciativa.")
-    linked = behavior.get("scope") != "specific" or audience_id in [str(v) for v in (behavior.get("audienceIds") or [])]
+    linked = behavior.get("scope") != "specific" or all(a in [str(v) for v in (behavior.get("audienceIds") or [])] for a in ids)
     selected_topic = compact(topic, 600)
     objective = compact(behavior.get("name") or behavior.get("behavior"), 360)
-    group = compact(audience.get("name"), 130)
+    group = ("Audiencias transversales (todas): " if transversal else "") + compact(" / ".join(compact(a.get("name"), 130) for a in groups), 1200)
     if not selected_topic or not objective or not group:
         raise ValueError("Completa la audiencia, comportamiento y tema de comunicación.")
     return {
@@ -84,8 +91,8 @@ def messages_from_response(raw):
         raise ValueError("No se generaron mensajes válidos.")
     return result
 
-def learning_context(state, audience_id, behavior_id, gap):
-    data = communication_context(state, audience_id, behavior_id, "Aprendizaje", "none")
+def learning_context(state, audience_id, behavior_id, gap, audience_ids=None):
+    data = communication_context(state, audience_id, behavior_id, "Aprendizaje", "none", audience_ids)
     return {**{k:data[k] for k in ("audiencia","comportamiento_observable","criterio","vinculo_previo")},
             "brecha_opcional": compact(gap, 600)}
 
