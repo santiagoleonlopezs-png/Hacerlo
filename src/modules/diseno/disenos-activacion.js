@@ -333,25 +333,54 @@ function ddCommunicationPlan(x){
  }).join(''):'<p class="dd-note">Crea un comunicado desde un diseño guardado en Mensajes y sesgos.</p>')+
  '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddSelectTab(\'messages\')">Ir a mensajes y sesgos</button></div></section>';
 }
+function ddMessagePreview(label,body){
+ if(!body)return '';
+ const text=String(body).trim(),short=text.replace(/\s+/g,' ');
+ const more=short.length>170||text.split('\n').length>3;
+ return '<div class="dd-item dd-preview"><small>'+safe(label)+'</small><p>'+safe(more?(short.length>170?short.slice(0,167)+'…':short):text)+'</p>'+
+ (more?'<p hidden>'+safe(text)+'</p><button type="button" class="secondary" aria-expanded="false" onclick="ddTogglePreview(this)">Leer completo</button>':'')+'</div>';
+}
+function ddTogglePreview(button){
+ const expanded=button.getAttribute('aria-expanded')==='true',parts=button.parentElement.querySelectorAll('p');
+ parts[0].hidden=!expanded;parts[1].hidden=expanded;
+ button.setAttribute('aria-expanded',String(!expanded));button.textContent=expanded?'Leer completo':'Ver menos';
+}
+function ddShowCommunication(select,index){
+ const a=current()?.actions?.[index],step=ddCommunicationSteps(a)[Number(select.value)],target=select.parentElement.querySelector('[data-dd-version]');
+ if(!target)return;
+ target.innerHTML=!select.value||!step?'':ddMessagePreview(step.title||'Mensaje',step.body)+ddActivationButton(index,Number(select.value),step);
+}
+function ddActivationButton(index,i,step){
+ return '<button type="button" class="secondary" onclick="ddOpenActivation('+index+','+i+')">'+(step.status==='draft'?'Revisar correo en Activación':'Consultar en Activación')+'</button>';
+}
 function ddCommunicationDetail(x,{action:a,index},external){
  const steps=ddCommunicationSteps(a),design=ddDesignForAction(x,a),channel=ddPlanChannel(a),manual=a.communicationExecutionV1,planned=ddPlanMessage(x,a);
  const aud=ddRows(a.audienceIds).map(id=>ddAudience(x,id)?.name).filter(Boolean).join(', '),beh=ddRows(a.behaviorIds).map(id=>ddBehavior(x,id)?.name).filter(Boolean).join(', ');
- const head='<section class="panel dd-plan dd-single"><button type="button" class="secondary" onclick="ddSelectTab(\'plan\')">← Volver a las acciones</button><h2>'+safe(a.name||'Comunicación')+'</h2><p class="dd-note">'+safe([channel,aud,a.start||'Sin fecha',a.owner,ddPlanStatus(a)].filter(Boolean).join(' · '))+'</p>';
+ const head='<section class="panel dd-plan dd-single"><button type="button" class="secondary" onclick="ddSelectTab(\'plan\')">← Volver a las acciones</button><h2>'+safe(a.name||'Comunicación')+'</h2><p class="dd-note">'+safe([channel,aud,a.start||'Sin fecha',a.owner,steps.length>1&&!manual?.date?'':ddPlanStatus(a)].filter(Boolean).join(' · '))+'</p>';
  if(external)return head+'<form onsubmit="ddRecordExternal(event,'+index+')"><div class="dd-fields"><label>Fecha de realización<input type="date" name="date" required value="'+safe(manual?.date||'')+'"></label><label>Canal<input name="channel" required maxlength="120" value="'+safe(manual?.channel||channel)+'"></label></div><label>Mensaje que se comunicó<textarea name="message" maxlength="2400" required rows="4">'+safe(manual?.message||planned)+'</textarea></label><div class="dd-button-row"><button type="submit" class="primary">Guardar registro sin enviar</button><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+')">Cancelar</button></div></form></section>';
  const topic=a.communicationDesign?.topic||design?.topic;
- const item=(label,value)=>value?'<div class="dd-item"><small>'+label+'</small><p>'+safe(value)+'</p></div>':'';
- const email=channel==='Correo';
- const history=steps.map((st,i)=>{
-  if(!email&&st.status==='draft')return '';
-  const label=typeof cacStepLabel==='function'?cacStepLabel(st):st.status||'Borrador';
-  return '<div class="dd-execution">'+(steps.length>1?'<strong>'+safe(st.title)+'</strong>':'')+
-   (st.status!=='draft'?item('Correo',label+(st.scheduledFor?' · '+safe(String(st.scheduledFor).slice(0,10)):''))+item(st.status==='scheduled'?'Mensaje programado':'Mensaje de la solicitud de envío',st.body):st.body!==planned?item('Borrador actual',st.body):'')+
-   '<button type="button" class="secondary" onclick="ddOpenActivation('+index+','+i+')">'+(st.status==='draft'?'Revisar correo en Activación':'Consultar en Activación')+'</button></div>';
- }).join('');
- return head+item('Comportamiento esperado',beh)+item('Qué vamos a comunicar',topic)+item('Mensaje planificado',planned)+
- (manual?.date?item('Comunicado por '+safe(manual.channel)+' · '+safe(manual.date),manual.message):'')+
- history+(!steps.length&&email?'<button type="button" class="secondary" onclick="ddOpenActivation('+index+')">Preparar correo en Activación</button>':'')+
- '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en Intervenciones ↗</button></div></section>';
+ const email=channel==='Correo',versions=steps.map((step,i)=>({step,i})).filter(({step})=>email||step.status!=='draft');
+ const counts=new Map(),labels={draft:'borradores',sent:'aceptados para envío',scheduled:'programados',partial:'envíos parciales',unknown:'por verificar'};
+ for(const {step} of versions)counts.set(step.status,(counts.get(step.status)||0)+1);
+ const summary=[...counts].map(([status,n])=>n+' '+(n===1?({draft:'borrador',sent:'aceptado para envío',scheduled:'programado',partial:'envío parcial',unknown:'por verificar'}[status]||'mensaje'):labels[status]||'mensajes')).join(' · ');
+ const original=a.communicationDesign?.message||a.mechanismDetails?.comunicacion?.message||design?.message;
+ const info=[beh&&'Comportamiento: '+beh,topic&&topic!==original&&'Tema: '+topic].filter(Boolean).join('\n');
+ let history='';
+ if(versions.length>1){
+  history='<div class="dd-version-picker"><p class="dd-note">'+safe(summary)+'</p><select aria-label="Consultar un mensaje" onchange="ddShowCommunication(this,'+index+')"><option value="">Consultar un mensaje ('+versions.length+')</option>'+
+   versions.map(({step,i})=>{
+    const stamp=String(step.scheduledFor||step.updatedAt||step.createdAt||'').slice(0,10);
+    const state=typeof cacStepLabel==='function'?cacStepLabel(step):step.status;
+    return '<option value="'+i+'">'+safe([String(i+1)+'. '+(step.title||'Mensaje'),state,stamp].filter(Boolean).join(' · '))+'</option>';
+   }).join('')+'</select><div data-dd-version aria-live="polite"></div></div>';
+ }else if(versions.length){
+  const {step,i}=versions[0];
+  history=(step.body!==original?ddMessagePreview(step.status==='draft'?'Borrador actual':'Mensaje de la solicitud',step.body):'')+ddActivationButton(index,i,step);
+ }else if(email)history='<button type="button" class="secondary" onclick="ddOpenActivation('+index+')">Preparar correo en Activación</button>';
+ return head+ddMessagePreview('Mensaje planificado',original)+
+ (manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+history+
+ '<details class="dd-more-action"><summary>Más opciones</summary>'+ddMessagePreview('Contexto de la acción',info)+
+ '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en Intervenciones ↗</button></div></details></section>';
 }
 function ddRecordExternal(e,index){
  e.preventDefault();const x=current(),row=ddCommunicationRows(x).find(r=>r.index===index);if(!row)return;

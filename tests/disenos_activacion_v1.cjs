@@ -107,3 +107,13 @@ for(const filter of [tr,'new','__unassigned__']){
 }
 assert.equal(context.ivRows(x).length,4);
 console.log('Transversal OK: comportamientos futuros, sin duplicación, sin vincular e iniciativas separadas.');
+const many={name:'Interacciones',activationSequence:Array.from({length:9},(_,i)=>({kind:'comunicacion',status:i<6?'draft':'sent',body:'Contenido de prueba repetido',title:'Asunto '+i}))};
+many.activationSequence.push({kind:'reconocimiento',status:'draft'});
+const compact=context.ddCommunicationDetail(x,{action:many,index:0},false);
+assert.match(compact,/6 borradores · 3 aceptados para envío/);
+assert.doesNotMatch(compact,/Contenido de prueba repetido|ddOpenActivation\(/);
+assert.match(compact,/Consultar un mensaje \(9\)/);
+const target={};x.actions.push(many);
+context.ddShowCommunication({value:'8',parentElement:{querySelector:()=>target}},x.actions.length-1);
+assert.match(target.innerHTML,/Asunto 8/);assert.equal((target.innerHTML.match(/ddOpenActivation\(/g)||[]).length,1);
+assert.match(target.innerHTML,/Contenido de prueba repetido/);x.actions.pop();
