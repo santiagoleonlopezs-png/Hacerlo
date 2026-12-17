@@ -82,14 +82,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #app .results-home-card-top{justify-content:flex-end}
 #app .results-home-hero h1{font-weight:600;font-size:clamp(24px,2.6vw,32px)}
 #app .ae-map-canvas{background:transparent}
-#app .ae-archipelago{background:radial-gradient(ellipse at 20% 20%,#42d6c509,transparent 40%),radial-gradient(ellipse at 80% 75%,#42d6c507,transparent 40%)}
-#app .ae-island-shore{stroke:#68afaa;fill:#3a6b6b}
-#app .ae-island-land{fill:#163b43;stroke:#4a7879}
-#app .ae-island-pos-1 .ae-island-land{fill:#183841}
-#app .ae-island-pos-2 .ae-island-land{fill:#1c4247}
-#app .ae-island-pos-3 .ae-island-land{fill:#1b3c46}
-#app .ae-island:hover .ae-island-land,#app .ae-island.is-selected .ae-island-land,#app .ae-island:focus-visible .ae-island-land{fill:#23545b;stroke:var(--hp-accent)}
-#app .ae-island.is-not-applicable .ae-island-land{fill:#263944;stroke:#54717d}
 #app .hcg-workspace .hacerlo-graph-layout .graph-map,#app .hcg-workspace .hacerlo-graph-layout svg{background-color:var(--hp-base)}
 #app .hcg-workspace .hacerlo-graph-layout svg{background-image:radial-gradient(#2b4b54 1px,transparent 1px)}
 #app .hcg-workspace .hcg-toolbar{padding:12px 14px}

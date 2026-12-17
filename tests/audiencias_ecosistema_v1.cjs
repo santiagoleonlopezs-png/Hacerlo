@@ -1,10 +1,10 @@
-/* HACERLO · Red de audiencias: archipiélago, representación fiel y navegación existente. */
+/* HACERLO · Red de audiencias: formación, representación fiel y navegación existente. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
-const project={id:'eco-1',
- audiences:[{id:'a',name:'Líderes',kind:'Grupo',population:'12'},{id:'b',name:'Operaciones',kind:'Grupo',population:'0'},{id:'c',name:'Audiencia sin registro',kind:'Grupo',population:15},{id:'d',name:'Persona anterior',kind:'Persona'}],
+const project={id:'eco-1',name:'Conectados <para> crecer',
+ audiences:[{id:'a',name:'Líderes',kind:'Grupo',population:'12',authority:'Decisor'},{id:'b',name:'Operaciones',kind:'Grupo',population:'0'},{id:'c',name:'Audiencia sin registro',kind:'Grupo',population:15},{id:'d',name:'Persona anterior',kind:'Persona'}],
  behaviors:[{id:'all',name:'Comportamiento general',scope:'all'},{id:'specific',name:'Aplicar módulo',scope:'specific',audienceIds:['a']}],
- audiencePeople:[{id:'p1',name:'Persona 1',audienceId:'a',additionalAudienceIds:['b','a'],adoptionHistory:[
+ audiencePeople:[{id:'p1',name:'Persona 1',authority:'Influenciador Directo',audienceId:'a',additionalAudienceIds:['b','a'],adoptionHistory:[
   {scope:'general',stage:'tries',observedOn:'2026-04-01',recordedAt:'2026-04-01T12:00:00'},
   {scope:'general',stage:'performs',observedOn:'2026-04-02',recordedAt:'2026-04-02T12:00:00'},
   {scope:'behavior',behaviorId:'specific',stage:'sustains',observedOn:'2026-04-02',recordedAt:'2026-04-02T12:00:00'}
@@ -46,11 +46,12 @@ for(const n of [0,1,2,5,8,9,10,11,20,24,25,36]){
  const layout=ctx.audEcoLayout(data);
  assert.equal(layout.nodes.length,n);
  for(const node of layout.nodes){
-  assert.ok(node.width>=160&&node.width<=260);
-  assert.ok(node.figures.length<=34);
+  assert.ok(node.width>=138&&node.width<=194);
+  assert.ok(node.figures.length<=78);
   assert.equal(node.figures.reduce((sum,f)=>sum+f.count,0),node.population);
   assert.ok(node.figures.every(f=>f.key==='unregistered'&&f.count<=layout.unit));
-  assert.ok(node.coast.startsWith('M'));
+  assert.ok(node.cols>=1&&node.cols<=10);
+  assert.equal(Object.hasOwn(node,'coast'),false,'Sin contornos de isla');
  }
  if(n>1)assert.ok(layout.nodes[0].width<layout.nodes.at(-1).width,'Tamaño según población');
  if(n>2){
@@ -59,16 +60,28 @@ for(const n of [0,1,2,5,8,9,10,11,20,24,25,36]){
   assert.equal(filtered.nodes[0].width,layout.nodes[1].width);
  }
 }
+const incidence=ctx.audEcoModel(project,'__authority__');
+assert.equal(incidence[0].counts.direct,1,'Usa la incidencia real de la persona');
+assert.equal(incidence[0].counts.decisor,0,'No transfiere el rol del grupo a la persona');
+assert.equal(incidence[1].counts.direct,1);
+assert.equal(incidence[1].counts.unknownAuthority,1);
+assert.equal(incidence[2].total,0);
+assert.equal(ctx.audEcoLayout(incidence).nodes[1].figures[0].key,'direct');
+assert.equal(ctx.audEcoLayout(incidence).nodes[1].figures[1].key,'unknownAuthority');
+assert.equal(ctx.audEcoLayout(incidence).nodes[0].figures.filter(f=>f.key==='unregistered').length,11);
 const detailed=ctx.audEcoLayout(rows);
 assert.equal(detailed.unit,1);
 assert.equal(detailed.nodes[0].figures.filter(f=>f.key==='performs').length,1);
+assert.equal(detailed.nodes[0].figures[0].key,'performs','Nivel más desarrollado hacia el frente');
+assert.equal(detailed.nodes[1].figures[0].key,'performs');
+assert.equal(detailed.nodes[1].figures[1].key,'unknown');
 assert.equal(detailed.nodes[0].figures.filter(f=>f.key==='unregistered').length,11);
 assert.equal(detailed.nodes[1].figures.filter(f=>f.key==='unknown').length,1);
 assert.ok(detailed.nodes[2].figures.every(f=>f.key==='unregistered'));
 assert.ok(ctx.audEcoLayout(specific).nodes[1].figures.every(f=>f.key==='notApplicable'));
 const big={population:12345,assigned:123,counts:{unknown:1,understands:10,tries:20,performs:42,sustains:50},total:123};
 const grouped=ctx.audEcoLayout([big]);assert.ok(grouped.unit>1);
-assert.ok(grouped.nodes[0].figures.length<=34);
+assert.ok(grouped.nodes[0].figures.length<=78);
 for(const [key,count] of [...Object.entries(big.counts),['unregistered',12222]]){
  assert.equal(grouped.nodes[0].figures.filter(f=>f.key===key).reduce((sum,f)=>sum+f.count,0),count);
 }
@@ -77,14 +90,28 @@ assert.equal(evalIn('audienceTab'),'ecosistema');
 assert.match(html,/Red de audiencias/);
 assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 assert.match(html,/Mapa estratégico/);assert.match(html,/Importar Excel/);
-assert.match(html,/ae-island-shore/);assert.match(html,/ae-person-unregistered/);
+assert.match(html,/ae-formation/);assert.match(html,/ae-squad-ranks/);assert.match(html,/ae-initiative-front/);
+assert.match(html,/Conectados &lt;para&gt; crecer/);assert.ok(html.indexOf('ae-initiative-front')<html.indexOf('ae-squad-ranks'));
+assert.match(html,/Decisor/);assert.match(html,/--ae-field-width:\d+px/);
+assert.doesNotMatch(html,/ae-island|ae-archipelago/);assert.match(html,/ae-person-unregistered/);
 assert.match(html,/ae-person-performs/);assert.match(html,/ae-person-unknown/);
 assert.doesNotMatch(html,/ae-orbit|ae-spoke|ae-node-segment/);
-assert.match(html,/Cada figura representa una persona/);
+assert.match(html,/Cada figura representa una persona/);assert.match(html,/Mayor adopción al frente de cada grupo/);
+const styles=read('assets/css/audiencias-home.css');
+assert.match(styles,/\.ae-people-field\{display:block;width:var\(--ae-field-width,14px\)/,'El tamaño de cada icono no se estira con el SVG global');
+assert.match(styles,/\.ae-legend svg\{width:10px;height:17px/);
+assert.match(styles,/\.ae-squads\{display:flex;flex-wrap:wrap;align-items:flex-start/);
 assert.match(html,/Sin registro individual/);
 assert.doesNotMatch(html,/class="ah-audience-card"/,'Eliminar las tarjetas del inicio');
 assert.doesNotMatch(html,/id="ah-aud-setup"/,'No desplegar el formulario en el mapa');
-ctx.audEcoSelect('a');
+ctx.audEcoScope('__authority__');ctx.audEcoSelect('a');
+assert.match(html,/Incidencia de personas/);assert.match(html,/ae-person-direct/);assert.match(html,/ae-person-unknownAuthority/);
+assert.match(html,/Distribución de incidencia/);assert.match(html,/Mayor incidencia al frente/);
+assert.doesNotMatch(html,/ae-person-performs|ae-person-notApplicable/);
+ctx.audEcoPeople('a');assert.equal(evalIn('audPeopleView'),'authority');
+assert.equal(evalIn('audPersonFilters.audienceId'),'a');
+ctx.audHomeTab('ecosistema');ctx.audEcoIncidence('a');assert.equal(evalIn('audDistributionView'),'strategic');
+ctx.audHomeTab('ecosistema');ctx.audEcoScope('__general__');ctx.audEcoSelect('a');
 assert.match(html,/id="ae-detail"/);
 assert.match(html,/Aplicar módulo/);assert.match(html,/Editar audiencia/);
 ctx.audEcoScope('specific');
@@ -115,4 +142,4 @@ assert.equal(evalIn('audienceTab'),'ecosistema');
 assert.match(html,/Tu red comienza aquí/);
 assert.doesNotMatch(html,/Líderes/,'No conservar datos de otra iniciativa');
 assert.equal(saveCount,0,'La visualización no modifica datos ni valoraciones');
-console.log('Archipiélago OK: grupos, siluetas proporcionales, estados reales, ficha y navegación.');
+console.log('Formación OK: grupos, siluetas proporcionales, estados reales, ficha y navegación.');

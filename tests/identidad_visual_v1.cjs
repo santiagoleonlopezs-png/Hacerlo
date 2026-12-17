@@ -16,7 +16,7 @@ assert.doesNotMatch(read('src/core/centro-inteligencia.js'),/class="ci-next"/,'L
 assert.match(css,/\.pf-layout\.pf-compact\{grid-template-columns:minmax\(0,1fr\)\}/);
 assert.match(css,/\.pf-create:not\(\.is-open\)\{display:none\}/);
 assert.match(read('src/core/iniciativas-home.js'),/onclick="pfToggleCreate\(true\)"/);
-assert.match(read('src/modules/diseno/audiencias-home.js'),/ae-archipelago/);
+assert.match(read('src/modules/diseno/audiencias-home.js'),/ae-formation/);
 assert.match(read('src/modules/implementacion/operaciones.js'),/behavior-radar/);
 assert.match(read('src/modules/analisis/grafos.js'),/graphWorkspaceOpen\('connect'\)/);
 assert.match(read('src/modules/implementacion/centro-activacion.js'),/cacRefreshDeliveryHistory\(\)/);
