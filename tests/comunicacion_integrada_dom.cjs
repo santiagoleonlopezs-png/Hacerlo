@@ -50,12 +50,17 @@ async function checkDrafts(){
  session.querySelector('[name="audienceIds"][value="a1"]').click();
  session.querySelector('[name="behaviorIds"][value="b1"]').click();
  session.querySelector('[name="behaviorIds"][value="b2"]').click();
- w.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).payload.learning,true);return {ok:true,json:async()=>({topics:[{message:'Escucha activa',reason:'Simula una conversación'}]})}};
+ session.elements.topic.value='Escucha activa';session.elements.name.value='Sesión de líderes';session.elements.subtopics.value='Escucha de barreras';
+ assert.equal(session.querySelectorAll('.dd-bias-picker > summary > small').length,0,'Cada selector solo tiene la flecha de CSS');
+ w.fetch=async()=>({ok:false,status:502,json:async()=>({detail:'No se pudieron generar propuestas.'})});
  await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
- session.querySelector('[data-session-ai-results] button').click();assert.equal(session.elements.name.value,'Escucha activa');
- session.elements.topic.value='Escucha activa';session.elements.name.value='Sesión de líderes';session.elements.moment.value='2';
+ assert.match(session.querySelector('[data-session-ai-status]').textContent,/Tu diseño se conserva/);assert.equal(session.elements.subtopics.value,'Escucha de barreras');
+ w.fetch=async(url,options)=>{const p=JSON.parse(options.body).payload;assert.equal(p.learning,true);assert.equal(p.learning_topic,'Escucha activa');assert.equal(p.learning_subtopics.join(','),'Escucha de barreras');return {ok:true,json:async()=>({topics:[{message:'Preguntas abiertas',reason:'Simula una conversación'}]})}};
+ await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
+ session.querySelector('[data-session-ai-results] button').click();assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.elements.topic.value,'Escucha activa');assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
+ session.elements.moment.value='2';
  submit(session);assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;
- assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
+ assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.subtopics.join(','),'Escucha de barreras,Preguntas abiertas');assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
  assert.equal(d.querySelectorAll('.dd-session-card').length,1);
  q('.dd-session-title').click();session=q('.dd-session-form');assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.querySelector('.dd-learning-action-optional').open,false);assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);session.querySelector('.dd-learning-action-optional').open=true;
  session.elements.format.value='Aprendizaje experiencial propio';session.elements.instructionObjective.value='Escuchar y practicar';session.elements.measurement.value='Demostración en pares';
@@ -93,7 +98,7 @@ async function checkDrafts(){
  session.querySelector('[name="audienceGroupIds"][value="grupo"]').click();session.querySelector('[name="audienceGroupIds"][value="grupo3"]').click();
  assert.ok(session.querySelector('[name="audienceIds"][value="a2"]').checked);assert.equal(session.querySelectorAll('[data-session-groups] input:checked').length,2);
  session.elements.start.value='2026-12-23';session.elements.end.value='2026-12-23';submit(session);
- assert.equal(x.actions.length,4);const copy=x.actions[3];assert.notEqual(copy.id,actionId);assert.equal(copy.name,action.name);
+ assert.equal(x.actions.length,4);const copy=x.actions[3];assert.notEqual(copy.id,actionId);assert.equal(copy.name,action.name);assert.equal(copy.learningDesign.subtopics.join(','),'Escucha de barreras,Preguntas abiertas');
  assert.equal(copy.audienceGroupIds.join(','),'grupo,grupo3');assert.equal(copy.learningDesign.audienceSelectionIds.slice().sort().join(','),'a1,a2');assert.equal(copy.audienceIds.join(','),'a2');assert.equal(copy.status,'Pendiente');assert.equal(copy.results,undefined);assert.equal(copy.activationSequence,undefined);assert.equal(JSON.stringify(action),before);assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),JSON.stringify(action.learningDesign.instructionalDesignV1));
  assert.equal(d.querySelectorAll('.dd-session-card').length,2);
  // Malla: exactamente dos puntos aunque compartan nombre y tema.

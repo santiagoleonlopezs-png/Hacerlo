@@ -75,7 +75,7 @@ function ddScopeValid(x,r){const ids=ddGroupIds(r);return (!ids.length||audGroup
 function ddAudiencePicker(x,r){
  const groupIds=ddGroupIds(r),ids=groupIds.length?[]:ddAudienceIds(r),groups=typeof audGroups==='function'?audGroups(x):[];
  const item=(a,key,selected)=>'<label class="dd-bias-option"><input type="checkbox" name="'+key+'" value="'+safe(a.id)+'"'+(selected.includes(ddId(a.id))?' checked':'')+' onchange="ddOnAudiencePick(this)"><span>'+safe(a.name||'Sin nombre')+'</span></label>';
- return '<div><div class="dd-field-title">'+(groups.length?'Audiencias o grupos':'Audiencias')+'</div><details class="dd-bias-picker dd-audience-picker"><summary><span data-dd-audience-label>'+safe(ddAudienceTarget(x,r)?.name||'Selecciona una o varias audiencias')+'</span><small>⌄</small></summary><div class="dd-bias-options">'+(groups.length?'<small class="dd-picker-group">Audiencias completas</small>':'')+[{id:'__transversal__',name:'Audiencias transversales · todas'},...ddRows(x.audiences)].filter(a=>a.id!=null).map(a=>item(a,'audienceIds',ids)).join('')+(groups.length?'<small class="dd-picker-group">Grupos de audiencia</small>'+groups.map(g=>item({...g,name:audGroupLabel(x,g)+' · '+audGroupMembers(x,g).length+' personas'},'audienceGroupIds',groupIds)).join(''):'')+'</div></details></div>';
+ return '<div><div class="dd-field-title">'+(groups.length?'Audiencias o grupos':'Audiencias')+'</div><details class="dd-bias-picker dd-audience-picker"><summary><span data-dd-audience-label>'+safe(ddAudienceTarget(x,r)?.name||'Selecciona una o varias audiencias')+'</span></summary><div class="dd-bias-options">'+(groups.length?'<small class="dd-picker-group">Audiencias completas</small>':'')+[{id:'__transversal__',name:'Audiencias transversales · todas'},...ddRows(x.audiences)].filter(a=>a.id!=null).map(a=>item(a,'audienceIds',ids)).join('')+(groups.length?'<small class="dd-picker-group">Grupos de audiencia</small>'+groups.map(g=>item({...g,name:audGroupLabel(x,g)+' · '+audGroupMembers(x,g).length+' personas'},'audienceGroupIds',groupIds)).join(''):'')+'</div></details></div>';
 }
 function ddFormGroupIds(form){return Array.from(form?.querySelectorAll?.('input[name="audienceGroupIds"]')||[]).filter(b=>b.type==='hidden'||b.checked).map(b=>b.value);}
 function ddOnAudiencePick(box){
@@ -103,7 +103,7 @@ function ddBehaviorPickerOptions(x,audience,ids){
 }
 function ddBehaviorPicker(x,audience,value){
  const ids=ddBehaviorIds(value);
- return '<div><div class="dd-field-title">Comportamientos esperados</div><details class="dd-bias-picker dd-audience-picker dd-behavior-picker"><summary><span data-dd-behavior-label>'+safe(ddBehaviorLabel(x,ids))+'</span><small>⌄</small></summary><div class="dd-bias-options" data-dd-behavior-options>'+ddBehaviorPickerOptions(x,audience,ids)+'</div></details></div>';
+ return '<div><div class="dd-field-title">Comportamientos esperados</div><details class="dd-bias-picker dd-audience-picker dd-behavior-picker"><summary><span data-dd-behavior-label>'+safe(ddBehaviorLabel(x,ids))+'</span></summary><div class="dd-bias-options" data-dd-behavior-options>'+ddBehaviorPickerOptions(x,audience,ids)+'</div></details></div>';
 }
 function ddOnBehaviorPick(box){
  const form=box.form,boxes=Array.from(form.querySelectorAll('input[name="behaviorIds"]'));
@@ -676,9 +676,9 @@ function ddSessionAudienceFields(x,a,scope){
  const macro=ddSessionMacroScope(x,a,scope),selected=scope.audienceGroupIds,groups=typeof audGroups==='function'?audGroups(x):[];
  const audienceLabel=ddAudience(x,macro)?.name||'Selecciona una o varias audiencias',groupLabel=selected.length?audGroupNames(x,selected).join(', '):'Sin grupos seleccionados';
  const item=(id,name,key,checked,attrs='')=>'<label class="dd-bias-option" '+attrs+'><input type="checkbox" name="'+key+'" value="'+safe(id)+'"'+(checked?' checked':'')+' onchange="ddSessionAudiencePick(this)"><span>'+safe(name)+'</span></label>';
- return '<div class="dd-session-audience-fields"><div class="dd-field-title">Audiencias</div><details class="dd-bias-picker dd-audience-picker" data-session-macro><summary><span data-session-macro-label>'+safe(audienceLabel)+'</span><small>⌄</small></summary><div class="dd-bias-options">'+
+ return '<div class="dd-session-audience-fields"><div class="dd-field-title">Audiencias</div><details class="dd-bias-picker dd-audience-picker" data-session-macro><summary><span data-session-macro-label>'+safe(audienceLabel)+'</span></summary><div class="dd-bias-options">'+
  [{id:'__transversal__',name:'Audiencias transversales · todas'},...ddRows(x.audiences)].filter(a=>a.id!=null).map(a=>item(a.id,a.name||'Sin nombre','audienceIds',macro.includes(ddId(a.id)))).join('')+'</div></details>'+
- '<div class="dd-field-title">Grupos de audiencia</div><details class="dd-bias-picker dd-audience-picker" data-session-groups><summary><span data-session-group-label>'+safe(groupLabel)+'</span><small>⌄</small></summary><div class="dd-bias-options">'+groups.map(g=>item(g.id,audGroupLabel(x,g)+' · '+audGroupMembers(x,g).length+' personas','audienceGroupIds',selected.includes(ddId(g.id)), 'data-session-group-option data-group-id="'+safe(ddId(g.id))+'" '+(ddSessionGroupVisible(x,g.id,macro,selected)?'':'hidden'))).join('')+
+ '<div class="dd-field-title">Grupos de audiencia</div><details class="dd-bias-picker dd-audience-picker" data-session-groups><summary><span data-session-group-label>'+safe(groupLabel)+'</span></summary><div class="dd-bias-options">'+groups.map(g=>item(g.id,audGroupLabel(x,g)+' · '+audGroupMembers(x,g).length+' personas','audienceGroupIds',selected.includes(ddId(g.id)), 'data-session-group-option data-group-id="'+safe(ddId(g.id))+'" '+(ddSessionGroupVisible(x,g.id,macro,selected)?'':'hidden'))).join('')+
  '<small data-session-group-empty '+(groups.some(g=>ddSessionGroupVisible(x,g.id,macro,selected))?'hidden':'')+'>'+(!groups.length?'No hay grupos creados.':'No hay grupos para las audiencias seleccionadas.')+'</small></div></details><small class="dd-note dd-session-target-hint" data-session-target-hint>'+ (selected.length?'La acción se dirige solo a los grupos seleccionados.':'Sin grupos, la acción se dirige a las audiencias completas.')+'</small></div>';
 }
 function ddSessionAudiencePick(box){
@@ -698,13 +698,33 @@ function ddSessionAudiencePick(box){
  const empty=form.querySelector('[data-session-group-empty]');if(empty)empty.hidden=options.some(el=>!el.hidden);
  ddOnAudience({form,value:ddFormAudiences(form)});
 }
+function ddSessionNormalizeSubtopics(value){
+ const raw=Array.isArray(value)?value:String(value??'').split(/\r?\n/),result=[],seen=new Set();
+ for(const item of raw){const v=String(item??'').trim().replace(/\s+/g,' '),key=v.toLocaleLowerCase('es');if(!v||seen.has(key))continue;if(v.length>180)throw Error('Cada subtema admite hasta 180 caracteres.');seen.add(key);result.push(v);}
+ if(result.length>30||result.join('\n').length>3600)throw Error('Registra hasta 30 subtemas y 3600 caracteres en total.');
+ return result;
+}
+function ddSessionSubtopics(a){
+ const raw=a?.learningDesign?.subtopics??a?.learningDesign?.topics??a?.subtopics??[];
+ return Array.isArray(raw)?raw.map(v=>String(v??'')).filter(v=>v.trim()):String(raw||'').split(/\r?\n/).filter(v=>v.trim());
+}
+function ddSessionPriorSubtopics(x,a){
+ const source=ddSessionSource(x,a),main=ddSessionTopic(a),known=new Set([main,...ddSessionSubtopics(a)].map(v=>v.trim().toLocaleLowerCase('es')));
+ return ddRows(source?.topics).map(t=>ddClean(t,180)).filter(t=>t&&!known.has(t.toLocaleLowerCase('es')));
+}
+function ddSessionAppendSubtopics(form,items){
+ const field=form.elements.namedItem('subtopics'),status=form.querySelector('[data-session-ai-status]');
+ try{const before=ddSessionNormalizeSubtopics(field.value),next=ddSessionNormalizeSubtopics([...before,...items]);field.value=next.join('\n');field.dispatchEvent(new Event('input',{bubbles:true}));if(status)status.textContent=next.length===before.length?'Los subtemas ya estaban registrados.':'Subtemas agregados. Puedes editarlos antes de guardar.';return next.length>before.length;}
+ catch(err){if(status)status.textContent=err.message;return false;}
+}
+function ddSessionRestoreSubtopics(button){try{const old=JSON.parse(button.dataset.priorSubtopics);if(ddSessionAppendSubtopics(button.form,old))button.disabled=true;}catch(_err){}}
 function ddSessionForm(x,s,a){
- const mode=s.sessionMode,copy=mode==='copy',editing=mode==='edit',old=a.learningDesign||{},scope=ddSessionScope(x,a),source=ddSessionSource(x,a),guide=source?ddLearningGuide(x,source,old.topic):{},plan=old.instructionalDesignV1??guide.instructionalDesignV1??{},summary=ddInstructionSummary(plan),title=editing?'Editar diseño':copy?'Duplicar acción':'Nueva acción';
+ const mode=s.sessionMode,copy=mode==='copy',editing=mode==='edit',old=a.learningDesign||{},scope=ddSessionScope(x,a),source=ddSessionSource(x,a),guide=source?ddLearningGuide(x,source,old.topic):{},plan=old.instructionalDesignV1??guide.instructionalDesignV1??{},summary=ddInstructionSummary(plan),priorSubtopics=ddSessionPriorSubtopics(x,a),title=editing?'Editar diseño':copy?'Duplicar acción':'Nueva acción';
  return '<form class="dd-session-form" onsubmit="ddSessionSave(event)" data-session-mode="'+safe(mode)+'"><div class="dd-session-form-head"><h3>'+title+'</h3><button type="button" class="secondary dd-session-close" onclick="ddSessionCancel()">Cancelar</button></div>'+
  '<label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(a.name||'')+'" placeholder="Ej. Práctica con casos reales"></label>'+
  '<details class="dd-session-fold"><summary>Audiencias y comportamientos'+(ddAudienceTarget(x,scope)?'<small>'+safe(ddAudienceTarget(x,scope).name)+'</small>':'')+'</summary><div class="dd-fields dd-session-scope">'+ddSessionAudienceFields(x,a,scope)+ddBehaviorPicker(x,scope.audienceIds,scope)+'</div></details>'+
  '<details class="dd-session-fold"><summary>Momento y fechas<small>Momento '+ddSessionMoment(x,a)+(!copy&&a.start?' · '+safe(a.start):'')+'</small></summary><div class="dd-fields dd-session-dates"><label>Momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" value="'+ddSessionMoment(x,a)+'" oninvalid="this.closest(\'details\').open=true"></label><label>Inicio<input name="start" type="date" value="'+safe(copy?'':a.start||'')+'"></label><label>Fin<input name="end" type="date" value="'+safe(copy?'':a.end||'')+'"></label></div></details>'+
- '<details class="dd-session-fold"><summary>Contexto y tema de aprendizaje'+(old.topic?'<small>'+safe(old.topic)+'</small>':'')+'</summary><label>Tema (opcional)<input name="topic" maxlength="180" value="'+safe(old.topic||'')+'" placeholder="Puedes usar el mismo tema en varias acciones"></label><label>Necesidad o brecha (opcional)<textarea name="gap" maxlength="600" rows="2">'+safe(old.gap??source?.gap??'')+'</textarea></label><div class="dd-ai-panel"><div class="dd-ai-head"><button type="button" data-session-ai class="secondary" onclick="ddSessionSuggest(this)">✦ Sugerir acciones con IA</button></div><p class="dd-note" data-session-ai-status role="status"></p><div data-session-ai-results></div></div></details>'+
+ '<details class="dd-session-fold"><summary>Contexto y tema de aprendizaje'+(old.topic?'<small>'+safe(old.topic)+'</small>':'')+'</summary><label>Tema (opcional)<input name="topic" maxlength="180" value="'+safe(old.topic||'')+'" placeholder="Puedes usar el mismo tema en varias acciones"></label><label>Necesidad o brecha (opcional)<textarea name="gap" maxlength="600" rows="2">'+safe(old.gap??source?.gap??'')+'</textarea></label><label>Subtemas a entrenar (opcional)<textarea name="subtopics" maxlength="3600" rows="3" placeholder="Escribe un subtema por línea.">'+safe(ddSessionSubtopics(a).join('\n'))+'</textarea></label><div class="dd-session-subtopic-tools">'+(priorSubtopics.length?'<button type="button" class="secondary" data-prior-subtopics="'+safe(JSON.stringify(priorSubtopics))+'" onclick="ddSessionRestoreSubtopics(this)">Traer temas anteriores</button>':'')+'<button type="button" data-session-ai class="secondary" onclick="ddSessionSuggest(this)">✦ Sugerir subtemas con IA</button></div><p class="dd-note" data-session-ai-status role="status"></p><div data-session-ai-results></div></details>'+
  '<details class="dd-session-fold dd-learning-action-optional"><summary>Diseño instruccional'+(summary?'<small>'+safe(summary)+'</small>':'')+'</summary><label>Metodología o formato (opcional)<input name="format" maxlength="150" value="'+safe(old.format??guide.method??'')+'"></label>'+ddInstructionFields(plan)+'</details>'+
  '<details class="dd-session-fold"><summary>Responsable y evidencia</summary><label>Responsable<input name="owner" maxlength="120" value="'+safe(a.owner||'')+'"></label><label>Evidencia de aprendizaje<input name="measurement" maxlength="250" value="'+safe(a.measurement??guide.evidence??'')+'"></label></details>'+
  '<p class="dd-session-error" role="status"></p><div class="dd-button-row"><button type="submit" class="primary">'+(editing?'Guardar cambios':copy?'Crear copia':'Crear acción')+'</button></div></form>';
@@ -738,7 +758,7 @@ function ddSessionBuild(x,fields,existing=null){
  const old=existing?.learningDesign||{},source=existing&&ddSessionSource(x,existing),topic=ddClean(fields.topic,180),id=existing?.id||crypto.randomUUID();
  const chosenMacros=ddAudienceIds(fields.macroAudienceIds||audienceIds),macroAudienceIds=groupIds.length?(chosenMacros.includes('__transversal__')?chosenMacros:[...new Set([...chosenMacros,...audienceIds])]):audienceIds;
  if(macroAudienceIds.length&&!ddAudience(x,macroAudienceIds))throw Error('Revisa las audiencias seleccionadas.');
- const learningDesign={...old,topic,gap:ddClean(fields.gap,600),format:ddClean(fields.format,150),moment:moment||1,audienceSelectionIds:macroAudienceIds,instructionalDesignV1:ddInstructionPlan(fields.instructionalDesignV1||{})};
+ const learningDesign={...old,topic,subtopics:ddSessionNormalizeSubtopics(fields.subtopics??ddSessionSubtopics(existing)),gap:ddClean(fields.gap,600),format:ddClean(fields.format,150),moment:moment||1,audienceSelectionIds:macroAudienceIds,instructionalDesignV1:ddInstructionPlan(fields.instructionalDesignV1||{})};
  const result={...(existing||{id,createdAt:new Date().toISOString(),status:'Pendiente',source:'Diseño del aprendizaje',dimension:'Aprendizaje',mechanisms:['ninguno'],designOrigin:{kind:'learning',id}}),id,name,start,end,owner:ddClean(fields.owner,120),measurement:ddClean(fields.measurement,250),audienceIds,audienceGroupIds:groupIds,behaviorIds,learningDesign};
  // El registro original y sus datos de ejecución se conservan al editar.
  if(existing&&'audienceId' in existing)result.audienceId=audienceIds[0]||'';
@@ -782,19 +802,26 @@ function ddLearningPage(x){
 }
 async function ddSessionSuggest(button){
  const form=button.form,x=current(),status=form.querySelector('[data-session-ai-status]'),box=form.querySelector('[data-session-ai-results]'),aud=ddFormAudiences(form),beh=ddFormBehaviors(form);
+ if(button.disabled)return;
  if(!ddPairValid(x,aud,beh)){status.textContent='Selecciona audiencias y comportamientos para recibir propuestas.';return;}
- if(!confirm('La IA recibirá las audiencias, los comportamientos y la necesidad de aprendizaje. Evita incluir datos personales o confidenciales. ¿Continuar?'))return;
- button.disabled=true;status.textContent='Generando propuestas…';box.replaceChildren();let timer;
+ let subtopics;try{subtopics=ddSessionNormalizeSubtopics(form.elements.subtopics.value);}catch(err){status.textContent=err.message;return;}
+ const theme=ddClean(form.elements.topic.value,180)||ddClean(form.elements.name.value,180),gap=ddClean(form.elements.gap.value,600);
+ if(!confirm('La IA recibirá las audiencias, los comportamientos, el tema, la necesidad y los subtemas escritos. Evita incluir datos personales o confidenciales. ¿Continuar?'))return;
+ button.disabled=true;button.textContent='Generando…';status.textContent='Generando propuestas de subtemas…';let timer;
  try{
   if(!cloudReady||!x._cloudId)throw Error('Inicia sesión y sincroniza tu iniciativa.');
   save();const saved=await confirmCloudSave();if(!saved?.ok)throw Error(saved?.message||'No se pudo sincronizar.');
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic:ddClean(form.elements.gap.value,600),learning:true}}),signal:ctrl.signal});
-  const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta.');
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic:gap,learning_topic:theme,learning_subtopics:subtopics,learning:true}}),signal:ctrl.signal});
+  const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta (HTTP '+result.status+').');
   if(!form.isConnected||current()!==x)return;
-  const proposals=ddRows(json.topics).filter(m=>typeof m?.message==='string'&&m.message.trim()).slice(0,3);if(!proposals.length)throw Error('No se recibieron propuestas válidas.');
-  for(const p of proposals){const article=document.createElement('article'),label=document.createElement('p'),reason=document.createElement('small'),choose=document.createElement('button');label.textContent=p.message;reason.textContent=p.reason||'';choose.type='button';choose.className='secondary';choose.textContent='Usar como nombre';choose.addEventListener('click',()=>{const f=form.elements.name,v=ddClean(p.message,180);if(f.value.trim()&&f.value!==v&&!confirm('¿Reemplazar el nombre actual por esta propuesta?'))return;f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}));f.focus();});article.append(label,reason,choose);box.append(article);}
-  status.textContent='Elige una propuesta para esta acción.';
- }catch(err){status.textContent=err.name==='AbortError'?'La IA tardó demasiado. Puedes reintentar.':err.message;}finally{clearTimeout(timer);button.disabled=false;}
+  const proposals=ddRows(json.topics).filter(m=>typeof m?.message==='string'&&m.message.trim()).slice(0,5);if(!proposals.length)throw Error('No se recibieron propuestas válidas.');
+  box.replaceChildren();
+  for(const p of proposals){
+   const article=document.createElement('article'),label=document.createElement('p'),reason=document.createElement('small'),choose=document.createElement('button');label.textContent=p.message;reason.textContent=p.reason||'';choose.type='button';choose.className='secondary';choose.textContent='Añadir subtema';choose.addEventListener('click',()=>{const added=ddSessionAppendSubtopics(form,[ddClean(p.message,180)]);if(added){choose.textContent='Añadido';choose.disabled=true;}});article.append(label,reason,choose);box.append(article);
+  }
+  status.textContent='Elige los subtemas que quieras entrenar. El nombre y el tema principal no cambian.';
+ }catch(err){status.textContent=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Tu diseño se conserva; puedes reintentar o escribir los subtemas.';}
+ finally{clearTimeout(timer);button.disabled=false;button.textContent='✦ Sugerir subtemas con IA';}
 }

@@ -49,3 +49,11 @@ assert.equal(ctx.ddSessionIdeas(x).length,3);ctx.ddSessionIdeaHandled(x,guideRef
 ctx.ddSessionDelete(ctx.ddSessionRef(existing,0));assert.ok(!x.actions.some(a=>a.id==='a1'));assert.ok(x.actions.some(a=>a.id==='a2'));assert.ok(!ctx.ddSessionIdeas(x).some(i=>i.ref===ctx.lcRef(r,'Introducción')),'Una acción eliminada no reaparece como idea');
 assert.equal(ctx.lcState({...x,id:'otra'}).node,null);assert.equal(ctx.graphClampPosition({x:-900,y:8500}).x,-900);const gv=ctx.graphFitView([{graphPosition:{x:-900,y:8500}}]);assert.ok(gv[0]<-900&&gv[1]+gv[3]>8500);
 console.log('Malla de acciones reales: títulos iguales independientes, multiámbito, secuencia, transversales, conservación de temas, geometría, edición única, eliminación y grafo ampliado OK.');
+
+// Los subtemas viven en la misma acción: edición, copia y recuperación de ideas antiguas.
+const subtopicAction=ctx.ddSessionBuild(x,{name:'Entrenamiento',topic:'Tema principal',subtopics:'Escuchar\nPreguntar\nescuchar'});
+assert.equal(subtopicAction.learningDesign.subtopics.join(','),'Escuchar,Preguntar');
+assert.equal(subtopicAction.learningDesign.topic,'Tema principal');assert.equal(ctx.ddSessionSubtopics(subtopicAction).length,2);
+const previous=ctx.ddSessionPriorSubtopics(x,{designOrigin:{kind:'learning',id:'d1'},learningDesign:{topic:'Introducción',subtopics:['Entrenar uso']}});
+assert.equal(previous.join(','),'Verificar datos');assert.throws(()=>ctx.ddSessionNormalizeSubtopics('x'.repeat(181)),/180 caracteres/);
+console.log('Subtemas editables: conservación, normalización y recuperación de temas previos OK.');
