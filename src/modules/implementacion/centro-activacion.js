@@ -749,9 +749,8 @@ function renderCentroActivacion(x){
   const action=row.action,allSteps=cacSteps(action),drafts=allSteps.filter(s=>s.status==='draft').length;
   const sent=allSteps.filter(s=>['sent','partial','scheduled'].includes(s.status)).length;
   const chooser='<section class="cac-launch"><div class="cac-launch-main"><div class="cac-launch-copy">'+
-   '<span class="cac-eyebrow">COMUNICACIONES Y REFUERZOS</span>'+
    '<h3>'+(editing?'Estás preparando una activación':'¿Qué quieres activar hoy?')+'</h3>'+
-   '<p>'+(editing?'Completa tu mensaje y revisa a quién va dirigido.':'Elige una intervención y prepara un mensaje útil para su audiencia.')+'</p></div>'+
+   '</div>'+
    '<label class="cac-launch-choose">¿Qué intervención quieres activar?'+
     '<select onchange="cacChooseAction(this.value)" aria-label="Intervención de origen">'+
     rows.map(r=>'<option value="'+r.index+'"'+(row.index===r.index?' selected':'')+'>'+cacSafe(r.action.name||'Acción')+'</option>').join('')+
@@ -774,8 +773,8 @@ function renderCentroActivacion(x){
     '<strong>'+cacSafe(s.title||'Sin asunto')+'</strong>'+
     '<small>'+cacSafe(cacStepLabel(s))+(s.scheduledFor?' · '+cacSafe(new Date(s.scheduledFor).toLocaleDateString('es-CO')):'')+'</small></button>'
    ).join('');
-   directSection='<section class="cac-simple-list"><div class="cac-simple-head"><div><span class="cac-eyebrow">TU ACTIVIDAD</span>'+
-    '<h3>Comunicaciones y reconocimientos</h3><p>Selecciona una tarjeta para continuar o consultar su estado.</p></div>'+
+   directSection='<section class="cac-simple-list"><div class="cac-simple-head"><div>'+
+    '<h3>Comunicaciones y reconocimientos</h3></div>'+
     '<span class="cac-list-count">'+direct.length+'</span></div>'+
     '<div class="cac-direct-list">'+cards(sorted.slice(0,4))+'</div>'+
     (sorted.length>4?'<details class="cac-archive"><summary>Ver '+(sorted.length-4)+' más <span aria-hidden="true">⌄</span></summary>'+
@@ -830,6 +829,6 @@ function renderCentroActivacion(x){
   '</div></details>';
  return '<div class="cac-home cac-home-streamlined">'+title+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
-  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones planificadas o registradas. Consulta lo pendiente y lo ejecutado.</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+content+technical+
+  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+content+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';
 }

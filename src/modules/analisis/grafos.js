@@ -300,7 +300,7 @@ function renderAdoptionGraphPage(a,head,x){
  </details>
  <p class="muted">La dirección se define por Origen → Destino. La reciprocidad se detecta automáticamente cuando existe la misma relación en ambos sentidos.</p>
  </div></details>
- <section class="panel graph-map"><h2>🌐 Mapa de relaciones</h2><p class="muted" style="margin-top:-4px">Explora los actores, sus conexiones y las alertas de la red.</p>
+ <section class="panel graph-map"><h2>🌐 Mapa de relaciones</h2>
  <label>Ver capa de relación<select onchange="setGraphRelationFilter(this.value)">${filterOptions}</select></label>
  <svg viewBox="0 0 600 420" role="img" aria-label="Grafo de nodos y conexiones"><defs>
   <marker id="edgeArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker>
@@ -311,7 +311,7 @@ function renderAdoptionGraphPage(a,head,x){
  <p class="muted" style="font-size:11px;line-height:1.25;margin-top:4px;opacity:.72">→ dirigida · ↔ recíproca · ━ observada/registrada/estimada · ┄ declarada/hipotética</p>
  <p class="notice">Selecciona un nodo para editarlo. Filtra una capa para interpretar mejor las centralidades.</p>
  </section></div>
- <section class="panel graph-analysis hacerlo-graph-analysis-bottom"><h2>📊 Análisis de red</h2><p class="muted">NetworkX · ${filter==='Todas'?'Red completa':'Capa: '+safe(filter)}</p><button class="primary" onclick="analyzeAdoptionNetwork()">Analizar red con NetworkX</button><div id="network-analysis-status" class="notice" style="margin-top:10px"></div><div id="network-analysis-results" style="margin-top:12px"></div><p class="muted" style="font-size:12px">Las métricas describen la estructura; no demuestran causalidad.</p></section></div>`;
+ <section class="panel graph-analysis hacerlo-graph-analysis-bottom"><h2>📊 Análisis de red</h2><p class="muted">NetworkX · ${filter==='Todas'?'Red completa':'Capa: '+safe(filter)}</p><button class="primary" onclick="analyzeAdoptionNetwork()">Analizar red</button><div id="network-analysis-status" class="notice" style="margin-top:10px"></div><div id="network-analysis-results" style="margin-top:12px"></div><p class="muted" style="font-size:12px">Las métricas describen la estructura; no demuestran causalidad.</p></section></div>`;
  if(typeof a.querySelector==='function')graphWorkspaceMount(a,x);
  const previous=x.networkAnalysis;
  if(previous){const b=document.getElementById('network-analysis-results');if(b){if(previous.relationFilter===filter){renderNetworkAnalysis(previous,x,b);const status=document.getElementById('network-analysis-status');if(status)status.textContent='Último análisis guardado · actualiza para recalcular';}else b.innerHTML='<p class="muted">Cambió la capa de relación. Ejecuta el análisis para actualizar los resultados.</p>';}}
@@ -480,7 +480,7 @@ function graphWorkspaceMount(root,x){
  }
  const title=map.querySelector('h2');title?.remove();map.querySelectorAll(':scope > p').forEach(el=>el.remove());
  const zoom=document.createElement('div');zoom.className='hcg-zoom';zoom.innerHTML='<button type="button" class="secondary" aria-label="Acercar mapa" onclick="graphWorkspaceZoom(.8)">＋</button><button type="button" class="secondary" aria-label="Alejar mapa" onclick="graphWorkspaceZoom(1.25)">−</button><button type="button" class="secondary" onclick="graphWorkspaceFit()">Ajustar</button><button type="button" class="secondary" onclick="graphAutoArrange()" title="Recuperar distribución circular">Organizar</button>';map.append(zoom);
- if(!(x.nodes||[]).length){const empty=document.createElement('div');empty.className='hcg-empty';empty.innerHTML='<h3>Empieza por quienes hacen parte del cambio</h3><p>Vincula un elemento de HACERLO o añade uno nuevo.</p><button type="button" class="primary" onclick="graphWorkspaceOpen(&quot;add&quot;)">＋ Añadir elemento</button>';map.append(empty);}
+ if(!(x.nodes||[]).length){const empty=document.createElement('div');empty.className='hcg-empty';empty.innerHTML='<h3>Empieza por quienes hacen parte del cambio</h3><p>Usa «Añadir elemento» para crear tu primer nodo.</p>';map.append(empty);}
  if(typeof hxaOpen==='function'){const footer=document.createElement('div');footer.className='hxa-footer';footer.innerHTML='<button type="button" class="hxa-link" onclick="hxaOpen(&quot;graph&quot;)">＋ Explorar acciones</button>';map.append(footer);}
  // Pan and zoom affect only the viewport, never the underlying graph.
  let pan=null;

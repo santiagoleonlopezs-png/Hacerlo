@@ -943,7 +943,7 @@ function behaviorDesignPage(x){
  const visible=behaviorExploreVisible(x),selected=behaviorExploreSelectedRecord(x,visible);
  return `<div class="behavior-design-layout">
  <details class="panel behavior-create-panel" id="behavior-design-creator" ${expanded?'open':''}>
-  <summary onclick="behaviorDesignFormToggle(this.parentElement)"><span class="behavior-create-icon" aria-hidden="true">＋</span><span class="behavior-create-summary-text"><strong>Crear comportamiento</strong><small>Empieza por una acción observable. Las demás opciones son voluntarias.</small></span><span class="behavior-design-chevron" aria-hidden="true">⌄</span></summary>
+  <summary onclick="behaviorDesignFormToggle(this.parentElement)"><span class="behavior-create-icon" aria-hidden="true">＋</span><span class="behavior-create-summary-text"><strong>Crear comportamiento</strong></span><span class="behavior-design-chevron" aria-hidden="true">⌄</span></summary>
   <div class="behavior-create-content">
    <form class="behavior-create-form" onsubmit="addBehavior(event)">
     <label class="behavior-create-main-label">¿Qué comportamiento queremos observar?<input name="name" required maxlength="260" placeholder="Ej. Registrar correctamente cada solicitud"></label>
@@ -962,12 +962,12 @@ function behaviorDesignPage(x){
       ${behaviorNewIndicatorDetails()}
      </div>
     </details>
-    <div class="behavior-create-actions"><button class="primary" type="submit">Guardar comportamiento</button><span>Solo el nombre es obligatorio.</span></div>
+    <div class="behavior-create-actions"><button class="primary" type="submit">Guardar comportamiento</button></div>
    </form>
   </div>
  </details>
  <section class="panel behavior-explorer" id="behavior-explore-browser">
-  <div class="behavior-explorer-header"><div><h2>Mapa de comportamientos <span class="behavior-design-count">${count}</span></h2><p class="muted">Explora los comportamientos de la iniciativa y su nivel de desarrollo.</p></div><div class="behavior-view-switch" role="group" aria-label="Vista de comportamientos"><button type="button" id="behavior-view-map" aria-pressed="${behaviorExploreView==='mapa'}" onclick="behaviorExploreSetView('mapa')">◎ Mapa</button><button type="button" id="behavior-view-list" aria-pressed="${behaviorExploreView==='lista'}" onclick="behaviorExploreSetView('lista')">☷ Lista y orden</button></div></div>
+  <div class="behavior-explorer-header"><div><h2>Mapa de comportamientos <span class="behavior-design-count">${count}</span></h2></div><div class="behavior-view-switch" role="group" aria-label="Vista de comportamientos"><button type="button" id="behavior-view-map" aria-pressed="${behaviorExploreView==='mapa'}" onclick="behaviorExploreSetView('mapa')">◎ Mapa</button><button type="button" id="behavior-view-list" aria-pressed="${behaviorExploreView==='lista'}" onclick="behaviorExploreSetView('lista')">☷ Lista y orden</button></div></div>
   <div class="behavior-explorer-controls"><label>Audiencia<select id="behavior-explore-audience" aria-label="Filtrar por audiencia" onchange="behaviorExploreSetAudience(this.value)">
    <option value="__all__" ${behaviorExploreAudience==='__all__'?'selected':''}>Todas las audiencias</option>
    ${(x.audiences||[]).map(a=>`<option value="${safe(a.id)}" ${String(a.id)===behaviorExploreAudience?'selected':''}>${safe(a.name)}</option>`).join("")}

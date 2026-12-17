@@ -27,12 +27,10 @@ function sysHubHome(x){
   <header class="sh-home-hero">
    <div class="sh-eyebrow">RDAIM · ANÁLISIS · ${safe(x.name||'Iniciativa')}</div>
    <h1>Pensamiento Sistémico</h1>
-   <p>Comprende cómo funciona el sistema y elige qué quieres explorar.</p>
   </header>
-  <div class="sh-section-label">HERRAMIENTAS DE ANÁLISIS</div>
   <div class="sh-modules">
    ${SYS_HUB_MODULES.map(m=>`<button type="button" class="sh-module" onclick="sysHubOpen('${m.id}')">
-    <span class="sh-module-top"><span class="sh-symbol" aria-hidden="true">${m.icon}</span><span class="sh-module-tag">${m.tag}</span></span>
+    <span class="sh-module-top"><span class="sh-symbol" aria-hidden="true">${m.icon}</span></span>
     <strong>${safe(m.name)}</strong>
     <span class="sh-module-description">${safe(m.description)}</span>
     <span class="sh-module-bottom"><small>${safe(m.summary(x))}</small><span aria-hidden="true">↗</span></span>

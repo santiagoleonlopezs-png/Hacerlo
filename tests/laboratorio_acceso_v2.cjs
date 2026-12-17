@@ -31,7 +31,7 @@ assert.match(page,/https:\/\/laboratorio\.hacerlofc\.com\//);
 assert.match(page,/target="_blank"/);
 assert.match(page,/rel="noopener noreferrer"/);
 assert.match(page,/Dos plataformas, un ecosistema/);
-assert.match(page,/Un espacio para experimentar, tomar decisiones y comprender cómo nuestras acciones transforman los resultados/);
+assert.match(page,/Experimenta y explora las consecuencias de tus decisiones/);
 assert.ok(html.includes('src/modules/implementacion/laboratorio-recomendaciones.js?v=1.1.0'));
 assert.match(kanbanCode,/labExperienceLink\(z\.learningLabExperience\)/);
 assert.doesNotMatch(page,/<iframe\b/i);

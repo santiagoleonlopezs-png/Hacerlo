@@ -73,14 +73,14 @@ function eePage(x){
  const s=eeSurvey();
  const managerOpen=eePickerOpen||!s;
  const options=surveys.map(z=>'<option value="'+safe(z.id)+'"'+(z.id===s?.id?' selected':'')+'>'+
-   safe(z.title)+' · v'+z.version+'</option>').join('');
+   safe(z.title)+(Number(z.version)>1?' · v'+z.version:'')+'</option>').join('');
  const selector='<section class="panel ee-instrument-toolbar">'+
    '<div class="ee-toolbar-row">'+
      '<label class="ee-toolbar-picker" for="ee-instrument-select"><span>Instrumento seleccionado</span>'+
        '<select id="ee-instrument-select" onchange="eeOpen(this.value)" '+(!surveys.length?'disabled ':'')+'>'+
        (surveys.length?options:'<option value="">Sin instrumentos todavía</option>')+'</select></label>'+
      (s?'<label class="ee-toolbar-kind"><span>Categoría</span><select aria-label="Cambiar categoría de la encuesta" onchange="eeUpdateSurveyKind(this)" '+(eeIsPriority(s)?'disabled title="El instrumento de priorización conserva su tipo"':'')+'>'+eeOptions(['SENTIR','NPS','CNPS','Conocimiento','Libre'],s.kind)+'</select></label>':'')+
-     (s?'<div class="ee-toolbar-status"><small>Versión '+s.version+' · '+safe(s.status)+'</small>'+
+     (s?'<div class="ee-toolbar-status"><small>'+(Number(s.version)>1?'Versión '+s.version+' · ':'')+safe(s.status)+'</small>'+
           '<strong>'+s.responses.length+' respuestas</strong><span id="ee-save-toolbar" class="ee-save-inline" role="status" data-status="'+safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')+'">'+safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')+'</span></div>':'')+
      '<button class="secondary ee-manage-button" type="button" aria-controls="ee-instrument-manager" aria-expanded="'+managerOpen+'" onclick="eeTogglePicker()">'+
        (managerOpen?'Ocultar creación':'＋ Crear o importar')+'</button>'+
@@ -129,13 +129,13 @@ function eePage(x){
  return '<section class="panel ee-hero"><div class="flex" style="justify-content:space-between">'+
    '<div><span class="pill">RDAIM · RESULTADOS · DIAGNÓSTICO · '+safe(x.name)+'</span>'+
    '<h2>Encuestas y experiencias</h2>'+
-   '<p class="muted">Escucha, comprende y conecta la evidencia con tus decisiones.</p></div>'+
+   '</div>'+
    '</div>'+
    '<p id="ee-message" role="status"></p></section>'+
    diagModuleMenu('encuestas')+
    '<div class="ee-single-column">'+selector+(eeQuickState?eeQuickPanel():'')+active+'</div>';
 }
-function eeDesigner(x,s){const locked=s.status!=='draft'||s.responses.length>0;if(locked)return eeLockedDesigner(s);return `<section class="panel">${eeHasUnfinishedChoices(s)?'<p class="notice">Completa las alternativas de las preguntas 5 y 7 antes de activar o compartir el instrumento.</p>':''}<form onsubmit="eeSaveDesign(event)" oninput="eeClearDesignFeedback(this)"><fieldset ${locked?'disabled':''}><label>Nombre<input name="title" value="${safe(s.title)}" required maxlength="160" oninvalid="eeDesignInvalid(this)"></label><details class="ee-description-details"><summary>Descripción y contexto · opcional</summary><label>Descripción<textarea name="description">${safe(s.description)}</textarea></label></details><h3 id="ee-question-count">Banco de preguntas · ${s.questions.length}</h3><p class="muted">Abre únicamente la pregunta que quieras editar. Los cambios se conservan al guardar el diseño.</p><div id="ee-questions">${s.questions.map((q,i)=>eeQuestionEditor(q,i)).join('')}</div><button type="button" class="secondary" onclick="eeAddQuestion()">+ Añadir pregunta</button><button class="primary" type="submit">Guardar diseño</button><span id="ee-save-feedback" class="ee-save-inline" role="status" data-status="${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')}">${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')}</span></fieldset></form></section>`;}
+function eeDesigner(x,s){const locked=s.status!=='draft'||s.responses.length>0;if(locked)return eeLockedDesigner(s);return `<section class="panel">${eeHasUnfinishedChoices(s)?'<p class="notice">Completa las alternativas de las preguntas 5 y 7 antes de activar o compartir el instrumento.</p>':''}<form onsubmit="eeSaveDesign(event)" oninput="eeClearDesignFeedback(this)"><fieldset ${locked?'disabled':''}><label>Nombre<input name="title" value="${safe(s.title)}" required maxlength="160" oninvalid="eeDesignInvalid(this)"></label><details class="ee-description-details"><summary>Descripción y contexto · opcional</summary><label>Descripción<textarea name="description">${safe(s.description)}</textarea></label></details><h3 id="ee-question-count">Banco de preguntas · ${s.questions.length}</h3><p class="muted">Los cambios se conservan al guardar el diseño.</p><div id="ee-questions">${s.questions.map((q,i)=>eeQuestionEditor(q,i)).join('')}</div><button type="button" class="secondary" onclick="eeAddQuestion()">+ Añadir pregunta</button><button class="primary" type="submit">Guardar diseño</button><span id="ee-save-feedback" class="ee-save-inline" role="status" data-status="${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.status:'')}">${safe(eeSaveNotice.surveyId===s.id?eeSaveNotice.message:'')}</span></fieldset></form></section>`;}
 function eeQuestionFields(q,s,locked=false){
  const numeric=['scale','nps','cnps'].includes(q.type),choice=['choice','knowledge'].includes(q.type),scored=['text','choice'].includes(q.type),fixed=['nps','cnps'].includes(q.type);
  const show=visible=>visible?'':'hidden';

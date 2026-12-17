@@ -136,10 +136,10 @@ function renderIntelligenceHome(){
  const audiences=all.reduce((n,i)=>n+(i.audiences||[]).length,0);
  const running=all.reduce((n,i)=>n+(i.actions||[]).filter(a=>normalizedStatus(a.status)==='En ejecución').length,0);
  const total=e.barriers+e.facilitators+e.ambivalent;
- const kpis=[['target','Comportamientos objetivo',behaviors,'Registrados en iniciativas'],
+ const kpis=[['target','Comportamientos objetivo',behaviors,''],
  ['people','Audiencias caracterizadas',audiences,'Registros por iniciativa, no personas únicas'],
- ['activity','Acciones en ejecución',running,'Según estados registrados'],
- ['search','Hallazgos registrados',e.findings,'Evidencia registrada en diagnóstico']];
+ ['activity','Acciones en ejecución',running,''],
+ ['search','Hallazgos registrados',e.findings,'']];
  const steps=CI_STAGES.map(([letter,name,description],i)=>
  '<button type="button" class="ci-stage ci-stage-'+i+'" onclick="ciOpenStage('+i+')">'+
  '<span class="ci-stage-letter">'+letter+'</span><span class="ci-stage-copy"><strong>'+name+'</strong><small>'+description+'</small></span>'+
@@ -148,22 +148,22 @@ function renderIntelligenceHome(){
  '<div class="ci-factor-track"><span class="'+style+'" style="width:'+(total?Math.round(count*100/total):0)+'%"></span></div></div>';
  return '<div class="ci-home">'+
  '<div class="ci-heading"><div><span class="ci-eyebrow">HACERLO · CENTRO DE INTELIGENCIA</span><h2>Panorama del comportamiento</h2>'+
- '<p>Comprende las señales del sistema y conecta la evidencia con tus decisiones.</p></div><span class="ci-heading-symbol">'+pfIcon('target')+'</span></div>'+
- '<section class="ci-cycle" aria-label="Marco RDAIM"><div class="ci-section-head"><div><span class="ci-eyebrow">NUESTRO MARCO</span>'+
- '<h3>RDAIM · Del resultado a la evidencia</h3></div><span class="ci-cycle-hint">Explora cada etapa</span></div>'+
+ '</div></div>'+
+ '<section class="ci-cycle" aria-label="Marco RDAIM"><div class="ci-section-head"><div>'+
+ '<h3>Marco RDAIM</h3></div></div>'+
  '<div class="ci-cycle-stages">'+steps+'</div>'+
  '<div class="ci-cycle-foot"><span aria-hidden="true">↻</span> La medición retroalimenta el diseño y las decisiones.</div></section>'+
  '<div class="ci-kpis">'+kpis.map(([icon,label,value,subtitle])=>
  '<div class="ci-kpi"><span class="ci-kpi-icon">'+pfIcon(icon)+'</span><div><small>'+label+'</small>'+
- '<strong>'+Number(value).toLocaleString('es-CO')+'</strong><span>'+subtitle+'</span></div></div>').join('')+'</div>'+
- '<div class="ci-layout"><section class="ci-panel ci-attention"><div class="ci-panel-head"><div><span class="ci-eyebrow">ACTUAR A TIEMPO</span>'+
+ '<strong>'+Number(value).toLocaleString('es-CO')+'</strong>'+(subtitle?'<span>'+subtitle+'</span>':'')+'</div></div>').join('')+'</div>'+
+ '<div class="ci-layout"><section class="ci-panel ci-attention"><div class="ci-panel-head"><div>'+
  '<h3>Qué necesita atención</h3></div><span class="ci-panel-count">'+signals.length+' señales</span></div>'+
  (signals.length?'<div class="ci-signal-list">'+signals.slice(0,6).map(ciSignalRow).join('')+'</div>'+
  (signals.length>6?'<p class="ci-caveat">Se muestran las primeras seis señales por urgencia.</p>':''):
  '<div class="ci-zero">'+pfIcon('check')+'<div><strong>Sin alertas en los registros actuales.</strong>'+
  '<small>No hay acciones vencidas, próximas en 14 días ni indicadores sin línea base.</small></div></div>')+
  '<p class="ci-caveat">Estas señales provienen de estados, fechas y líneas base registrados; no son predicciones.</p></section>'+
- '<section class="ci-panel ci-evidence"><div class="ci-panel-head"><div><span class="ci-eyebrow">EVIDENCIA DISPONIBLE</span>'+
+ '<section class="ci-panel ci-evidence"><div class="ci-panel-head"><div>'+
  '<h3>Lectura del sistema</h3></div></div>'+
  '<div class="ci-evidence-metrics"><div><small>Indicadores con 2+ mediciones</small><strong>'+e.series+'</strong></div>'+
  '<div><small>Factores clasificados</small><strong>'+total+'</strong></div></div>'+
@@ -171,9 +171,5 @@ function renderIntelligenceHome(){
  factor('Ambivalentes',e.ambivalent,'ambivalent')+'</div>':
  '<p class="ci-evidence-empty">Todavía no hay factores clasificados como barreras, facilitadores o ambivalentes.</p>')+
  '<p class="ci-caveat">Los conteos no indican magnitud del efecto ni demuestran causalidad.</p></section></div>'+
- '<div class="ci-next"><div><span class="ci-eyebrow">SIGUIENTE PASO</span><h3>De la evidencia a la decisión</h3>'+
- '<p>Profundiza en los sistemas, revisa las mediciones o continúa con la gestión de iniciativas.</p></div>'+
- '<div class="ci-next-actions"><button type="button" onclick="ciGoProjects()">Ver iniciativas ↗</button>'+
- '<button type="button" onclick="ciOpenStage(2)">Explorar análisis ↗</button>'+
- '<button type="button" onclick="ciOpenStage(4)">Ir a medición ↗</button></div></div>'+ciRunningTodayPanel()+(typeof atPanel==='function'?atPanel('all'):'')+(typeof medPortfolioPeriodPanel==='function'?medPortfolioPeriodPanel():'')+'</div>';
+ ciRunningTodayPanel()+(typeof atPanel==='function'?atPanel('all'):'')+(typeof medPortfolioPeriodPanel==='function'?medPortfolioPeriodPanel():'')+'</div>';
 }

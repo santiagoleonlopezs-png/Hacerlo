@@ -5,11 +5,9 @@ function hcxHero(title,x,description='',eyebrow='HACERLO · FÁBRICA DEL COMPORT
  return '<header class="hcx-hero">'+
   '<div class="hcx-hero-copy"><span class="hcx-eyebrow">'+safe(eyebrow)+'</span>'+
   '<h1>'+safe(title)+'</h1>'+
-  (description?'<p>'+safe(description)+'</p>':'')+
   (x?'<div class="hcx-hero-meta"><span class="hcx-initiative">'+safe(x.name||'Iniciativa')+
        '</span><span class="hcx-scope">'+scope+'</span></div>':'')+
-  '</div><div class="hcx-hero-orbit" aria-hidden="true">'+
-  '<span>'+symbol+'</span><i></i><i></i><i></i></div></header>';
+  '</div></header>';
 }
 function hcxFold(title,description,html,opts={}){
  const open=opts.open?' open':'';

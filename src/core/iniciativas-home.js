@@ -67,11 +67,12 @@ function pfToggleCreate(force){
  if(layout)layout.classList.toggle('pf-compact',!next);
  if(trigger){trigger.setAttribute('aria-expanded',String(next));trigger.setAttribute('aria-label',next?'Ocultar formulario para nueva iniciativa':'Crear nueva iniciativa');}
  if(icon)icon.innerHTML=pfIcon(next?'minus':'plus');
+ const toggleLabel=trigger?.querySelector?.('.pf-create-toggle-label');if(toggleLabel)toggleLabel.textContent=next?'Cerrar':'Abrir';
  if(hint)hint.textContent=next?'Completa los datos para crearla.':'Pulsa + para añadir una iniciativa.';
  if(next){
    if(container&&typeof container.scrollIntoView==='function')container.scrollIntoView({behavior:'smooth',block:'nearest'});
    const name=form?.querySelector('[name="name"]');if(name&&typeof name.focus==='function')name.focus({preventScroll:true});
- }
+ }else if(container?.contains?.(document.activeElement)){document.querySelector?.('.pf-jump')?.focus?.({preventScroll:true});}
 }
 function pfClear(){
  portfolioFilter='all';portfolioQuery='';
@@ -156,15 +157,14 @@ function renderInitiativesHome(){
  const categories=[['all','Todas',initiatives.length],['running','En ejecución',running],['strategic','Estratégicas',strategic],['pending','Por evaluar',pending]];
  return '<section class="pf-home" aria-label="Centro de iniciativas">'+
   '<div class="pf-heading"><div><span class="pf-eyebrow">HACERLO · PORTAFOLIO</span><h2>Centro de iniciativas</h2>'+
-  '<p>Diseña, prioriza y acompaña iniciativas que transforman comportamientos.</p></div>'+
-  '<div class="pf-heading-aside">'+pfIcon('target')+'<div><strong>Del comportamiento al resultado</strong><small>Una vista clara para decidir y actuar.</small></div></div></div>'+
+  '</div></div>'+
   '<div class="pf-metrics">'+metrics.map(([icon,label,value,hint])=>'<div class="pf-metric"><div class="pf-metric-icon">'+pfIcon(icon)+'</div><div><span>'+label+'</span><strong>'+value+'</strong><small>'+hint+'</small></div></div>').join('')+'</div>'+
   '<nav class="pf-main-tabs" aria-label="Vistas de Iniciativas">'+
   '<button type="button" class="'+(portfolioView==='initiatives'?'active':'')+'" aria-current="'+(portfolioView==='initiatives'?'page':'false')+'" onclick="pfSwitchView(\'initiatives\')">Mis iniciativas</button>'+
   '<button type="button" class="'+(portfolioView==='priority'?'active':'')+'" aria-current="'+(portfolioView==='priority'?'page':'false')+'" onclick="pfSwitchView(\'priority\')">Priorización</button></nav>'+
  (portfolioView==='priority'?'<section class="pf-priority-view" aria-label="Matriz de priorización">'+portfolioPriority(true)+'</section>':
  '<div class="pf-layout'+(portfolioCreateOpen?'':' pf-compact')+'" id="pf-layout"><section class="pf-initiatives" aria-label="Mis iniciativas">'+
-   '<div class="pf-section-heading"><div><h2>Mis iniciativas</h2><p>Accede a tus proyectos y revisa su priorización.</p></div><button type="button" class="pf-jump" onclick="pfToggleCreate(true)">'+pfIcon('plus')+'Nueva iniciativa</button></div>'+
+   '<div class="pf-section-heading"><div><h2>Mis iniciativas</h2></div><button type="button" class="pf-jump" onclick="pfToggleCreate(true)">'+pfIcon('plus')+'Nueva iniciativa</button></div>'+
    '<div class="pf-list-modes" role="group" aria-label="Vista de iniciativas">'+
   '<button type="button" aria-pressed="'+(portfolioListMode==='cards')+'" class="'+(portfolioListMode==='cards'?'active':'')+'" onclick="pfSwitchListMode(\'cards\')">Tarjetas</button>'+
   '<button type="button" aria-pressed="'+(portfolioListMode==='table')+'" class="'+(portfolioListMode==='table'?'active':'')+'" onclick="pfSwitchListMode(\'table\')">Consolidado</button></div>'+
@@ -186,7 +186,7 @@ function renderInitiativesHome(){
       '<span class="pf-create-toggle-label" aria-hidden="true">'+(portfolioCreateOpen?'Ocultar':'Abrir')+'</span></button>'+
    '<form class="pf-form" id="pf-create-form" onsubmit="createInitiative(event)"'+(portfolioCreateOpen?'':' hidden')+'>'+
     '<label>Nombre de la iniciativa <em>*</em><input name="name" required placeholder="Ej. Adopción de CRM" maxlength="180" autocomplete="off" oninput="if(typeof priorityCreateState===\'function\')priorityCreateState(this.form)"></label>'+ 
-    '<label>Objetivo y contexto <span class="pf-optional">(automático · solo lectura)</span><textarea name="description" rows="3" readonly aria-readonly="true" tabindex="-1" placeholder="Se completará automáticamente al formular la hipótesis de valor en Resultados."></textarea><small class="pf-field-hint">Este campo no se diligencia aquí. HACERLO lo completa cuando guardas el resultado global y el comportamiento objetivo.</small></label>'+
+    '<label>Objetivo y contexto <span class="pf-optional">(automático · solo lectura)</span><textarea name="description" rows="3" readonly aria-readonly="true" tabindex="-1" placeholder="Se completará automáticamente al formular la hipótesis de valor en Resultados."></textarea></label>'+
     '<div class="pf-form-pair"><label>Ámbito<select name="scope"><option value="inside">Inside · Interno</option><option value="outside">Outside · Externo</option></select></label>'+
     '<label>Población estimada<input type="number" name="population" min="0" step="1" placeholder="Ej. 310"></label></div>'+
     '<label>Fecha de ingreso <em>*</em><input type="date" name="createdAt" required onchange="if(typeof priorityCreateState===\'function\')priorityCreateState(this.form)"></label>'+ 

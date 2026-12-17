@@ -1,5 +1,5 @@
 /* Acceso al Laboratorio de Aprendizaje y Decisión: plataforma externa e independiente. */
-.hcx-lab-hero{--hc-tint:#e4ad53;background:radial-gradient(ellipse at 91% 28%,rgba(222,159,62,.19),transparent 48%),linear-gradient(115deg,#12364d,#071c30 78%);}
+.hcx-lab-hero{--hc-tint:#e4ad53;background:radial-gradient(ellipse at 91% 28%,rgba(222,159,62,.19),transparent 48%),linear-gradient(115deg,var(--hp-raised,#12364d),var(--hp-base,#071c30) 78%);}
 .hcx-lab-hero .hcx-eyebrow{color:#f1c27b}
 .hcx-lab-hero .hcx-hero-orbit{border-color:rgba(241,194,123,.34)}
 .hcx-lab-hero .hcx-hero-orbit:before,.hcx-lab-hero .hcx-hero-orbit:after{border-color:rgba(241,194,123,.24)}
@@ -10,14 +10,14 @@
 .hcx-lab-open:hover{background:#f6c784;transform:translateY(-1px)}
 .hcx-lab-open:focus-visible,.hcx-lab-tile button:focus-visible{outline:3px solid #76d6e8;outline-offset:3px}
 .hcx-lab-hint{font-size:12px;color:#b9d2e0}
-.hcx-lab-tile{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:14px!important;padding:19px 22px;background:linear-gradient(108deg,#102f42,#132a3e);border:1px solid #3e6679;border-radius:16px}
+.hcx-lab-tile{display:flex;align-items:center;gap:17px;flex-wrap:wrap;margin-top:14px!important;padding:19px 22px;background:linear-gradient(108deg,var(--hp-surface,#102f42),var(--hp-surface,#132a3e));border:1px solid var(--hp-line-active,#3e6679);border-radius:16px}
 .hcx-lab-tile-mark{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:14px;border:1px solid #86683e;background:#473824;color:#f1c37a;font-size:26px}
 .hcx-lab-tile-copy{flex:1 1 260px;min-width:0}
 .hcx-lab-kicker{display:block;margin-bottom:5px;font-size:10px;line-height:1.4;font-weight:800;letter-spacing:1.25px;color:#f0c381}
 .hcx-lab-tile h2{margin:0 0 5px;font-size:clamp(17px,1.5vw,21px);line-height:1.25}
 .hcx-lab-tile p{font-size:13px;line-height:1.5;margin:0;color:#b9d0de}
 .hcx-lab-tile button{margin-left:auto;white-space:nowrap}
-.hcx-lab-note{border:1px solid #2a5066;border-radius:14px;padding:16px 19px;background:#0d293b;color:#bdd6e4;font-size:13px;line-height:1.65}
+.hcx-lab-note{border:1px solid var(--hp-line,#2a5066);border-radius:14px;padding:16px 19px;background:var(--hp-surface,#0d293b);color:#bdd6e4;font-size:13px;line-height:1.65}
 .hcx-lab-note strong{color:#eaf5ff}
 @media(max-width:650px){.hcx-lab-tile{padding:17px}.hcx-lab-tile button{margin-left:0;width:100%}.hcx-lab-actions{align-items:stretch;flex-direction:column}.hcx-lab-open{width:100%}.hcx-lab-hint{text-align:center}}
 
@@ -28,7 +28,7 @@
 .hcx-lab-rec-head p{margin:0;font-size:13px}
 .hcx-lab-rec-head strong{color:#e8f4ff}
 .hcx-lab-rec-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.hcx-lab-rec-card{display:flex;flex-direction:column;gap:16px;padding:20px;min-width:0;background:linear-gradient(140deg,#10334a,#0b253a);border:1px solid #315971;border-radius:16px}
+.hcx-lab-rec-card{display:flex;flex-direction:column;gap:16px;padding:20px;min-width:0;background:linear-gradient(140deg,var(--hp-surface,#10334a),var(--hp-base,#0b253a));border:1px solid var(--hp-line-strong,#315971);border-radius:16px}
 .hcx-lab-rec-detail{flex:1;min-width:0}
 .hcx-lab-rec-detail h3{font-size:18px;line-height:1.35;margin:0 0 9px;color:#f2f9ff}
 .hcx-lab-rec-detail p{font-size:13px;line-height:1.6;margin:0 0 12px;color:#c5deea}
@@ -47,21 +47,21 @@
 
 
 /* Datos agregados del Laboratorio – integración con tablero e IA. */
-.hcx-lab-bridge{margin:18px 0 20px;padding:21px 23px;border:1px solid #366076;border-radius:16px;background:linear-gradient(145deg,#0c2b40,#102b40)}
+.hcx-lab-bridge{margin:18px 0 20px;padding:21px 23px;border:1px solid var(--hp-line-strong,#366076);border-radius:16px;background:linear-gradient(145deg,var(--hp-surface,#0c2b40),var(--hp-surface,#102b40))}
 .hcx-lab-bridge-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:14px}
 .hcx-lab-bridge h2{margin:4px 0 6px;font-size:clamp(19px,2vw,24px)}
 .hcx-lab-bridge p{font-size:13px;line-height:1.6;margin:5px 0 13px}
 .hcx-lab-bridge-upload{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#eaf6ff;margin-top:14px}
-.hcx-lab-bridge-upload input{display:block;max-width:100%;border:1px solid #407288;background:#0c2031;border-radius:9px;padding:10px;font-size:12px;color:#eaf6ff}
-.hcx-lab-bridge-upload input::file-selector-button{padding:8px 10px;border:1px solid #72b4be;border-radius:7px;background:#103f4e;color:#ebfdff;cursor:pointer}
+.hcx-lab-bridge-upload input{display:block;max-width:100%;border:1px solid var(--hp-line-active,#407288);background:var(--hp-base,#0c2031);border-radius:9px;padding:10px;font-size:12px;color:#eaf6ff}
+.hcx-lab-bridge-upload input::file-selector-button{padding:8px 10px;border:1px solid #72b4be;border-radius:7px;background:var(--hp-raised,#103f4e);color:#ebfdff;cursor:pointer}
 .hcx-lab-bridge-status{color:#a8d1de;margin:10px 0 14px!important}
 .hcx-lab-bridge-status[data-error="true"]{color:#ffb6ab}
 .hcx-lab-bridge-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin-top:13px}
-.hcx-lab-bridge-result{border:1px solid #31566b;border-radius:12px;background:#0a2538;padding:14px 16px}
+.hcx-lab-bridge-result{border:1px solid var(--hp-line-strong,#31566b);border-radius:12px;background:var(--hp-base,#0a2538);padding:14px 16px}
 .hcx-lab-bridge-result-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .hcx-lab-bridge-result-head b{color:#f1d09b;font-size:15px}
 .hcx-lab-bridge-result-head small{color:#c4d8e1;font-size:11px}
-.hcx-lab-bridge-row{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;padding:7px 0;border-bottom:1px solid #274c60;font-size:12px;color:#c9e1ec}
+.hcx-lab-bridge-row{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0;padding:7px 0;border-bottom:1px solid var(--hp-line,#274c60);font-size:12px;color:#c9e1ec}
 .hcx-lab-bridge-row b{font-weight:650;color:#e8f6ff}
 .hcx-lab-bridge-source{font-size:11px!important;color:#9ebdca!important;margin:12px 0 0!important}
 .hcx-lab-bridge-analysis>button{margin-top:12px}

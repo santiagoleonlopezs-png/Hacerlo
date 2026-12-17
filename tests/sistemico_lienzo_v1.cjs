@@ -6,7 +6,7 @@ const original=JSON.stringify(project),root={innerHTML:'',querySelector(){return
 let ids=0,saves=0;
 vm.createContext(context);vm.runInContext(code,context);context.sdxRender(root,project);
 assert.equal(JSON.stringify(project),original,'Abrir el módulo no cambia los datos');assert.equal(saves,0);
-assert.match(root.innerHTML,/Descubre qué mantiene el patrón/);assert.doesNotMatch(root.innerHTML,/Lo que favorece|Lo que dificulta|Documentar un mecanismo/);
+assert.match(root.innerHTML,/Bucles del sistema/);assert.doesNotMatch(root.innerHTML,/Lo que favorece|Lo que dificulta|Documentar un mecanismo/);
 for(const item of ['Definir alcance','Arquetipos','Conectar','Versiones y comparación'])assert.ok(root.innerHTML.includes(item));
 const edge=(id,from,to,sign)=>({id,from,to,sign}),nodes=['a','b','c'].map(id=>({id,name:id,x:0,y:0}));
 let result=context.sdxCycles({variables:nodes,links:[edge('ab','a','b','+'),edge('bc','b','c','+'),edge('ca','c','a','+')]});
@@ -46,7 +46,7 @@ root.insertAdjacentHTML=(where,html)=>{root.innerHTML=where==='afterbegin'?html+
 context.caCandidates=()=>[];context.caDynView=()=>'<p>Capacidad preservada</p>';context.render=()=>context.sysHubRender(root,project);
 vm.runInContext(fs.readFileSync('src/modules/analisis/pensamiento-hub.js','utf8'),context);
 context.sysHubRender(root,project);assert.equal((root.innerHTML.match(/class="sh-module"/g)||[]).length,2);
-context.sysHubOpen('lectura');assert.match(root.innerHTML,/Descubre qué mantiene el patrón/);
+context.sysHubOpen('lectura');assert.match(root.innerHTML,/Bucles del sistema/);
 context.sysHubOpen('capacidad');assert.match(root.innerHTML,/Capacidad preservada/);
 assert.deepEqual(project.systemV23,JSON.parse(original).systemV23);
 console.log('Lienzo sistémico OK: clasificación R/B/?, arquetipos, tendencias, historial, lectura sin cambios y legado intacto.');

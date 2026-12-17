@@ -51,7 +51,7 @@ assert.throws(()=>context.verifyABMModelVersion({}),/requiere actualización/);
 assert.equal(context.verifyABMModelVersion({model_version:'abm-1.2'}).model_version,'abm-1.2');
 let visual=context.renderABMExperiencePage(project);
 assert.match(visual,/¿Qué pasaría si/);
-assert.match(visual,/¿Qué harías para impulsar el cambio/);
+assert.match(visual,/Elige una acción/);
 assert.equal((visual.match(/data-abm-scenario=/g)||[]).length,4);
 assert.match(visual,/abm-initial-track/);
 assert.match(visual,/abm-tech-settings/);

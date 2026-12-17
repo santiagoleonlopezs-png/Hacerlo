@@ -240,22 +240,21 @@ function renderABMExperiencePage(x){
   const research=behaviors.length&&audiences.length?renderABMResearchPanel(x,bi):'';
   return '<div class="abm-ux">'+
     '<header class="abm-hero"><div><span class="abm-eyebrow">HACERLO · LABORATORIO DE DECISIONES · '+safe(x.name||'Iniciativa')+'</span>'+
-      '<h1>¿Qué pasaría si…?</h1><p>Prueba decisiones antes de implementarlas. Elige un comportamiento, mueve una palanca y compara lo que podría pasar.</p>'+
-      '<span class="abm-hero-tag">Basado en mecanismos de ciencia del comportamiento · Resultados exploratorios</span></div>'+
+      '<h1>¿Qué pasaría si…?</h1>'+
+      '<span class="abm-hero-tag">Resultados exploratorios · Simulación de agentes</span></div>'+
       '<div class="abm-orbit" aria-hidden="true"><span class="abm-orbit-core">H</span><i class="abm-node-1"></i><i class="abm-node-2"></i><i class="abm-node-3"></i><i class="abm-node-4"></i></div></header>'+
-    '<div class="abm-roadmap" aria-label="Tres pasos"><span><b>01</b> Define el cambio</span><i></i><span><b>02</b> Elige una acción</span><i></i><span><b>03</b> Compara resultados</span></div>'+
     (!behaviors.length||!audiences.length?
       '<section class="abm-empty-setup"><h2>Preparemos tu primer experimento</h2><p>Solo necesitas definir al menos un comportamiento y una audiencia en Diseño. No tienes que programar ningún modelo.</p>'+
       '<button class="primary" onclick="go(&quot;Diseño de comportamientos&quot;)">Ir a Diseño</button> <button class="secondary" onclick="go(&quot;Gestión de audiencias&quot;)">Gestionar audiencias</button></section>':
       '<div class="abm-workspace"><form id="abm-form" class="abm-form" onsubmit="runAgentSimulation(event)">'+
-       '<section class="abm-block"><div class="abm-step-title"><span>01</span><div><h2>¿Qué quieres que cambie?</h2><p>Escoge el comportamiento diseñado en esta iniciativa.</p></div></div>'+
+       '<section class="abm-block"><div class="abm-step-title"><span>01</span><div><h2>¿Qué quieres que cambie?</h2></div></div>'+
        '<label class="abm-field">Comportamiento<select name="behaviorIndex" onchange="setABMBehavior(this.value)">'+behaviorsOptions+'</select></label>'+
        '<div class="abm-audience-picker"><div class="abm-audience-heading"><strong>¿En cuáles audiencias quieres probar esta decisión?</strong><button class="secondary" type="button" onclick="abmSelectAllAudiences()">Seleccionar todas</button></div>'+'<p class="muted">Solo puedes elegir audiencias asociadas a este comportamiento en Diseño.</p><div class="abm-audience-options" role="group" aria-label="Audiencias para simular">'+eligible.map(a=>'<label class="abm-audience-option"><input type="checkbox" data-abm-audience value="'+safe(a.id)+'" '+(selectedIds.has(String(a.id))?'checked ':'')+'onchange="abmToggleAudience(this.value,this.checked)"><span>'+safe(a.name)+'</span></label>').join('')+'</div>'+'<p id="abm-audience-summary" class="abm-audience-summary" role="status">'+target.length+' seleccionada'+(target.length===1?'':'s')+(target.length?' · '+safe(target.slice(0,3).map(a=>a.name).join(', ')):' · selecciona al menos una')+'</p></div></section>'+
-       '<section class="abm-block"><div class="abm-step-title"><span>02</span><div><h2>¿Qué harías para impulsar el cambio?</h2><p>Elige una decisión. Después podrás probar otra y compararlas.</p></div></div>'+
+       '<section class="abm-block"><div class="abm-step-title"><span>02</span><div><h2>Elige una acción</h2></div></div>'+
        renderABMPlannedIntervention(x,settings)+'<div class="abm-scenario-grid" role="group" aria-label="Decisiones para simular">'+scenarioCards+'</div>'+
        '<select name="scenario" class="abm-visually-hidden" aria-label="Escenario seleccionado">'+ABM_SCENARIO_CARDS.map(s=>'<option value="'+s.id+'"'+(s.id===scenario?' selected':'')+'>'+s.title+'</option>').join('')+'</select>'+
        '<p class="abm-choice-hint" id="abm-choice-hint">'+safe(currentCard.detail)+' Se compara con no aplicar esa palanca.</p></section>'+
-       '<section class="abm-block"><div class="abm-step-title"><span>03</span><div><h2>¿Desde dónde empezamos?</h2><p>Ajusta cuántas personas estimas que ya realizan el comportamiento.</p></div></div>'+
+       '<section class="abm-block"><div class="abm-step-title"><span>03</span><div><h2>¿Desde dónde empezamos?</h2></div></div>'+
        '<div class="abm-initial-header"><div><span>Adopción inicial</span><small>Tu mejor estimación actual</small></div><output id="abm-initial-value" for="abm-initial-track">'+Math.round(Number(initial))+'%</output></div>'+
        '<input id="abm-initial-track" class="abm-range" name="initialPct" type="range" min="0" max="100" step="1" value="'+safe(initial)+'" style="--abm-pct:'+safe(initial)+'%" oninput="abmSyncAdoptionPreview(this.value)" aria-label="Porcentaje de adopción inicial">'+
        '<div class="abm-range-scale"><span>Nadie aún</span><span>Toda la población</span></div>'+
