@@ -50,7 +50,7 @@ async function checkDrafts(){
  // El mismo formulario crea y completa una acción; solo exige el nombre.
  submit(q('#dd-design-form'));assert.equal(x.learningDesignV1.length,1);q('[data-lc-node]').click();
  assert.equal(q('.lc-instruction'),null);assert.equal(q('.dd-instruction-session'),null);
- let create=q('.lc-source .dd-action-fold form');assert.equal(create.querySelectorAll('[required]').length,1);assert.equal(create.querySelector('[required]').name,'name');assert.equal(create.querySelector('.dd-learning-action-optional').open,false);create.elements.name.value='Sesión de líderes';submit(create);
+ let create=q('.lc-source .dd-action-fold form');assert.equal(create.querySelectorAll('[required]').length,1);assert.equal(create.querySelector('[required]').name,'name');assert.equal(create.querySelector('.dd-learning-action-optional').open,true);create.elements.name.value='Sesión de líderes';submit(create);
  assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.instructionalDesignV1.steps.length,0);assert.equal(action.status,'Pendiente');
  q('.lc-source button[onclick^="ddOpenLearningAction"]').click();let session=q('.lc-source .dd-learning-action-editor form');assert.equal(session.querySelectorAll('[required]').length,1);assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.querySelector('.dd-learning-action-optional').open,true,'El diseño instruccional se abre al editar');
  session.elements.format.value='Aprendizaje experiencial propio';session.elements.instructionObjective.value='Escuchar y practicar una conversación';session.elements.measurement.value='Demostración en pares';
@@ -81,6 +81,20 @@ async function checkDrafts(){
  assert.equal(x.actions.length,5);
 
 
+ // Implementación edita exactamente el mismo diseño, sin duplicar la acción.
+ const script=d.createElement('script');script.textContent=fs.readFileSync('src/modules/implementacion/operaciones.js','utf8');d.body.append(script);
+ d.getElementById('app').innerHTML='<details id="action-editor"><summary>Editar</summary><h3 id="action-form-title"></h3><form id="action-form" onsubmit="addAction(event)"><input name="editIndex" value=""><input name="name"><select name="dimension"><option>Entendimiento</option><option>Aprendizaje</option></select><input name="owner"><input name="start"><input name="end"><input name="source"><input name="hypothesis"><div data-action-learning hidden></div><button id="action-submit"></button><button type="button" id="action-cancel"></button></form></details>';
+ const implForm=q('#action-form');w.editAction(2);
+ assert.equal(q('[data-action-learning]').hidden,false);
+ assert.equal(q('[data-action-learning] details').open,true);
+ assert.equal(implForm.elements.instructionObjective.value,'Objetivo actualizado desde Editar diseño');
+ implForm.elements.instructionObjective.value='Objetivo completado desde Implementación';
+ assert.equal(implForm.querySelector('[data-dd-step] [name="instructionTitle"]').value,'Introducción');
+ submit(implForm);
+ assert.equal(x.actions.length,5);assert.equal(x.actions[2].id,actionId);
+ assert.equal(x.actions[2].learningDesign.instructionalDesignV1.objective,'Objetivo completado desde Implementación');
+ assert.equal(x.actions[2].learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
+ assert.equal(x.actions[2].instructionObjective,undefined,'No persiste campos de formulario duplicados');
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});

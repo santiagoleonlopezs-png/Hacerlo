@@ -87,7 +87,7 @@ console.log('Malla por múltiples comportamientos: una estación compartida, lí
 const editState=ctx.ddState(x,'learning');editState.edit=x.learningDesignV1[0].id;editState.editor=true;
 const editHtml=ctx.ddFormUI(x,'learning');
 assert.match(editHtml,/dd-design-linked-actions/);
-assert.match(editHtml,/Editar diseño de la acción/);
+assert.match(editHtml,/Editar diseño instruccional/);
 editState.learningEditKey=ctx.ddLearningEditKey(first,x.actions.indexOf(first),null);
 const edited=ctx.ddFormUI(x,'learning');
 assert.match(edited,/dd-learning-action-optional" open/);

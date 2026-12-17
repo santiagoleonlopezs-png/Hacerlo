@@ -287,6 +287,13 @@ async function exercise(){
  w.confirm=()=>false;remove.click();assert.ok(project.audiencePeople.some(p=>p.id===created.id));
  w.confirm=()=>true;remove.click();assert.ok(!project.audiencePeople.some(p=>p.id===created.id));
  assert.equal(project.audiences.length,2);assert.equal(run('audPersonSelection.size'),0);
+ const groupPanel=d.getElementById('aud-groups-panel');
+ assert.ok(groupPanel);assert.equal(groupPanel.closest('.aud-people-panel'),null);
+ groupPanel.querySelector('details').open=true;
+ const groupForm=groupPanel.querySelector('form');groupForm.elements.name.value='Líderes interaudiencias';groupForm.elements.audienceId.value='';submit(groupForm);
+ assert.equal(project.audienceGroupsV1.length,1);
+ assert.equal(project.audienceGroupsV1[0].name,'Líderes interaudiencias');
+ assert.equal(project.audienceGroupsV1[0].personIds.length,0);
  assert.equal(errors.length,0,errors.map(e=>e?.message).join('\n'));
  assert.ok(snapshots.length>0);assert.ok(alerts.some(m=>/Personas importadas/.test(m)));
  dom.window.close();console.log('OK · Importación, alcance, filtros, edición individual/masiva, persistencia y aislamiento');

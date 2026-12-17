@@ -190,3 +190,11 @@ assert.deepEqual(project.audienceGroupsV1[0].personIds,['other']);
 assert.deepEqual(project.actions[0].activationSequence[2].contactIds,['gestor-65'],'No cancela ni altera envíos programados');
 assert.equal(evalIn('audPersonSelection.size'),0);assert.equal(saveCount,2);
 console.log('Eliminar personas: selección individual/masiva, filtro paginado, cancelación, grupos y borradores OK.');
+
+// Crear grupos directamente desde la barra principal, también con cero grupos.
+project.audienceGroupsV1=[];ctx.audHomeTab('ecosistema');ctx.render();assert.match(html,/onclick="audHomeGroups\(\)">＋ Grupo/);
+ctx.audHomeGroups();assert.equal(evalIn('audienceTab'),'registro');
+assert.match(html,/id="aud-groups-panel"><details class="aud-group-details" open/);
+assert.match(html,/Grupos de audiencia · 0/);assert.match(html,/Interaudiencias · varias audiencias/);
+assert.ok(html.indexOf('id="aud-groups-panel"')<html.indexOf('class="panel aud-people-panel"'),'Grupos visible sin expandir la tabla de personas');
+console.log('Acceso a crear grupos visible desde la red, incluso con cero grupos.');

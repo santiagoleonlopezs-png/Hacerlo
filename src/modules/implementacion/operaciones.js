@@ -134,6 +134,38 @@ function actionLinksSet(form,action){
  actionLinksRefresh(form);
 }
 
+// Una acción de aprendizaje conserva su diseño instruccional en el mismo
+// registro, tanto si se edita desde Diseño como desde Implementación.
+function actionLearningApplies(form,action){
+ const dimension=String(form?.elements?.namedItem('dimension')?.value??action?.dimension??'').trim().toLocaleLowerCase('es');
+ return dimension==='aprendizaje'||action?.designOrigin?.kind==='learning'||!!action?.learningDesign;
+}
+function actionLearningFields(x,action){
+ if(typeof ddInstructionFields!=='function')return '';
+ const old=action?.learningDesign||{},r=action?.designOrigin?.kind==='learning'&&typeof ddRecords==='function'?ddRecords(x,'learning').find(v=>String(v.id)===String(action.designOrigin.id)):null;
+ const guide=r&&typeof ddLearningGuide==='function'?ddLearningGuide(x,r,old.topic):{},plan=old.instructionalDesignV1??guide.instructionalDesignV1??{};
+ return '<details class="dd-learning-action-optional" open><summary><span>Diseño instruccional (opcional)</span></summary><div class="dd-learning-action-body"><label>Metodología o formato (opcional)<input name="learningFormat" maxlength="150" value="'+safe(old.format??guide.method??'')+'" placeholder="Tu propia metodología"></label>'+ddInstructionFields(plan)+'<label>Evidencia de aprendizaje (opcional)<input name="learningMeasurement" maxlength="250" value="'+safe(action?.measurement??guide.evidence??'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label></div></details>';
+}
+function actionLearningSet(form,action=null){
+ const panel=form?.querySelector?.('[data-action-learning]');if(!panel)return;
+ panel.hidden=!actionLearningApplies(form,action);panel.innerHTML=panel.hidden?'':actionLearningFields(current(),action);
+}
+function actionLearningRefresh(form){
+ const panel=form?.querySelector?.('[data-action-learning]');if(!panel)return;
+ const index=String(form.elements.namedItem('editIndex')?.value??'').trim(),action=index!==''?current()?.actions?.[Number(index)]:null;
+ const applies=actionLearningApplies(form,action);
+ if(applies&&!panel.firstElementChild)panel.innerHTML=actionLearningFields(current(),action);
+ panel.hidden=!applies;
+}
+function actionLearningRead(form,fd,existing,z){
+ const panel=form?.querySelector?.('[data-action-learning]');
+ if(panel&&!panel.hidden&&panel.querySelector('[data-dd-steps]')&&typeof ddInstructionRead==='function'){
+  const old=existing?.learningDesign||{};
+  z.learningDesign={...old,format:String(fd.get('learningFormat')??old.format??'').trim().slice(0,150),instructionalDesignV1:ddInstructionRead(form)};
+  z.measurement=String(fd.get('learningMeasurement')??existing?.measurement??'').trim().slice(0,250);
+ }
+ for(const key of ['learningFormat','learningMeasurement','instructionObjective','instructionTitle','instructionActivity','instructionMinutes','instructionResources'])delete z[key];
+}
 function addAction(e){
  e.preventDefault();
  const x=current(),f=e.target;
@@ -143,6 +175,7 @@ function addAction(e){
  delete z.editIndex; // El índice de edición es estado de UI, no un dato de la acción.
  // Un registro de acción, múltiples mecanismos vinculados.
  const existing=rawIndex!==''?x.actions?.[Number(rawIndex)]:null;
+ try{actionLearningRead(f,fd,existing,z);}catch(err){return alert(err.message||'Revisa el diseño instruccional.');}
  if(f.querySelector?.('[data-action-links]')){
   z.audienceGroupIds=actionLinkIds(x,'audienceGroupIds',fd.getAll('audienceGroupIds'));
   if(z.audienceGroupIds.length&&!audGroupValid(x,z.audienceGroupIds))return alert('Revisa los grupos seleccionados y sus integrantes.');
@@ -178,7 +211,7 @@ function editAction(i){
    if(control)control.value=String(action[field]??'');
  }
  if(typeof actionMechanismsSet==='function')actionMechanismsSet(f,action);
- actionLinksSet(f,action);
+ actionLinksSet(f,action);actionLearningSet(f,action);
  const title=document.getElementById('action-form-title');
  if(title)title.textContent='Editar acción';
  const submit=document.getElementById('action-submit');
@@ -194,7 +227,7 @@ function cancelActionEdit(){
  f.reset();
  if(typeof actionMechanismsSet==='function')actionMechanismsSet(f,null);
  actionLinksSet(f,null);
- f.elements.namedItem('editIndex').value='';
+ f.elements.namedItem('editIndex').value='';actionLearningSet(f,null);
  const title=document.getElementById('action-form-title');
  if(title)title.textContent='Nueva acción';
  const submit=document.getElementById('action-submit');
