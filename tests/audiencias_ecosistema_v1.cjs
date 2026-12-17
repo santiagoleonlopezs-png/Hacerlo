@@ -124,6 +124,10 @@ assert.equal(evalIn('audPersonFilters.audienceId'),'a');
 assert.equal(evalIn('audBehaviorId'),'specific');
 assert.match(html,/id="ah-aud-setup"/);
 assert.match(html,/Personas asignadas a audiencias/);
+ctx.audHomeEdit('a');assert.match(html,/id="aud-audience-editor"[^>]* open/);
+evalIn('audQuickCreateOpen=false');ctx.audPersonFilter('search','Persona 1');
+assert.doesNotMatch(html,/id="aud-audience-editor"[^>]* open/,'Editar audiencia no fuerza a reabrir tras filtrar');
+ctx.audCancelAudienceEdit();assert.doesNotMatch(html,/id="aud-audience-editor"[^>]* open/);
 // Matriz organizativa y selección persistente al cambiar búsqueda/filtros.
 project.audiencePeople[0].vicepresidency='VP Operaciones';project.audiencePeople[0].direction='Servicio';project.audiencePeople[0].job='Analista';
 project.audiencePeople[1].vicepresidency='VP Comercial';project.audiencePeople[1].direction='Ventas';project.audiencePeople[1].job='Líder';

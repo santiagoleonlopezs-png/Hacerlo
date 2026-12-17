@@ -130,6 +130,20 @@ async function exercise(){
  w.audAddFilterRow();assert.ok(d.querySelectorAll('.aud-simple-filter-row')[1].querySelector('select[disabled]'),'Una fila vacía espera a que se elija Campo');
  assert.equal(people().length,4,'Agregar una fila vacía no cambia los resultados');w.audRemoveFilterRow(1);
  assert.ok(d.querySelector('.aud-list-data-filters details[data-aud-filter-key="person:vicepresidency"]'),'Limpiar conserva los campos y restablece sus valores');
+ // El editor de audiencias mantiene su estado real y el borrador al redibujar filtros.
+ const audienceEditor=()=>d.getElementById('aud-audience-editor');
+ assert.equal(audienceEditor().open,false);
+ d.querySelector('.aud-v22-list button[onclick^="audEditAudience"]').click();
+ assert.equal(audienceEditor().open,true);assert.match(audienceEditor().querySelector('summary').textContent,/Editar audiencia/);
+ audienceEditor().querySelector('[name="name"]').value='Borrador sin guardar';
+ audienceEditor().querySelector('summary').click();assert.equal(audienceEditor().open,false);
+ toggleFilter('person:vicepresidency',token('VP Uno'));assert.equal(audienceEditor().open,false,'Un filtro no vuelve a abrir un editor cerrado');
+ assert.equal(audienceEditor().querySelector('[name="name"]').value,'Borrador sin guardar','Conserva la edición no guardada');
+ toggleFilter('person:vicepresidency',token('VP Dos'));assert.equal(audienceEditor().open,false);
+ audienceEditor().querySelector('summary').click();assert.ok(audienceEditor().open);assert.equal(audienceEditor().querySelector('[name="name"]').value,'Borrador sin guardar');
+ w.audClearPeopleFilters();assert.equal(audienceEditor().open,true);assert.equal(audienceEditor().querySelector('[name="name"]').value,'Borrador sin guardar');
+ audienceEditor().querySelector('button[onclick="audCancelAudienceEdit()"]').click();assert.equal(audienceEditor().open,false);
+ w.audQuickNew();assert.equal(audienceEditor().open,true,'El botón explícito abre el formulario');audienceEditor().querySelector('summary').click();w.audClearPeopleFilters();assert.equal(audienceEditor().open,false);
  d.querySelector('.aud-view-options summary').click();
  assert.equal(d.querySelector('.aud-view-options').open,true);
  change(d.querySelector('.aud-viewbar select'),'data');

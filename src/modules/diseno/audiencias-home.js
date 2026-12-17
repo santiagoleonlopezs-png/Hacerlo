@@ -266,11 +266,7 @@
   const list=document.querySelector('#ah-aud-setup .aud-setup details:nth-of-type(3)');
   if(list){list.open=true;jump('#ah-aud-setup .aud-setup details:nth-of-type(3)');}
  };
- window.audHomeEdit=function(id){
-  audienceTab='registro';audienceEditing=id;audQuickCreateOpen=true;render();
-  const form=document.querySelector('#ah-aud-setup .aud-setup details:first-of-type');
-  if(form){form.open=true;jump('#ah-aud-setup .aud-setup details:first-of-type');}
- };
+ window.audHomeEdit=function(id){audEditAudience(id);};
  window.audHomePeople=function(){
   audienceTab='registro';audPeopleExpanded=true;render();
   const people=document.querySelector('#ah-aud-setup .aud-people-panel details');
