@@ -4,7 +4,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 const code=read('src/modules/implementacion/mecanismos.js')+'\n'+read('src/modules/implementacion/movilizacion-estudio.js');
 const app=read('src/core/app.js'),html=read('index.html'),ai=read('src/modules/inteligencia/ia.js');
 assert.match(app,/renderMovilizacionEstudio\(current\(\)\)/);
-assert.match(html,/movilizacion-estudio\.js\?v=1\.1\.0/);
+assert.match(html,/movilizacion-estudio\.js\?v=1\.1\.1/);
 assert.match(html,/movilizacion-estudio\.css\?v=1\.1\.0/);
 assert.match(ai,/mobilization:typeof mobAIContext==='function'/);
 const action={id:'a-1',name:'Fortalecer la retroalimentación',owner:'Equipo cultura',status:'En ejecución',

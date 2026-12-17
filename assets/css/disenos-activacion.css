@@ -11,3 +11,5 @@
 .dd-single .dd-version-picker{margin:16px 0;max-width:100%;min-width:0}.dd-version-picker select{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}.dd-single .dd-preview p[hidden]{display:none}.dd-single .dd-preview button{font-size:12px;padding:5px 9px}.dd-single .dd-more-action{border-top:1px solid #7796aa44;margin-top:16px;padding-top:12px}.dd-more-action>summary{cursor:pointer;font-size:13px;font-weight:500}.dd-single h2{overflow-wrap:anywhere}.dd-single .dd-preview p{font-size:14px;line-height:1.5}
 
 .dd-audience-picker{min-width:0;padding:8px 10px}.dd-audience-picker>summary{gap:8px;overflow-wrap:anywhere}.dd-fields .dd-field-title{margin:10px 0 6px}.dd-audience-picker .dd-bias-options{max-height:200px;overflow:auto}.dd-audience-picker .dd-bias-option{padding:7px 3px}.dd-audience-picker [data-dd-audience-label]{font-size:13px;font-weight:400;min-width:0}
+
+.dd-behavior-picker [data-dd-behavior-label]{font-size:13px;font-weight:400;min-width:0}.dd-picker-group{grid-column:1/-1;margin:4px 0 0;color:var(--hp-muted,#a9bdc9);font-size:11px}.dd-behavior-picker .dd-bias-option span{overflow-wrap:anywhere}

@@ -1,6 +1,6 @@
 """Borradores de comunicación conductual: propuesta editable, no envío."""
 from activation_drafting import compact
-from adaptive_lab import decode
+from adaptive_lab import decode, resolve_behaviors, behavior_details
 
 BIASES = {
     "status_quo": "Sesgo de statu quo: transición gradual y paso viable desde la práctica actual.",
@@ -32,7 +32,7 @@ BIASES = {
     "none": "Sin sesgo específico: mensaje directo, claro y concreto.",
 }
 
-def communication_context(state, audience_id, behavior_id, topic, bias, audience_ids=None):
+def communication_context(state, audience_id, behavior_id, topic, bias, audience_ids=None, behavior_ids=None):
     choices = [bias] if isinstance(bias, str) else bias
     if not isinstance(choices, list) or not choices or len(choices) > len(BIASES) or any(not isinstance(v, str) or v not in BIASES for v in choices):
         raise ValueError("Selecciona uno o varios sesgos o mecanismos válidos.")
@@ -49,22 +49,23 @@ def communication_context(state, audience_id, behavior_id, topic, bias, audience
     if not ids or any(a not in available for a in ids):
         raise ValueError("La selección contiene una audiencia que no existe en esta iniciativa.")
     groups = [available[a] for a in ids]
-    behavior = find("behaviors", behavior_id)
-    if behavior_id == "__transversal__":
-        names = [compact(b.get("name") or b.get("behavior"), 140) for b in (state.get("behaviors") or []) if isinstance(b, dict)]
-        behavior = {"name": "Transversal. Movilizar todos los comportamientos de esta iniciativa. " + " / ".join(names)}
-    if behavior is None:
-        raise ValueError("La audiencia o el comportamiento no existen en esta iniciativa.")
-    linked = behavior.get("scope") != "specific" or all(a in [str(v) for v in (behavior.get("audienceIds") or [])] for a in ids)
+    behaviors, behavior_transversal = resolve_behaviors(state, behavior_id, behavior_ids)
+    details = behavior_details(behaviors)
+    linked = behavior_transversal or all(b.get("scope") != "specific" or all(a in [str(v) for v in (b.get("audienceIds") or [])] for a in ids) for b in behaviors)
     selected_topic = compact(topic, 600)
-    objective = compact(behavior.get("name") or behavior.get("behavior"), 360)
+    objective = compact(("Transversal. Movilizar todos los comportamientos de esta iniciativa. " if behavior_transversal else "") +
+                        " / ".join(b["nombre"] for b in details if b["nombre"]), 1200)
     group = ("Audiencias transversales (todas): " if transversal else "") + compact(" / ".join(compact(a.get("name"), 130) for a in groups), 1200)
     if not selected_topic or not objective or not group:
         raise ValueError("Completa la audiencia, comportamiento y tema de comunicación.")
     return {
         "audiencia":group,
         "comportamiento_observable":objective,
-        "criterio":compact(behavior.get("adoptionCriteria"), 200),
+        "criterio":compact(" / ".join(b["criterio"] for b in details if b["criterio"]), 1200),
+        "comportamientos": details,
+        "numero_comportamientos": len(behaviors),
+        "alcance_comportamientos": "transversal" if behavior_transversal else "seleccionados",
+        "contexto_comportamientos_truncado": len(behaviors) > len(details),
         "tema":selected_topic,
         "sesgo_o_mecanismo": " | ".join(BIASES[v] for v in choices),
         "vinculo_previo": "Sí" if linked else "Relación explícita para este diseño; no inferir que la audiencia ya estaba vinculada.",
@@ -91,9 +92,9 @@ def messages_from_response(raw):
         raise ValueError("No se generaron mensajes válidos.")
     return result
 
-def learning_context(state, audience_id, behavior_id, gap, audience_ids=None):
-    data = communication_context(state, audience_id, behavior_id, "Aprendizaje", "none", audience_ids)
-    return {**{k:data[k] for k in ("audiencia","comportamiento_observable","criterio","vinculo_previo")},
+def learning_context(state, audience_id, behavior_id, gap, audience_ids=None, behavior_ids=None):
+    data = communication_context(state, audience_id, behavior_id, "Aprendizaje", "none", audience_ids, behavior_ids)
+    return {**{k:data[k] for k in ("audiencia","comportamiento_observable","criterio","vinculo_previo","comportamientos","numero_comportamientos","alcance_comportamientos","contexto_comportamientos_truncado")},
             "brecha_opcional": compact(gap, 600)}
 
 def learning_topics(raw):

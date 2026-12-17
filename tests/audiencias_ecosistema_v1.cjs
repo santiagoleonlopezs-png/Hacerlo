@@ -87,7 +87,7 @@ for(const [key,count] of [...Object.entries(big.counts),['unregistered',12222]])
 }
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
-assert.match(html,/Formación de audiencias/);
+assert.match(html,/Red de audiencias/);assert.match(html,/Ver en la red/);assert.doesNotMatch(html,/Formación de audiencias|Ver en la formación/);
 assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 assert.match(html,/Mapa estratégico/);assert.match(html,/Importar Excel/);
 assert.match(html,/ae-formation/);assert.match(html,/ae-squad-ranks/);assert.match(html,/ae-initiative-front/);

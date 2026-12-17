@@ -50,3 +50,13 @@ assert.equal(ctx.graphClampPosition({x:-900,y:8500}).x,-900);
 const gv=ctx.graphFitView([{graphPosition:{x:-900,y:8500}}]);
 assert.ok(gv[0]<-900&&gv[1]+gv[3]>8500);
 console.log('Malla curricular: secuencia, traslado, cruces y separación, momentos libres, transversal, dos vistas, geometría, acciones originales y grafo ampliado OK.');
+
+const multiProject={id:'multi',audiences:[{id:'a',name:'Equipo'}],behaviors:[{id:'one',name:'Uno'},{id:'two',name:'Dos'},{id:'three',name:'Tres'}],actions:[],learningDesignV1:[{id:'r',audienceIds:['a'],behaviorId:'one',behaviorIds:['one','three'],topics:['Tema común']}]};
+const multiModel=ctx.lcModel(multiProject,'behavior');
+assert.equal(multiModel.nodes.length,1);assert.deepEqual(Array.from(multiModel.nodes[0].routes),['one','three']);
+assert.equal(multiModel.routes.length,2);assert.equal(ctx.lcModel(multiProject,'audience').nodes.length,1);
+multiProject.behaviors.push({id:'four',name:'Cuatro'});
+assert.equal(ctx.lcModel(multiProject,'behavior').routes.length,2,'El vínculo explícito no se amplía sin selección');
+multiProject.learningDesignV1[0].behaviorIds=['__transversal__'];
+assert.equal(ctx.lcModel(multiProject,'behavior').routes.length,4,'Transversal incluye cambios futuros');
+console.log('Malla por múltiples comportamientos: una estación compartida, líneas explícitas y futuras OK.');

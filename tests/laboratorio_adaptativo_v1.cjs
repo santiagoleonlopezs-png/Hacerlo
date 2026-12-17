@@ -26,3 +26,10 @@ box.labAdaptiveClear();
 assert.equal(box.labAdaptiveGet(x).history.length,0);
 const index=fs.readFileSync('index.html','utf8');assert.match(index,/laboratorio-adaptativo.js/);
 console.log('Laboratorio adaptativo: interfaz, escape y aislamiento OK.');
+
+const multi=box.labAdaptiveGet(x);x.behaviors.push({id:'b2',name:'Otra práctica'});
+box.labAdaptiveBehaviorPick({dataset:{id:'b'},checked:true});box.labAdaptiveBehaviorPick({dataset:{id:'b2'},checked:true});
+assert.equal(multi.behaviorIds.join(','),'b,b2');multi.audienceIds=['c'];multi.topic='Tema';assert.equal(box.labAdaptiveCanGenerate(x,multi),true);
+box.labAdaptiveBehaviorPick({dataset:{id:'__transversal__'},checked:true});assert.equal(multi.behaviorIds.join(','),'__transversal__');
+box.labAdaptiveBehaviorPick({dataset:{id:'b2'},checked:true});assert.equal(multi.behaviorIds.join(','),'b2');
+console.log('Simulación: múltiples comportamientos, alcance transversal y validación OK.');

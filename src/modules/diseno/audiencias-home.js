@@ -1,4 +1,4 @@
-/* HACERLO · Formación de audiencias, formación humana.
+/* HACERLO · Red de audiencias, formación humana.
    Vista de presentación de la iniciativa activa; reutiliza el registro, el
    seguimiento individual, la importación y el análisis estratégico existentes. */
 (function(){
@@ -145,7 +145,7 @@
   return `<div class="ae-map-canvas">
     <div class="ae-formation">
       ${initiativeFront(x)}
-      <div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Formación de audiencias, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
+      <div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Red de audiencias, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
         ${nodes.map(squadNode).join('')}
       </div>
     </div>
@@ -177,9 +177,9 @@
   const associated=(x.behaviors||[]).filter(b=>rows.some(r=>behaviorAppliesToAudience(b,r.a))).length;
   const options=(x.behaviors||[]).filter(b=>b.id).map(b=>`<option value="${esc(b.id)}" ${String(b.id)===ecosystemScope?'selected':''}>${esc(audBehaviorName(b))}</option>`).join('');
   return `<section class="ae-ecosystem panel">
-    <div class="ae-heading"><div><h2>Formación de audiencias</h2><p>${number(rows.length)} audiencias · ${number(people.length)} personas registradas · ${number(associated)} comportamientos asociados</p></div><button type="button" class="ae-text-button" onclick="audEcoStrategic()">Mapa estratégico ↗</button></div>
+    <div class="ae-heading"><div><h2>Red de audiencias</h2><p>${number(rows.length)} audiencias · ${number(people.length)} personas registradas · ${number(associated)} comportamientos asociados</p></div><button type="button" class="ae-text-button" onclick="audEcoStrategic()">Mapa estratégico ↗</button></div>
     <div class="ae-compact-stats"><span>${number(classified)} de ${number(people.length)} personas clasificadas</span><button class="ae-text-button" type="button" onclick="audEcoAllPeople()">Gestionar personas ↗</button></div>
-    ${rows.length?`<div class="ae-controls"><label>Ver en la formación<select id="ae-scope" onchange="audEcoScope(this.value)"><option value="${AUD_GENERAL_ADOPTION}" ${ecosystemScope===AUD_GENERAL_ADOPTION?'selected':''}>Adopción transversal</option><option value="${AUTHORITY_SCOPE}" ${authorityActive()?'selected':''}>Incidencia de personas</option>${options?'<optgroup label="Por comportamiento">'+options+'</optgroup>':''}</select></label><label>Buscar audiencia<input id="ae-search" type="search" value="${esc(ecosystemSearch)}" placeholder="Nombre de audiencia" oninput="audEcoSearch(this.value)"></label></div>`:''}
+    ${rows.length?`<div class="ae-controls"><label>Ver en la red<select id="ae-scope" onchange="audEcoScope(this.value)"><option value="${AUD_GENERAL_ADOPTION}" ${ecosystemScope===AUD_GENERAL_ADOPTION?'selected':''}>Adopción transversal</option><option value="${AUTHORITY_SCOPE}" ${authorityActive()?'selected':''}>Incidencia de personas</option>${options?'<optgroup label="Por comportamiento">'+options+'</optgroup>':''}</select></label><label>Buscar audiencia<input id="ae-search" type="search" value="${esc(ecosystemSearch)}" placeholder="Nombre de audiencia" oninput="audEcoSearch(this.value)"></label></div>`:''}
     <div class="ae-workspace${active?' has-detail':''}"><div class="ae-map-pane"><div id="ae-map-content">${mapHTML(x,rows)}</div>
        ${rows.length?`<div class="ae-legend">${ranks(ecosystemScope).map(([key,m])=>`<span>${legendGlyph(key,m.color)}${esc(m.label)}</span>`).join('')}${ecosystemScope!==AUD_GENERAL_ADOPTION&&!authorityActive()?`<span>${legendGlyph('notApplicable','#839daf')}No aplica</span>`:''}<span>${legendGlyph('unregistered','#aec4cc')}Sin registro individual</span></div><p class="ae-map-note">${formationUnit(rows)===1?'Cada figura representa una persona.':'Cada figura representa hasta '+number(formationUnit(rows))+' personas del mismo estado.'} ${authorityActive()?'Mayor incidencia':'Mayor adopción'} al frente de cada grupo. Se muestra la población declarada o asignada (la mayor); una persona puede pertenecer a varias audiencias.</p>`:''}
     </div>${detailHTML(x,active)}</div>
@@ -296,7 +296,7 @@
   const audiences=x.audiences||[],people=x.audiencePeople||[];
   const qcounts=Object.fromEntries(QUADRANTS.map(q=>[q,0]));
   (people.length?people:audiences).forEach(a=>{const q=audQuadrant(a);if(q)qcounts[q]++;});
-  const tabs=[['ecosistema','Formación'],['registro','Personas y gestión'],['mapa','Distribución y estrategias']];
+  const tabs=[['ecosistema','Red de audiencias'],['registro','Personas y gestión'],['mapa','Distribución y estrategias']];
   const navigation=`<div class="ah-nav ae-navigation" id="ah-workmode" role="group" aria-label="Vista de gestión"><div class="ah-nav-tabs">${tabs.map(([key,label])=>`<button type="button" aria-pressed="${audienceTab===key}" class="${audienceTab===key?'is-active':''}" onclick="audHomeTab('${key}')">${label}</button>`).join('')}</div><div class="ah-nav-actions"><button type="button" class="ah-action-secondary" onclick="audHomeImport()">↑ Importar Excel</button><button type="button" class="ah-action-secondary" onclick="audOpenPersonForm()">＋ Persona</button><button type="button" class="ah-action-primary" onclick="audQuickNew()">＋ Audiencia</button></div></div>`;
   const content=audienceTab==='registro'?audienceRegistration(x):audienceTab==='mapa'?'<div class="ah-map-content">'+audienceMap(x,qcounts)+audDrawerHTML(x)+'</div>':ecosystemHTML(x);
   return hcxHero('Gestión de audiencias',x,'Personas y grupos que hacen posible el cambio.','RDAIM · DISEÑO','◎')+'<div class="ah-home">'+navigation+content+'</div>';

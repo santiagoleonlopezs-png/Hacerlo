@@ -26,7 +26,7 @@ function lcUpdatePlacement(x,ref,changes){
 function lcMomentName(x,n){return ddRows(lcData(x).moments).find(m=>Number(m.number)===n)?.name||'';}
 function lcScope(x,r,view){
  const isAud=view==='audience',catalog=ddRows(isAud?x.audiences:x.behaviors).filter(v=>v.id!=null);
- const ids=isAud?ddAudienceIds(r):[ddId(r.behaviorId)].filter(Boolean);
+ const ids=isAud?ddAudienceIds(r):ddBehaviorIds(r);
  if(ids.includes('__transversal__'))return catalog.length?catalog.map(v=>ddId(v.id)):['__transversal__'];
  return ids.length?ids:['__missing__'];
 }
@@ -111,7 +111,7 @@ function lcDetail(x,model,s){
  return '<section class="panel lc-detail"><div class="lc-detail-head"><div><small>Momento '+n.moment+(name?' · '+safe(name):'')+(n.routes.length>1?' · Tema compartido':'')+'</small><h3>'+safe(n.title)+'</h3></div><button class="secondary" type="button" onclick="lcCloseDetail()">Cerrar</button></div><div class="lc-tags">'+routeLabels.map(l=>'<span>'+safe(l)+'</span>').join('')+'</div>'+
  '<form class="lc-move-form" onsubmit="lcMoveStation(event)"><label>Mover al momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" required value="'+n.moment+'"></label><button class="secondary" type="submit">Mover tema'+(n.refs.length>1?' en todos sus diseños':'')+'</button></form>'+
  n.refs.map((o,i)=>{
- const r=o.record,p=o.placement,aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,r.behaviorId);
+ const r=o.record,p=o.placement,aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,ddBehaviorIds(r));
  return '<details class="lc-source" '+(n.refs.length===1?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+' <small>· '+safe(beh?.name||'Comportamiento no disponible')+'</small></span></summary><div class="lc-source-body">'+(r.gap?'<p class="dd-note">'+safe(r.gap)+'</p>':'')+
  '<details class="lc-config"><summary>Metodología y evidencia (opcional)</summary><form onsubmit="lcSaveSource(event,'+i+')"><label>Metodología o formato<input name="method" maxlength="150" value="'+safe(p.method||'')+'" placeholder="Tu propia metodología"></label><label>Evidencia de aprendizaje<input name="evidence" maxlength="250" value="'+safe(p.evidence||'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label><label class="lc-checkbox"><input type="checkbox" name="separate" '+(p.separate?'checked':'')+'> Mostrar como tema independiente aunque coincida el nombre y momento</label><button class="primary" type="submit">Guardar configuración</button></form></details>'+
  '<div class="lc-source-buttons"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar diseño</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button></div>'+ddActionUI(x,'learning',r,o.index,o.topic,p)+'</div></details>';
@@ -156,7 +156,7 @@ function lcOpenSimulation(i){
  const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;
  if(typeof labAdaptiveGet==='function'){
   const v=labAdaptiveGet(x);
-  if(!v.scenario&&!v.busy){Object.assign(v,{mode:'design',behavior:ddId(o.record.behaviorId),audienceIds:ddAudienceIds(o.record),training:'learning',topic:o.topic});}else{alert('Ya tienes una simulación en curso. Se conservará; puedes iniciar una nueva desde Simulación con IA.');}
+  if(!v.scenario&&!v.busy){Object.assign(v,{mode:'design',behavior:ddBehaviorIds(o.record)[0]||'',behaviorIds:ddBehaviorIds(o.record),audienceIds:ddAudienceIds(o.record),training:'learning',topic:o.topic});}else{alert('Ya tienes una simulación en curso. Se conservará; puedes iniciar una nueva desde Simulación con IA.');}
  }
  go('Simulación con IA');
 }

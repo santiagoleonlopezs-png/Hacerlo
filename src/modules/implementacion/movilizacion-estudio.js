@@ -80,12 +80,25 @@ function mobPatternCards(kind,linked){
    (linked?'<button type="button" class="mob-text-button" onclick="mobStartPattern(\''+kind+'\',\''+p.id+'\')">Usar enfoque ↗</button>':
     '<span class="mob-pattern-hint">Disponible al vincular una acción</span>')+'</article>').join('')+'</div></section>';
 }
+function mobBehaviorIds(value){const raw=Array.isArray(value)?value:Array.isArray(value?.behaviorIds)?value.behaviorIds:value?.behaviorId!=null?[value.behaviorId]:[];const ids=[...new Set(raw.map(String).filter(Boolean))];return ids.includes('__transversal__')?['__transversal__']:ids;}
+function mobBehaviorNames(x,value){const ids=mobBehaviorIds(value);return ids.includes('__transversal__')?'todos los comportamientos de la iniciativa':(x.behaviors||[]).filter(b=>ids.includes(String(b.id))).map(b=>b.name||b.behavior||'Sin nombre').join(', ');}
+function mobBehaviorPicker(x,value){
+ const ids=mobBehaviorIds(value),rows=[{id:'__transversal__',name:'Comportamientos transversales · todos'},...(x.behaviors||[]).filter(b=>b.id!=null&&String(b.id)!=='__transversal__')];
+ return '<div class="mob-field"><span>Comportamientos objetivo</span><details class="dd-bias-picker dd-audience-picker"><summary><span data-mob-behavior-label>'+mobSafe(mobBehaviorNames(x,ids)||'Selecciona uno o varios comportamientos')+'</span><small>⌄</small></summary><div class="dd-bias-options">'+rows.map(b=>'<label class="dd-bias-option"><input type="checkbox" name="behaviorIds" value="'+mobSafe(b.id)+'"'+(ids.includes(String(b.id))?' checked':'')+' onchange="mobPickBehavior(this)"><span>'+mobSafe(b.name||b.behavior||'Sin nombre')+'</span></label>').join('')+'</div></details></div>';
+}
+function mobPickBehavior(box){
+ const form=box.form,boxes=Array.from(form.querySelectorAll('input[name="behaviorIds"]'));
+ if(box.checked)boxes.forEach(b=>{if(b!==box&&(box.value==='__transversal__'||b.value==='__transversal__'))b.checked=false;});
+ const label=form.querySelector('[data-mob-behavior-label]');if(label)label.textContent=mobBehaviorNames(current(),boxes.filter(b=>b.checked).map(b=>b.value))||'Selecciona uno o varios comportamientos';
+ mobPreview();
+}
+function mobFormBehaviorIds(form){const boxes=form?.querySelectorAll?.('input[name="behaviorIds"]');return boxes?.length?mobBehaviorIds(Array.from(boxes).filter(b=>b.checked).map(b=>b.value)):mobBehaviorIds({behaviorId:form?.elements?.namedItem('behaviorId')?.value});}
 function mobDraftFromPattern(kind,id,x,action,form){
  const pattern=MOB_PATTERNS[kind].find(x=>x.id===id)||MOB_PATTERNS[kind][0];
  const audienceId=form?.elements.namedItem('audienceId')?.value||'';
- const behaviorId=form?.elements.namedItem('behaviorId')?.value||'';
+ const behaviorIds=form?mobFormBehaviorIds(form):mobBehaviorIds(action);
  const audience=(x?.audiences||[]).find(a=>String(a.id)===String(audienceId))?.name||'el equipo';
- const behavior=(x?.behaviors||[]).find(b=>String(b.id)===String(behaviorId))?.name||action?.name||'esta práctica';
+ const behavior=mobBehaviorNames(x,behaviorIds)||action?.name||'esta práctica';
  const goal=String(action?.hypothesis||'').trim();
  const actionWord=behavior.replace(/[.!?]+$/,'');
  let title='',body='',cta='';
@@ -180,7 +193,6 @@ function mobStudioForm(x,row,kind){
   '<option value="'+mobSafe(z.value)+'"'+(String(z.value)===String(value)?' selected':'')+'>'+mobSafe(z.label)+'</option>').join('')+'</select>';
  const currentPattern=base.pattern||patterns[0].id;
  const audienceOpts=mobFormOptions(x.audiences,base.audienceId);
- const behaviorOpts=mobFormOptions(x.behaviors,base.behaviorId);
  return '<section id="mob-studio" class="mob-studio"><div class="mob-section-heading"><div><span class="mob-eyebrow">TALLER DE EJECUCIÓN</span><h3>'+
   (record?'Editar pieza':'Preparar '+(kind==='comunicacion'?'comunicación':'reconocimiento'))+
   '</h3></div><button type="button" class="secondary" onclick="mobClose()">Cerrar</button></div>'+
@@ -188,7 +200,7 @@ function mobStudioForm(x,row,kind){
   '<div class="mob-form-row">'+field('pattern','Enfoque conductual',select('pattern',patterns.map(p=>({value:p.id,label:p.title})),currentPattern))+
   '<button type="button" class="mob-generate" onclick="mobGenerateFromForm()">✦ Proponer borrador</button></div>'+
   '<div class="mob-form-row">'+field('audienceId','Audiencia vinculada','<select name="audienceId" onchange="mobPreview()">'+audienceOpts+'</select>')+
-  field('behaviorId','Comportamiento objetivo','<select name="behaviorId" onchange="mobPreview()">'+behaviorOpts+'</select>')+'</div>'+
+  mobBehaviorPicker(x,record||row.action)+'</div>'+
   '<div class="mob-form-row">'+field('moment','Momento',select('moment',['Antes','Durante','Después'].map(a=>({value:a,label:a})),base.moment||'Durante'))+
   field('channel',kind==='comunicacion'?'Canal':'Espacio de reconocimiento',
    select('channel',(kind==='comunicacion'?['Correo','Teams','WhatsApp','Intranet','Reunión','Otro']:['Conversación','Teams','Correo','Reunión','Otro']).map(a=>({value:a,label:a})),base.channel||''))+'</div>'+
@@ -217,7 +229,7 @@ function mobSavePiece(e,index,kind){
  e.preventDefault();
  const row=mobLinked(current(),kind).find(r=>r.index===index),form=e.target;
  if(!row||!form)return;
- const f=Object.fromEntries(new FormData(form));
+ const fd=new FormData(form),f=Object.fromEntries(fd);if(typeof fd.getAll==='function')f.behaviorIds=fd.getAll('behaviorIds');
  const trim=(name,max)=>String(f[name]||'').trim().slice(0,max);
  const title=trim('title',140),body=trim('body',2400);
  if(!title||!body){mobNotice='Completa el título y el mensaje antes de guardar.';render();return;}
@@ -227,7 +239,7 @@ function mobSavePiece(e,index,kind){
  const patterns=MOB_PATTERNS[kind];
  const chosen=patterns.find(p=>p.id===f.pattern)||patterns[0];
  const audienceId=(current().audiences||[]).some(z=>String(z.id)===String(f.audienceId))?String(f.audienceId):'';
- const behaviorId=(current().behaviors||[]).some(z=>String(z.id)===String(f.behaviorId))?String(f.behaviorId):'';
+ const behaviorIds=mobBehaviorIds(f).filter(id=>id==='__transversal__'||(current().behaviors||[]).some(z=>String(z.id)===id)),behaviorId=behaviorIds[0]||'';
  const existing=mobEditId?mobRecordById(row.action,kind,mobEditId):null;
  if(existing?.status==='realizada')return;
  const now=new Date().toISOString();
@@ -235,7 +247,7 @@ function mobSavePiece(e,index,kind){
   id:existing?.id||'pieza-'+now.replace(/\W/g,'')+'-'+Math.random().toString(36).slice(2,9),
   title,body,cta:trim('cta',450),purpose:chosen.purpose,pattern:chosen.id,
   moment:['Antes','Durante','Después'].includes(f.moment)?f.moment:'Durante',
-  channel:trim('channel',120),audienceId,behaviorId,
+  channel:trim('channel',120),audienceId,behaviorId,behaviorIds,
   scheduledFor:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(f.scheduledFor||'')?String(f.scheduledFor):'',
   recipient:kind==='reconocimiento'?trim('recipient',120):'',
   evidence:kind==='reconocimiento'?trim('evidence',350):'',
@@ -361,7 +373,7 @@ function mobAIContext(x){
  const rows=(x?.actions||[]).flatMap(a=>mobKinds().flatMap(kind=>mobItems(a,kind).map(p=>({kind,
    action:a.name||'',status:p.status||'borrador',purpose:p.purpose||'',
    moment:p.moment||'',channel:p.channel||'',pattern:p.pattern||'',
-   behaviorId:p.behaviorId||'',audienceId:p.audienceId||'',
+   behaviorId:mobBehaviorIds(p)[0]||'',behaviorIds:mobBehaviorIds(p),audienceId:p.audienceId||'',
    // Solo metadatos estructurados: no transferimos destinatarios, mensajes ni evidencias libres a la IA.
    scheduled:!!p.scheduledFor
  }))));
