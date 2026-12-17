@@ -126,7 +126,7 @@
    </button>`;
  }
  function initiativeFront(x){
-  return `<div class="ae-initiative-front"><span class="ae-initiative-flag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4m0 1c4-4 9 4 15 0v11c-6 4-11-4-15 0"/></svg></span><div><small>Iniciativa</small><strong>${esc(x.name||'Iniciativa activa')}</strong></div></div><span class="ae-front-guide" aria-hidden="true"></span>`;
+  return `<div class="ae-initiative-front"><span class="ae-initiative-flag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4m0 1c4-4 9 4 15 0v11c-6 4-11-4-15 0"/></svg></span><div><small>Iniciativa</small><strong>${esc(x.name||'Iniciativa activa')}</strong></div></div>`;
  }
  function legendGlyph(key,color){return '<svg viewBox="0 0 14 24" width="10" height="17" aria-hidden="true">'+personGlyph(key,color)+'</svg>';}
  function matchingRows(rows){
