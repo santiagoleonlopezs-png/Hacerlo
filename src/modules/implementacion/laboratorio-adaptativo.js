@@ -33,7 +33,7 @@ function labAdaptiveAudLabel(x,ids){
  return names.length>2?names.length+' audiencias seleccionadas':names.join(', ')||'Selecciona una o varias audiencias';
 }
 function labAdaptiveTopics(x){
- return [...new Set([...labAdaptiveList(x?.learningDesignV1).flatMap(r=>labAdaptiveList(r.topics)),...labAdaptiveList(x?.actions).map(a=>a.learningDesign?.topic)].filter(t=>typeof t==='string'&&t.trim()))];
+ return [...new Set([...labAdaptiveList(x?.learningDesignV1).flatMap(r=>labAdaptiveList(r.topics)),...labAdaptiveList(x?.actions).filter(a=>a?.designOrigin?.kind==='learning'||a?.learningDesign||String(a?.dimension||'').trim().toLocaleLowerCase('es')==='aprendizaje').map(a=>a.learningDesign?.topic||a.name)].filter(t=>typeof t==='string'&&t.trim()))];
 }
 function labAdaptiveAudiencePicker(x,s,locked){
  const rows=labAdaptiveAudiences(x),ids=s.audienceIds;

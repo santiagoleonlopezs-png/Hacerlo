@@ -4,7 +4,7 @@ const x={id:1,audiences:[{id:'a1',name:'Líderes'},{id:'a2',name:'Operaciones'}]
 let saves=0,renders=0;
 const context={console,Date,crypto,current:()=>x,db:{initiatives:[x],selected:x.id},dims:['Entendimiento','Disposición','Aprendizaje','Habilitación','Apropiación','Institucionalización'],safe:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),hcxHero:t=>'<h1>'+t+'</h1>',save(){saves++},render(){renders++},alert(message){throw Error(message)},document:{getElementById:()=>null,querySelectorAll:()=>[]},FormData:class {constructor(f){this.f=f;}[Symbol.iterator](){return Object.entries(this.f)[Symbol.iterator]();}}};
 vm.createContext(context);
-for(const p of ['src/modules/diseno/disenos-activacion.js','src/modules/implementacion/filtros-intervenciones.js','src/core/acciones-tiempo.js','src/modules/medicion/paneles.js']) vm.runInContext(read(p),context);
+for(const p of ['src/modules/diseno/disenos-activacion.js','src/modules/diseno/malla-curricular.js','src/modules/implementacion/filtros-intervenciones.js','src/core/acciones-tiempo.js','src/modules/medicion/paneles.js']) vm.runInContext(read(p),context);
 assert.equal(context.ddApplicable(x,'a2').map(b=>b.id).join(','),'b2');
 assert.equal(context.ddApplicable(x,'a1').map(b=>b.id).join(','),'b1,b2');
 assert.equal(context.ddMakeRecord(x,'communication',{audienceId:'a2',behaviorId:'b1',bias:'framing',message:'hola',topic:'Cambio'}).behaviorId,'b1');
@@ -149,7 +149,7 @@ console.log('Comportamientos múltiples: selección, compatibilidad, transversal
 
 // Grupos intra e interaudiencias: filtros, acciones y malla conservan un único alcance.
 vm.runInContext(read('src/core/personas-audiencias.js'),context);
-vm.runInContext(read('src/modules/diseno/malla-curricular.js'),context);
+
 const gx={id:'groups',audiences:x.audiences.slice(0,2),behaviors:x.behaviors.slice(0,2),actions:[],audiencePeople:[
  {id:'p1',audienceId:'a1',email:'p1@test.co'},{id:'p2',audienceId:'a2',email:'p2@test.co'},{id:'p3',audienceId:'a1',email:'p3@test.co'}],
  audienceGroupsV1:[{id:'g1',name:'Abastecimiento',audienceId:'a1',personIds:['p1']},{id:'g2',name:'Líderes transversales',audienceId:'',personIds:['p1','p2']}]};
@@ -159,8 +159,7 @@ assert.equal(context.audGroupScope(gx,['g2']).join(','),'a1,a2');
 const gl=context.ddMakeRecord(gx,'learning',{audienceGroupIds:['g1','g2'],behaviorIds:['b2'],topics:'Tema'});
 assert.equal(gl.audienceGroupIds.join(','),'g1,g2');assert.equal(gl.audienceIds.join(','),'a1,a2');
 gx.learningDesignV1=[gl];
-assert.equal(context.lcModel(gx,'group').routes.map(r=>r.id).join(','),'g1,g2');
-assert.equal(context.lcModel(gx,'audience').routes.map(r=>r.id).join(','),'a1,a2');
+assert.equal(context.lcModel(gx,'group').nodes.length,0,'Los temas sin acción no crean estaciones');
 const gc=context.ddMakeRecord(gx,'communication',{audienceGroupIds:['g2'],behaviorIds:['b2'],topic:'Cambio',message:'Comunicado',biases:['framing']});
 const ga=context.ddBuildAction(gx,'communication',gc,{name:'Mensaje',channel:'Correo',actionMessage:'Comunicado'});
 assert.equal(ga.audienceGroupIds.join(','),'g2');
@@ -174,6 +173,7 @@ console.log('Grupos intra e interaudiencias: membresía, selección múltiple, m
 const origin=context.ddBuildAction(gx,'learning',gl,{name:'Entrenamiento',learningTopic:'Tema',owner:'Equipo',start:'2026-12-21',end:'2026-12-21',format:'Taller',measurement:'Caso resuelto',instructionalDesignV1:{objective:'Aplicar',steps:[{title:'Caso',minutes:20,activity:'Practicar',resources:'Guía'}]}});
 Object.assign(origin,{status:'Completada',activationSequence:[{id:'old',status:'completed'}],results:{score:88}});
 gx.actions.push(origin);
+assert.equal(context.lcModel(gx,'group').routes.map(r=>r.id).join(','),'g1,g2');assert.equal(context.lcModel(gx,'audience').routes.map(r=>r.id).join(','),'a1,a2');
 context.lcUpdatePlacement(gx,context.lcRef(gl,'Tema'),{moment:4});
 const initial=JSON.stringify(gx);
 const copy=context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2'],start:'2026-12-22',end:'2026-12-22'});
@@ -188,7 +188,7 @@ assert.equal(JSON.stringify(gx),initial,'Preparar la copia no muta ninguna inici
 gx.learningDesignV1.push(copy.record);context.lcUpdatePlacement(gx,context.lcRef(copy.record,'Tema'),{moment:copy.moment});gx.actions.push(copy.action);
 assert.equal(context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2']}).record.id,copy.record.id,'Mismo destino, tema y momento: reutilizar diseño');
 assert.equal(context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2','g1']}).record.id,gl.id,'Mismo destino original');
-assert.equal(context.lcModel(gx,'group').nodes.find(n=>n.moment===4&&n.title==='Tema').refs.length,2);
+assert.equal(context.lcModel(gx,'group').nodes.filter(n=>n.moment===4&&n.title==='Entrenamiento').length,2,'Dos acciones iguales son dos estaciones independientes');
 const other=context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceIds:['a2']});assert.equal(other.action.audienceIds.join(','),'a2');assert.equal(other.action.audienceGroupIds,undefined);
 assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g-missing']}),/audiencia o grupo/);
 assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceIds:['a2'],start:'2026-12-23',end:'2026-12-22'}),/fechas/);

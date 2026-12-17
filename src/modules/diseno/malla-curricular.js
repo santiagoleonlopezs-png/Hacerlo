@@ -25,29 +25,21 @@ function lcUpdatePlacement(x,ref,changes){
 }
 function lcMomentName(x,n){return ddRows(lcData(x).moments).find(m=>Number(m.number)===n)?.name||'';}
 function lcScope(x,r,view){
- if(view==='group')return ddGroupIds(r);
- const isAud=view==='audience',catalog=ddRows(isAud?x.audiences:x.behaviors).filter(v=>v.id!=null);
- const ids=isAud?ddRecordAudienceIds(x,r):ddBehaviorIds(r);
+ const scope=ddSessionScope(x,r),isAud=view==='audience',catalog=ddRows(view==='group'?(typeof audGroups==='function'?audGroups(x):[]):isAud?x.audiences:x.behaviors).filter(v=>v.id!=null);
+ const ids=view==='group'?scope.audienceGroupIds:isAud?scope.audienceIds:scope.behaviorIds;
  if(ids.includes('__transversal__'))return catalog.length?catalog.map(v=>ddId(v.id)):['__transversal__'];
- return ids.length?ids:['__missing__'];
+ return ids.length?[...new Set(ids)]:['__missing__'];
 }
 function lcModel(x,view='audience'){
- const catalog=ddRows(view==='group'?audGroups(x):view==='audience'?x.audiences:x.behaviors).filter(v=>v.id!=null),groups=new Map(),occurrences=[];
- for(const [index,r] of ddRecords(x,'learning').entries()){
-  const scope=[...new Set(lcScope(x,r,view))];
-  ddRows(r.topics).forEach((topic,i)=>{
-   if(!String(topic).trim()||!scope.length)return;
-   const ref=lcRef(r,topic),placement=lcPlace(x,ref),moment=lcNumber(placement.moment,i+1);
-   const key=JSON.stringify([moment,lcTopicKey(topic),placement.separate?ref:'']);
-   const o={ref,index,topic:String(topic),moment,scope,placement,record:r};occurrences.push(o);
-   if(!groups.has(key))groups.set(key,{key,title:String(topic),moment,refs:[],routes:new Set()});
-   const n=groups.get(key);n.refs.push(o);scope.forEach(id=>n.routes.add(id));
-  });
- }
- const active=new Set(occurrences.flatMap(o=>o.scope));
- const ordered=[...new Set([...catalog.map(v=>ddId(v.id)).filter(id=>active.has(id)),...active])];
- const routes=ordered.map((id,i)=>({id,label:catalog.find(c=>ddId(c.id)===id)?.name||(id==='__transversal__'?'Transversal':view==='audience'?'Audiencia no disponible':'Comportamiento no disponible'),color:LC_COLORS[i%LC_COLORS.length],index:i}));
- const nodes=[...groups.values()].map(n=>({...n,routes:[...n.routes]}));
+ const catalog=ddRows(view==='group'?(typeof audGroups==='function'?audGroups(x):[]):view==='audience'?x.audiences:x.behaviors).filter(v=>v.id!=null),occurrences=[];
+ const nodes=ddSessionRows(x).map(({action,index})=>{
+  const ref=ddSessionRef(action,index),scope=lcScope(x,action,view),moment=ddSessionMoment(x,action),title=action.name||'Acción sin nombre',topic=ddSessionTopic(action)||title;
+  const occurrence={ref,index,topic,moment,scope,action,record:ddSessionScope(x,action)};occurrences.push(occurrence);
+  return {key:ref,title,moment,refs:[occurrence],routes:scope};
+ });
+ const active=new Set(occurrences.flatMap(o=>o.scope)),ordered=[...new Set([...catalog.map(v=>ddId(v.id)).filter(id=>active.has(id)),...active])];
+ const missing=view==='group'?'Sin grupo':view==='audience'?'Sin audiencia':'Sin comportamiento',unavailable=view==='group'?'Grupo no disponible':view==='audience'?'Audiencia no disponible':'Comportamiento no disponible';
+ const routes=ordered.map((id,i)=>({id,label:catalog.find(c=>ddId(c.id)===id)?.name||(id==='__transversal__'?'Transversal':id==='__missing__'?missing:unavailable),color:LC_COLORS[i%LC_COLORS.length],index:i}));
  const count=Math.max(lcNumber(lcData(x).count,0),...nodes.map(n=>n.moment),...ddRows(lcData(x).moments).map(m=>lcNumber(m.number,0)),0);
  return {routes,nodes,count,occurrences};
 }
@@ -97,7 +89,7 @@ function lcDiagram(x,model,layout,s){
  const routes=layout.routes.map((r,i)=>'<button class="lc-route'+(s.route&&s.route!==r.id?' lc-dimmed':'')+'" style="'+(layout.vertical?lcPos(r.x-83,14,166,58):lcPos(12,r.y-29,150,58))+';--lc-route:'+r.color+'" type="button" title="'+safe(r.label)+'" aria-pressed="'+(s.route===r.id)+'" onclick="lcChooseRoute('+i+')"><i></i><span>'+safe(r.label)+'</span></button>').join('');
  const nodes=layout.nodes.map((n,i)=>{
   const selected=s.node&&n.refs.some(o=>o.ref===s.node),shared=n.routes.length>1||n.refs.length>1,color=shared?'#42d6c5':model.routes.find(r=>r.id===n.routes[0])?.color||LC_COLORS[0],dimmed=s.route&&!n.routes.includes(s.route);
-  return '<button type="button" class="lc-node'+(shared?' lc-shared':'')+(selected?' lc-selected':'')+(dimmed?' lc-dimmed':'')+'" style="'+lcPos(n.x-n.w/2,n.y-n.h/2,n.w,n.h)+';--lc-route:'+color+'" onclick="lcChooseNode('+i+')" data-lc-node="'+i+'" title="'+safe(n.title+' · Arrastra para cambiar de momento')+'" aria-pressed="'+!!selected+'"><i></i><span>'+safe(lcShort(n.title,102))+'</span>'+(shared?'<small title="Tema compartido">↗ '+Math.max(n.routes.length,n.refs.length)+'</small>':'')+'</button>';
+  return '<button type="button" class="lc-node'+(shared?' lc-shared':'')+(selected?' lc-selected':'')+(dimmed?' lc-dimmed':'')+'" style="'+lcPos(n.x-n.w/2,n.y-n.h/2,n.w,n.h)+';--lc-route:'+color+'" onclick="lcChooseNode('+i+')" data-lc-node="'+i+'" title="'+safe(n.title+' · Arrastra para cambiar de momento')+'" aria-pressed="'+!!selected+'"><i></i><span>'+safe(lcShort(n.title,102))+'</span>'+(shared?'<small title="Acción compartida">↗ '+Math.max(n.routes.length,n.refs.length)+'</small>':'')+'</button>';
  }).join('');
  return '<div class="lc-world" data-lc-world style="width:'+layout.width+'px;height:'+layout.height+'px"><svg class="lc-paths" width="'+layout.width+'" height="'+layout.height+'" aria-hidden="true">'+path+'</svg>'+stages+routes+nodes+'</div>';
 }
@@ -108,14 +100,8 @@ function lcDetail(x,model,s){
  }
  const n=model.nodes.find(n=>n.refs.some(o=>o.ref===s.node));
  if(!n)return '';
- const name=lcMomentName(x,n.moment),routeLabels=model.routes.filter(r=>n.routes.includes(r.id)).map(r=>r.label);
- return '<section class="panel lc-detail"><div class="lc-detail-head"><div><small>Momento '+n.moment+(name?' · '+safe(name):'')+(n.routes.length>1?' · Tema compartido':'')+'</small><h3>'+safe(n.title)+'</h3></div><button class="secondary" type="button" onclick="lcCloseDetail()">Cerrar</button></div><div class="lc-tags">'+routeLabels.map(l=>'<span>'+safe(l)+'</span>').join('')+'</div>'+
- '<form class="lc-move-form" onsubmit="lcMoveStation(event)"><label>Mover al momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" required value="'+n.moment+'"></label><button class="secondary" type="submit">Mover tema'+(n.refs.length>1?' en todos sus diseños':'')+'</button></form>'+
- n.refs.map((o,i)=>{
- const r=o.record,p=o.placement,aud=ddAudienceTarget(x,r),learningUI=ddState(x,'learning');
- return '<details class="lc-source" '+(n.refs.length===1||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+'</span></summary><div class="lc-source-body">'+
- '<div class="lc-source-buttons dd-learning-context-tools"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar enfoque</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button>'+((n.refs.length>1||p.separate)?'<button class="secondary" type="button" onclick="lcToggleSeparate('+i+')">'+(p.separate?'Permitir cruces':'Separar tema')+'</button>':'')+'</div>'+(learningUI.edit===ddId(r.id)||learningUI.legacyOpen&&learningUI.openId===ddId(r.id)?'':ddActionUI(x,'learning',r,o.index,o.topic,p))+'</div></details>';
- }).join('')+'</section>';
+ const o=n.refs[0],name=lcMomentName(x,n.moment);
+ return '<section class="panel lc-detail"><div class="lc-detail-head"><small>Momento '+n.moment+(name?' · '+safe(name):'')+'</small><button class="secondary dd-session-close" type="button" onclick="lcCloseDetail()">Cerrar</button></div>'+ddSessionCard(x,o.action,o.index,{map:true})+'</section>';
 }
 function lcRender(x){
  const s=lcState(x),model=lcModel(x,s.view),layout=lcLayout(model,s.orientation);
@@ -123,40 +109,38 @@ function lcRender(x){
  const group=' class="lc-choice"';
  const button=(value,label,field)=>'<button type="button" aria-pressed="'+(s[field]===value)+'" onclick="lcSetView(\''+field+'\',\''+value+'\')">'+label+'</button>';
  const mini='<svg viewBox="0 0 '+layout.width+' '+layout.height+'" preserveAspectRatio="xMidYMid meet" data-lc-mini aria-hidden="true">'+lcPath(layout).map(p=>'<path d="'+p.d+'" fill="none" stroke="'+p.color+'" stroke-width="5"/>').join('')+layout.nodes.map(n=>'<rect x="'+(n.x-n.w/2)+'" y="'+(n.y-n.h/2)+'" width="'+n.w+'" height="'+n.h+'" rx="8" fill="#7095a1"/>').join('')+'<rect data-lc-mini-view fill="#42d6c51a" stroke="#42d6c5" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
- return '<section class="panel lc-panel"><div class="lc-heading"><div><h2>Líneas de aprendizaje</h2><p class="dd-note">'+model.nodes.length+' temas · '+model.routes.length+' líneas · '+model.count+' momentos</p></div><div'+group+' role="group" aria-label="Vista">'+button('audience','Por audiencia','view')+button('behavior','Por comportamiento','view')+((typeof audGroups==='function'&&audGroups(x).length)?button('group','Por grupo','view'):'')+'</div></div>'+
+ return '<section class="panel lc-panel"><div class="lc-heading"><div><h2>Líneas de aprendizaje</h2><p class="dd-note">'+model.nodes.length+' acciones · '+model.routes.length+' líneas · '+model.count+' momentos</p></div><div'+group+' role="group" aria-label="Vista">'+button('audience','Por audiencia','view')+button('behavior','Por comportamiento','view')+((typeof audGroups==='function'&&audGroups(x).length)?button('group','Por grupo','view'):'')+'</div></div>'+
  '<div class="lc-toolbar"><div'+group+' role="group" aria-label="Orientación">'+button('horizontal','↔ Horizontal','orientation')+button('vertical','↕ Vertical','orientation')+'</div><div class="lc-tools">'+(s.route?'<button class="secondary" onclick="lcClearRoute()" type="button">Todas las líneas</button>':'')+'<button class="secondary" onclick="lcAddMoment()" type="button" '+(model.count>=LC_MAX_MOMENT?'disabled':'')+'>＋ Momento</button><button class="secondary" type="button" onclick="lcFit()" title="Ver toda la malla">Ver malla</button></div></div>'+
- (model.count?'<div class="lc-viewport" data-lc-viewport tabindex="0" aria-label="Malla curricular desplazable. Arrastra para recorrerla; usa las teclas de dirección para desplazarte.">'+lcDiagram(x,model,layout,s)+'<div class="lc-nav"><button type="button" class="secondary" onclick="lcZoom(.8)" aria-label="Alejar">−</button><span data-lc-zoom>100%</span><button type="button" class="secondary" onclick="lcZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-lc-minimap title="Navegar por la malla">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra un tema para moverlo</span><span><i></i> Tema compartido</span></div>':'<div class="lc-empty"><h3>Construye tu malla curricular</h3><p>Guarda los temas de un diseño para crear las líneas de aprendizaje.</p></div>')+
+ (model.count?'<div class="lc-viewport" data-lc-viewport tabindex="0" aria-label="Malla curricular desplazable. Arrastra para recorrerla; usa las teclas de dirección para desplazarte.">'+lcDiagram(x,model,layout,s)+'<div class="lc-nav"><button type="button" class="secondary" onclick="lcZoom(.8)" aria-label="Alejar">−</button><span data-lc-zoom>100%</span><button type="button" class="secondary" onclick="lcZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-lc-minimap title="Navegar por la malla">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra una acción para moverla</span><span><i></i> Acción compartida</span></div>':'<div class="lc-empty"><h3>Construye tu malla curricular</h3><p>Crea una acción de aprendizaje para comenzar.</p></div>')+
  '</section>'+lcDetail(x,model,s);
 }
 function lcOK(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
 function lcSetView(field,value){const s=lcState(current());if(s[field]===value||!lcOK())return;s[field]=value;s.camera=null;s.route=null;render();}
-function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;const design=ddState(x,'learning');design.legacyOpen=false;design.edit=null;design.editor=false;design.learningEditKey=null;design.learningCopyKey=null;s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
-function lcChooseMoment(n){if(!lcOK())return;const s=lcState(current());s.moment=n;s.node=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function lcChooseNode(i){const x=current(),s=lcState(x),n=lcLayout(lcModel(x,s.view),s.orientation).nodes[i];if(!n||!lcOK())return;const design=ddState(x,'learning');ddSessionReset(design);s.node=n.refs[0].ref;s.moment=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function lcChooseMoment(n){if(!lcOK())return;const x=current(),s=lcState(x);ddSessionReset(ddState(x,'learning'));s.moment=n;s.node=null;render();document.querySelector('.lc-detail')?.scrollIntoView({behavior:'smooth',block:'nearest'});}
 function lcChooseRoute(i){const x=current(),s=lcState(x),r=lcModel(x,s.view).routes[i];if(!r||!lcOK())return;s.route=s.route===r.id?null:r.id;render();}
 function lcClearRoute(){if(!lcOK())return;lcState(current()).route=null;render();}
-function lcCloseDetail(){if(!lcOK())return;const s=lcState(current());s.node=null;s.moment=null;render();}
+function lcCloseDetail(){if(!lcOK())return;const x=current(),s=lcState(x);ddSessionReset(ddState(x,'learning'));s.node=null;s.moment=null;render();}
 function lcAddMoment(){const x=current(),s=lcState(x),count=lcModel(x,s.view).count;if(count>=LC_MAX_MOMENT||!lcOK())return;lcWrite(x).count=count+1;s.moment=count+1;s.node=null;save();render();document.querySelector('.lc-detail')?.scrollIntoView({block:'nearest',behavior:'smooth'});}
 function lcRemoveMoment(n){const x=current(),s=lcState(x),m=lcModel(x,s.view);if(n!==m.count||m.nodes.some(node=>node.moment===n)||!lcOK())return;const v=lcWrite(x);v.moments=v.moments.filter(m=>Number(m.number)!==n);v.count=n-1;s.moment=null;save();render();}
 function lcSaveMoment(e,n){e.preventDefault();if(!ddOtherFormsOK(e.target))return;const x=current(),v=lcWrite(x),name=ddClean(e.target.elements.name.value,80);v.moments=v.moments.filter(m=>Number(m.number)!==n);if(name)v.moments.push({number:n,name});v.count=Math.max(lcNumber(v.count,0),n);save();render();}
 function lcSelected(x){const s=lcState(x);return lcModel(x,s.view).nodes.find(n=>n.refs.some(o=>o.ref===s.node));}
 function lcRelocate(x,n,moment){
- if(!n||!moment||n.moment===moment)return false;
- n.refs.forEach(o=>lcUpdatePlacement(x,o.ref,{moment}));lcWrite(x).count=Math.max(lcNumber(lcData(x).count,0),moment);
- const s=lcState(x);s.node=n.refs[0].ref;s.moment=null;save();render();return true;
+ if(!n||!lcNumber(moment,0)||n.moment===moment)return false;
+ const row=ddSessionByRef(x,n.refs[0].ref);if(!row)return false;
+ row.action.learningDesign={...(row.action.learningDesign||{}),moment:Number(moment)};
+ lcWrite(x).count=Math.max(lcNumber(lcData(x).count,0),Number(moment));
+ const s=lcState(x);ddSessionReset(ddState(x,'learning'));s.node=ddSessionRef(row.action,row.index);s.moment=null;save();render();return true;
 }
 function lcMoveStation(e){
  e.preventDefault();const x=current(),n=lcSelected(x),moment=lcNumber(e.target.elements.moment.value,0);if(!n||!moment||!ddOtherFormsOK(e.target))return;
  lcRelocate(x,n,moment);
 }
-function lcToggleSeparate(i){
- const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;
- lcUpdatePlacement(x,o.ref,{separate:!o.placement.separate});const s=lcState(x);s.node=o.ref;s.openSourceRef=o.ref;save();render();
-}
 function lcOpenSimulation(i){
  const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;
  if(typeof labAdaptiveGet==='function'){
   const v=labAdaptiveGet(x);
-  if(!v.scenario&&!v.busy){Object.assign(v,{mode:'design',behavior:ddBehaviorIds(o.record)[0]||'',behaviorIds:ddBehaviorIds(o.record),audienceIds:ddAudienceIds(o.record),training:'learning',topic:o.topic});}else{alert('Ya tienes una simulación en curso. Se conservará; puedes iniciar una nueva desde Simulación con IA.');}
+  if(!v.scenario&&!v.busy){Object.assign(v,{mode:'design',behavior:ddBehaviorIds(o.record)[0]||'',behaviorIds:ddBehaviorIds(o.record),audienceIds:ddRecordAudienceIds(x,o.record),training:'learning',topic:o.topic});}else{alert('Ya tienes una simulación en curso. Se conservará; puedes iniciar una nueva desde Simulación con IA.');}
  }
  go('Simulación con IA');
 }
