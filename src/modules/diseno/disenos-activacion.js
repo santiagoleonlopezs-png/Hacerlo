@@ -224,7 +224,7 @@ function ddLearningActionForm(x,r,index,topicFilter=null,defaults={},action=null
 function ddLearningEditKey(action,index,topic){return JSON.stringify([ddId(action?.id)||String(index),topic??null]);}
 function ddOpenLearningAction(index,topicFilter){
  const x=current(),a=x?.actions?.[index];if(a?.designOrigin?.kind!=='learning')return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
- const s=ddState(x,'learning');s.learningEditKey=ddLearningEditKey(a,index,topicFilter);s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null&&!(s.editor&&s.edit===ddId(a.designOrigin.id));
+ const s=ddState(x,'learning');s.learningEditKey=ddLearningEditKey(a,index,topicFilter);s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null&&s.edit!==ddId(a.designOrigin.id);
  if(topicFilter!==null&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef({id:a.designOrigin.id},topicFilter);
  render();const editor=document.querySelector?.('.dd-learning-action-editor');editor?.scrollIntoView?.({block:'nearest',behavior:'smooth'});editor?.querySelector('.dd-learning-action-optional>summary')?.focus({preventScroll:true});
 }
@@ -278,7 +278,7 @@ function ddDesignPage(x,kind){
   return '<details class="dd-record" name="dd-saved-designs" '+(s.openId===ddId(r.id)?'open':'')+'><summary><span><strong>'+safe(aud?.name||'Audiencia no disponible')+'</strong><small>'+safe(beh?.name||'Comportamiento no disponible')+'</small></span><span>'+ddLinkedActions(x,kind,r.id).length+' acciones · ⌄</span></summary><div class="dd-record-body">'+
     (kind==='communication'?'<div class="dd-item"><small>Qué comunicaremos</small><p>'+safe(r.topic)+'</p></div><div class="dd-item"><small>Sesgos y mecanismos</small><p>'+safe(ddBiasLabels(r).join(' · ')||'Sin selección')+'</p></div><div class="dd-item"><small>Mensaje clave</small><p class="dd-message">'+safe(r.message)+'</p></div>':
       (r.gap?'<div class="dd-item"><small>Brecha</small><p>'+safe(r.gap)+'</p></div>':'')+'<div class="dd-item"><small>Temas de entrenamiento</small><ul>'+ddRows(r.topics).map(t=>'<li>'+safe(t)+'</li>').join('')+'</ul></div>')+
-    '<button type="button" class="secondary" onclick="ddEdit(\''+kind+'\','+i+')">Editar diseño</button>'+(kind==='learning'&&s.editor&&s.edit===ddId(r.id)?'':ddActionUI(x,kind,r,i))+'</div></details>';
+    '<button type="button" class="secondary" onclick="ddEdit(\''+kind+'\','+i+')">Editar diseño</button>'+(kind==='learning'&&s.edit===ddId(r.id)?'':ddActionUI(x,kind,r,i))+'</div></details>';
  }).join(''):'<p class="dd-note">Crea tu primer diseño para empezar.</p>')+(curriculum?'</div></details>':'</section>')+'</div>';
 }
 function ddEdit(kind,index){

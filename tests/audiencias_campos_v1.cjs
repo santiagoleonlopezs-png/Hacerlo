@@ -105,7 +105,7 @@ async function exercise(){
  search.value='ana';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelector('.aud-people-table input[type=checkbox]').checked,true);assert.equal(d.activeElement,search);
  search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelectorAll('.aud-people-table input:checked').length,2);assert.doesNotMatch(d.querySelector('#aud-selection-tools').textContent,/fuera del filtro/);
  w.audOpenBulk();assert.match(d.querySelector('#aud-drawer-title').textContent,/Modificar 2 personas/);w.audCloseDrawer();
- d.querySelector('#aud-selection-tools button.secondary').click();assert.equal(run('audPersonSelection.size'),0,'Quitar selección es explícito');
+ d.querySelector('#aud-selection-tools [data-aud-clear-selection]').click();assert.equal(run('audPersonSelection.size'),0,'Quitar selección es explícito');
  w.audPersonFilter('person:vicepresidency',token('VP Uno'));w.audPersonFilter('person:direction',token('Gestión humana'));w.audPersonFilter('person:job',token('Analista'));
  assert.deepEqual(people(),['001','003'],'Se combinan vicepresidencia, dirección y cargo');w.audClearPeopleFilters();
  w.audAddFilterRow();assert.ok(d.querySelectorAll('.aud-simple-filter-row')[1].querySelector('select[disabled]'),'Una fila vacía espera a que se elija Campo');
