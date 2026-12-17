@@ -112,9 +112,8 @@ function lcDetail(x,model,s){
  '<form class="lc-move-form" onsubmit="lcMoveStation(event)"><label>Mover al momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" required value="'+n.moment+'"></label><button class="secondary" type="submit">Mover tema'+(n.refs.length>1?' en todos sus diseños':'')+'</button></form>'+
  n.refs.map((o,i)=>{
  const r=o.record,p=o.placement,aud=ddAudience(x,ddAudienceIds(r)),beh=ddBehavior(x,ddBehaviorIds(r));
- return '<details class="lc-source" '+(n.refs.length===1||s.instructionRef===o.ref||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+' <small>· '+safe(beh?.name||'Comportamiento no disponible')+'</small></span></summary><div class="lc-source-body">'+(r.gap?'<p class="dd-note">'+safe(r.gap)+'</p>':'')+
- '<details class="lc-config lc-instruction" '+(s.instructionRef===o.ref?'open':'')+'><summary><span>Diseño instruccional</span>'+(ddInstructionSummary(p.instructionalDesignV1)?'<small>'+safe(ddInstructionSummary(p.instructionalDesignV1))+'</small>':'')+'</summary><form onsubmit="lcSaveSource(event,'+i+')"><label>Metodología o formato (opcional)<input name="method" maxlength="150" value="'+safe(p.method||'')+'" placeholder="Tu propia metodología"></label>'+ddInstructionFields(p.instructionalDesignV1)+'<label>Evidencia de aprendizaje (opcional)<input name="evidence" maxlength="250" value="'+safe(p.evidence||'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label><label class="lc-checkbox"><input type="checkbox" name="separate" '+(p.separate?'checked':'')+'> Mostrar como tema independiente aunque coincida el nombre y momento</label><p class="dd-note">Las nuevas sesiones de este tema reciben una copia de esta guía; puedes personalizarla por sesión.</p><button class="primary" type="submit">Guardar diseño instruccional</button></form></details>'+
- '<div class="lc-source-buttons"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar diseño</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button></div>'+ddActionUI(x,'learning',r,o.index,o.topic,p)+'</div></details>';
+ return '<details class="lc-source" '+(n.refs.length===1||s.openSourceRef===o.ref?'open':'')+'><summary><span>'+safe(aud?.name||'Audiencia no disponible')+' <small>· '+safe(beh?.name||'Comportamiento no disponible')+'</small></span></summary><div class="lc-source-body">'+(r.gap?'<p class="dd-note">'+safe(r.gap)+'</p>':'')+
+ '<div class="lc-source-buttons"><button class="secondary" type="button" onclick="ddEdit(\'learning\','+o.index+')">Editar diseño</button><button class="secondary" type="button" onclick="lcOpenSimulation('+i+')">Practicar con IA ↗</button>'+((n.refs.length>1||p.separate)?'<button class="secondary" type="button" onclick="lcToggleSeparate('+i+')">'+(p.separate?'Permitir cruces':'Separar tema')+'</button>':'')+'</div>'+ddActionUI(x,'learning',r,o.index,o.topic,p)+'</div></details>';
  }).join('')+'</section>';
 }
 function lcRender(x){
@@ -148,9 +147,9 @@ function lcMoveStation(e){
  e.preventDefault();const x=current(),n=lcSelected(x),moment=lcNumber(e.target.elements.moment.value,0);if(!n||!moment||!ddOtherFormsOK(e.target))return;
  lcRelocate(x,n,moment);
 }
-function lcSaveSource(e,i){
- e.preventDefault();const x=current(),o=lcSelected(x)?.refs[i];if(!o||!ddOtherFormsOK(e.target))return;
- try{const f=e.target.elements,plan=ddInstructionRead(e.target);lcUpdatePlacement(x,o.ref,{moment:o.moment,method:ddClean(f.method.value,150),evidence:ddClean(f.evidence.value,250),separate:f.separate.checked,instructionalDesignV1:plan});const s=lcState(x);s.node=o.ref;s.instructionRef=o.ref;ddState(x,'learning').actionNotice='Diseño instruccional del tema guardado.';save();render();}catch(err){alert(err.message); }
+function lcToggleSeparate(i){
+ const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;
+ lcUpdatePlacement(x,o.ref,{separate:!o.placement.separate});const s=lcState(x);s.node=o.ref;s.openSourceRef=o.ref;save();render();
 }
 function lcOpenSimulation(i){
  const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;

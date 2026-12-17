@@ -169,7 +169,6 @@ function ddInstructionPlan(raw={}){
   const title=ddClean(row?.title,160),activity=ddClean(row?.activity,1800),resources=ddClean(row?.resources,400),value=row?.minutes;
   const minutes=value===null||value===undefined||String(value).trim()===''?null:Number(value);
   if(!title&&!activity&&!resources&&minutes===null)continue;
-  if(!title&&!activity)throw Error('Escribe el nombre o la actividad de cada paso que quieras conservar.');
   if(minutes!==null&&(!Number.isInteger(minutes)||minutes<1||minutes>1440))throw Error('La duración de cada paso debe ser de 1 a 1440 minutos, o quedar vacía.');
   steps.push({title,activity,minutes,resources});
  }
@@ -199,28 +198,54 @@ function ddInstructionUpdate(form){
 function ddInstructionAdd(button){const form=button.form,list=form?.querySelector('[data-dd-steps]');if(!list||list.children.length>=DD_INSTRUCTION_MAX_STEPS)return;list.insertAdjacentHTML('beforeend',ddInstructionStepHTML({},list.children.length,list.children.length+1));ddInstructionUpdate(form);list.lastElementChild?.querySelector('[name="instructionTitle"]')?.focus();}
 function ddInstructionMove(button,direction){const form=button.form,row=button.closest('[data-dd-step]'),list=row?.parentElement;if(!list)return;const neighbor=direction<0?row.previousElementSibling:row.nextElementSibling;if(!neighbor)return;if(direction<0)list.insertBefore(row,neighbor);else list.insertBefore(neighbor,row);ddInstructionUpdate(form);row.querySelector('[name="instructionTitle"]')?.focus();}
 function ddInstructionRemove(button){const form=button.form,row=button.closest('[data-dd-step]');if(!row)return;row.remove();ddInstructionUpdate(form);form.querySelector('[data-dd-add-step]')?.focus();}
-function ddInstructionSessionUI(x,a,index){
- if(!a.learningDesign)return '';
- const plan=a.learningDesign.instructionalDesignV1||{},summary=ddInstructionSummary(plan),state=ddState(x,'learning');
- return '<details class="dd-instruction-session" '+(state.openInstructionIndex===index?'open':'')+'><summary><span>Diseño instruccional de esta sesión</span>'+(summary?'<small>'+safe(summary)+'</small>':'')+'</summary><form onsubmit="ddSaveInstructionSession(event,'+index+')"><label>Metodología o formato (opcional)<input name="method" maxlength="150" value="'+safe(a.learningDesign.format||'')+'" placeholder="Tu propia metodología"></label>'+ddInstructionFields(plan)+'<label>Evidencia de aprendizaje (opcional)<input name="evidence" maxlength="250" value="'+safe(a.measurement||'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label><button class="primary" type="submit">Guardar sesión</button></form></details>';
+function ddLearningGuide(x,r,topic){return topic&&typeof lcPlace==='function'&&typeof lcRef==='function'?lcPlace(x,lcRef(r,topic)):{};}
+function ddLearningActionForm(x,r,index,topicFilter=null,defaults={},action=null,actionIndex=-1){
+ const old=action?.learningDesign||{},topic=topicFilter??old.topic??'',guide=topicFilter!==null?{...ddLearningGuide(x,r,topic),...defaults}:ddLearningGuide(x,r,topic),plan=old.instructionalDesignV1??guide.instructionalDesignV1??{},summary=ddInstructionSummary(plan);
+ const options=[...new Set([...ddRows(r.topics),...(topic&&!ddRows(r.topics).includes(topic)?[topic]:[])])];
+ return '<form class="dd-learning-action-form" onsubmit="'+(action?'ddSaveLearningAction(event,'+actionIndex+')':'ddCreateAction(event,\'learning\','+index+')')+'"><label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(action?.name||'')+'" placeholder="Ej. Taller de práctica"></label>'+(topicFilter!==null?'<input type="hidden" name="learningTopic" value="'+safe(topicFilter)+'">':'')+
+ '<details class="dd-learning-action-optional"><summary><span>Diseño instruccional y detalles (opcional)</span>'+(summary?'<small>'+safe(summary)+'</small>':'')+'</summary><div class="dd-learning-action-body">'+(topicFilter===null&&options.length?'<label>Tema a entrenar (opcional)<select name="learningTopic"><option value="">Sin tema por ahora</option>'+options.map(t=>'<option value="'+safe(t)+'" '+(t===topic?'selected':'')+'>'+safe(t)+'</option>').join('')+'</select></label>':topicFilter===null?'<input type="hidden" name="learningTopic" value="'+safe(topic)+'">':'')+
+ '<div class="dd-fields dd-dates"><label>Responsable<input name="owner" maxlength="120" value="'+safe(action?.owner||'')+'"></label><label>Inicio<input name="start" type="date" value="'+safe(action?.start||'')+'"></label><label>Fin<input name="end" type="date" value="'+safe(action?.end||'')+'"></label></div><label>Metodología o formato (opcional)<input name="format" maxlength="150" value="'+safe(old.format??guide.method??'')+'" placeholder="Tu propia metodología"></label>'+ddInstructionFields(plan)+'<label>Evidencia de aprendizaje (opcional)<input name="measurement" maxlength="250" value="'+safe(action?.measurement??guide.evidence??'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label></div></details><div class="dd-button-row"><button class="primary" type="submit">'+(action?'Guardar cambios':'Agregar al plan de cambio')+'</button>'+(action?'<button class="secondary" type="button" onclick="ddCancelLearningAction()">Cancelar</button>':'')+'</div></form>';
 }
-function ddSaveInstructionSession(e,index){
- e.preventDefault();const x=current(),action=x?.actions?.[index],form=e.target;
- if(!action?.learningDesign||action.designOrigin?.kind!=='learning')return alert('La sesión ya no está disponible.');
- try{const plan=ddInstructionRead(form);if(!ddOtherFormsOK(form))return;action.learningDesign={...action.learningDesign,format:ddClean(form.elements.method.value,150),instructionalDesignV1:plan};action.measurement=ddClean(form.elements.evidence.value,250);const s=ddState(x,'learning');s.openInstructionIndex=index;s.openId=ddId(action.designOrigin.id);s.legacyOpen=!!form.closest?.('.lc-legacy');s.actionNotice='Diseño instruccional de la sesión guardado.';if(typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef({id:action.designOrigin.id},action.learningDesign.topic);save();render();}catch(err){alert(err.message);}
+function ddLearningEditKey(action,index,topic){return JSON.stringify([ddId(action?.id)||String(index),topic??null]);}
+function ddOpenLearningAction(index,topicFilter){
+ const x=current(),a=x?.actions?.[index];if(a?.designOrigin?.kind!=='learning')return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ const s=ddState(x,'learning');s.learningEditKey=ddLearningEditKey(a,index,topicFilter);s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null;
+ if(topicFilter!==null&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef({id:a.designOrigin.id},topicFilter);
+ render();document.querySelector?.('.dd-learning-action-editor input[name="name"]')?.focus({preventScroll:true});
+}
+function ddCancelLearningAction(){if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;ddState(current(),'learning').learningEditKey=null;render();}
+function ddLearningValues(form){const fields=Object.fromEntries(new FormData(form));if(form.querySelector?.('[data-dd-steps]'))fields.instructionalDesignV1=ddInstructionRead(form);return fields;}
+function ddLearningDetails(x,r,fields,action=null){
+ const old=action?.learningDesign||{},topic=ddClean(fields.learningTopic??old.topic,180);
+ if(topic&&!ddRows(r.topics).includes(topic)&&topic!==old.topic)throw Error('Selecciona un tema de entrenamiento de este diseño.');
+ const guide=ddLearningGuide(x,r,topic),plan=fields.instructionalDesignV1??old.instructionalDesignV1??guide.instructionalDesignV1;
+ const learningDesign={...old,topic,format:ddClean(fields.format??old.format??guide.method,150),gap:old.gap??r.gap??''};
+ if(plan)learningDesign.instructionalDesignV1=ddInstructionPlan(plan);
+ return {learningDesign,measurement:ddClean(fields.measurement??action?.measurement??guide.evidence,250)};
+}
+function ddLearningHypothesis(x,r,topic){const beh=ddBehavior(x,ddBehaviorIds(r));return (topic?'Practicar '+topic:'Desarrollar el aprendizaje')+' para facilitar '+(beh?.id==='__transversal__'?'todos los comportamientos de la iniciativa':beh?.name||'los comportamientos vinculados')+'.';}
+function ddSaveLearningAction(e,index){
+ e.preventDefault();const x=current(),action=x?.actions?.[index],form=e.target,r=ddRecords(x,'learning').find(r=>ddId(r.id)===ddId(action?.designOrigin?.id));
+ if(!r||action?.designOrigin?.kind!=='learning')return alert('La sesión ya no está disponible.');
+ try{const fields=ddLearningValues(form),name=ddClean(fields.name,180),start=ddClean(fields.start,10),end=ddClean(fields.end,10);if(!name)throw Error('Escribe el nombre de la acción.');if((start&&!atDate(start))||(end&&!atDate(end))||(start&&end&&end<start))throw Error('Revisa las fechas de inicio y fin.');const details=ddLearningDetails(x,r,fields,action);if(!ddOtherFormsOK(form))return;
+  const generated=ddLearningHypothesis(x,r,action.learningDesign?.topic||'');if(!action.hypothesis||action.hypothesis===generated)action.hypothesis=ddLearningHypothesis(x,r,details.learningDesign.topic);
+  Object.assign(action,{name,start,end,owner:ddClean(fields.owner,120),...details});const s=ddState(x,'learning');s.learningEditKey=null;s.openId=ddId(r.id);s.legacyOpen=!!form.closest?.('.lc-legacy');s.actionNotice='Actividad de aprendizaje actualizada.';save();render();
+ }catch(err){alert(err.message);}
+}
+function ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid){
+ const s=ddState(x,'learning');
+ return '<div class="dd-actions"><div class="dd-heading"><h3>Acciones en el plan de cambio</h3><span>'+linked.length+' '+(linked.length===1?'acción':'acciones')+'</span></div>'+
+ (linked.length?'<ul class="dd-action-list dd-learning-actions">'+linked.map(({action:a,index:i})=>{const editing=s.learningEditKey===ddLearningEditKey(a,i,topicFilter),summary=ddInstructionSummary(a.learningDesign?.instructionalDesignV1);return '<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.status||'Pendiente')+(topicFilter===null?' · '+safe(a.learningDesign?.topic||'Sin tema'):'')+(a.start?' · '+safe(a.start):'')+(summary?' · '+safe(summary):'')+'</small></div><div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenLearningAction('+i+','+safe(JSON.stringify(topicFilter))+')">Editar acción</button><button type="button" class="secondary" onclick="ddOpenAction('+i+')">Ver acción ↗</button></div>'+(editing?'<div class="dd-learning-action-editor">'+ddLearningActionForm(x,r,index,topicFilter,defaults,a,i)+'</div>':'')+'</li>';}).join('')+'</ul>':'')+
+ (valid?'<details class="dd-action-fold"><summary>＋ Crear actividad de aprendizaje</summary>'+ddLearningActionForm(x,r,index,topicFilter,defaults)+'</details>':'<p class="notice">Actualiza el diseño antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
 }
 function ddActionUI(x,kind,r,index,topicFilter=null,defaults={}){
  const c=DD_CONFIG[kind],linked=ddLinkedActions(x,kind,r.id).filter(({action})=>topicFilter===null||action.learningDesign?.topic===topicFilter),valid=ddPairValid(x,ddAudienceIds(r),ddBehaviorIds(r));
- const actionOptions=kind==='communication'?
- '<div class="dd-fields"><label>Canal<select name="channel" required>'+['Correo','Teams','WhatsApp','Reunión','Intranet','Otro'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Dimensión del plan<input value="Entendimiento" readonly><input type="hidden" name="dimension" value="Entendimiento"></label></div><label>Mensaje para este comunicado (editable)<textarea name="actionMessage" required maxlength="1500" rows="3">'+safe(r.message||'')+'</textarea></label>':
- '<div class="dd-fields"><label>Tema a entrenar<select name="learningTopic" required>'+(topicFilter===null?'<option value="">Selecciona un tema</option>':'')+ddRows(r.topics).filter(t=>topicFilter===null||t===topicFilter).map(t=>'<option value="'+safe(t)+'" '+(t===topicFilter?'selected':'')+'>'+safe(t)+'</option>').join('')+'</select></label><label>Formato o metodología<input name="format" maxlength="150" value="'+safe(defaults.method||'')+'" placeholder="Ej. Práctica guiada, taller, simulación"></label></div>';
- return '<div class="dd-actions"><div class="dd-heading"><h3>'+(kind==='communication'?'Acciones de comunicación':'Acciones en el plan de cambio')+'</h3><span>'+linked.length+' '+(linked.length===1?'acción':'acciones')+'</span></div>'+
- (kind==='communication'?'<p class="dd-note">Cada comunicado se agrega a Entendimiento y queda listo en el Centro de Activación.</p>':'')+
- (linked.length?'<ul class="dd-action-list'+(kind==='learning'?' dd-learning-actions':'')+'">'+linked.map(({action:a,index:i})=>'<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.dimension||'Sin dimensión')+' · '+safe(a.status||'Pendiente')+(a.start?' · '+safe(a.start):'')+'</small></div><div class="dd-button-row">'+(kind==='communication'?'<button type="button" class="secondary" onclick="ddOpenCommunicationRow('+i+')">Ver detalle</button>':'<button type="button" class="secondary" onclick="ddOpenAction('+i+')">Ver acción ↗</button>')+'</div>'+(kind==='learning'?ddInstructionSessionUI(x,a,i):'')+'</li>').join('')+'</ul>':'<p class="dd-note">Aún no hay acciones vinculadas.</p>')+
- (kind==='learning'&&!ddRows(r.topics).length?'<p class="dd-note">Edita el diseño y agrega un tema para crear una actividad de aprendizaje.</p>':valid?'<details class="dd-action-fold"><summary>＋ Crear '+c.action+'</summary><form onsubmit="ddCreateAction(event,\''+kind+'\','+index+')"><label>Nombre de la acción<input name="name" required maxlength="180" '+(kind==='communication'?'value="'+safe(ddNextCommunicationName(x))+'"':'placeholder="Ej. Taller de práctica"')+'></label>'+actionOptions+
- '<div class="dd-fields dd-dates"><label>Responsable<input name="owner" maxlength="120" placeholder="Responsable (opcional)"></label><label>Inicio<input name="start" type="date"></label><label>Fin<input name="end" type="date"></label></div>'+
- (kind==='learning'?'<label>¿Cómo comprobarás el aprendizaje? (opcional)<input name="measurement" maxlength="250" value="'+safe(defaults.evidence||'')+'" placeholder="Ej. Demuestra el paso en un caso de práctica"></label>':'')+
- '<button type="submit" class="primary">'+(kind==='communication'?'Crear comunicado y agregar al plan':'Agregar al plan de cambio')+'</button></form></details>':'<p class="notice">Actualiza el diseño o crea uno nuevo antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
+ if(kind==='learning')return ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid);
+ const actionOptions='<div class="dd-fields"><label>Canal<select name="channel" required>'+['Correo','Teams','WhatsApp','Reunión','Intranet','Otro'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Dimensión del plan<input value="Entendimiento" readonly><input type="hidden" name="dimension" value="Entendimiento"></label></div><label>Mensaje para este comunicado (editable)<textarea name="actionMessage" required maxlength="1500" rows="3">'+safe(r.message||'')+'</textarea></label>';
+ return '<div class="dd-actions"><div class="dd-heading"><h3>Acciones de comunicación</h3><span>'+linked.length+' '+(linked.length===1?'acción':'acciones')+'</span></div><p class="dd-note">Cada comunicado se agrega a Entendimiento y queda listo en el Centro de Activación.</p>'+
+ (linked.length?'<ul class="dd-action-list">'+linked.map(({action:a,index:i})=>'<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.dimension||'Sin dimensión')+' · '+safe(a.status||'Pendiente')+(a.start?' · '+safe(a.start):'')+'</small></div><div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+i+')">Ver detalle</button></div></li>').join('')+'</ul>':'<p class="dd-note">Aún no hay acciones vinculadas.</p>')+
+ (valid?'<details class="dd-action-fold"><summary>＋ Crear '+c.action+'</summary><form onsubmit="ddCreateAction(event,\'communication\','+index+')"><label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(ddNextCommunicationName(x))+'"></label>'+actionOptions+
+ '<div class="dd-fields dd-dates"><label>Responsable<input name="owner" maxlength="120" placeholder="Responsable (opcional)"></label><label>Inicio<input name="start" type="date"></label><label>Fin<input name="end" type="date"></label></div><button type="submit" class="primary">Crear comunicado y agregar al plan</button></form></details>':'<p class="notice">Actualiza el diseño o crea uno nuevo antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
 }
 function ddDesignPage(x,kind){
  const c=DD_CONFIG[kind],s=ddState(x,kind);
@@ -260,7 +285,6 @@ function ddMakeRecord(x,kind,values,existing=null){
   const topics=[...new Set(ddClean(values.topics,2400).split('\n').map(t=>t.trim()).filter(Boolean))];
   if(topics.length>20||topics.some(t=>t.length>180))throw Error('Registra hasta 20 temas, con máximo 180 caracteres cada uno, uno por línea.');
   if(existing&&ddLinkedActions(x,kind,existing.id).some(({action})=>ddRows(existing.topics).includes(action.learningDesign?.topic)&&!topics.includes(action.learningDesign?.topic)))throw Error('Conserva los temas que ya tienen acciones en el plan de cambio.');
-  if(existing&&typeof lcPlace==='function'&&typeof lcRef==='function'&&ddRows(existing.topics).some(t=>{const p=lcPlace(x,lcRef(existing,t)).instructionalDesignV1;return !topics.includes(t)&&(p?.objective||ddRows(p?.steps).length);}))throw Error('Conserva los temas con un diseño instruccional guardado. Puedes editar o limpiar su secuencia desde la malla antes de retirarlos.');
   Object.assign(r,{gap:ddClean(values.gap,600),topics});
  }return r;
 }
@@ -292,18 +316,13 @@ function ddBuildAction(x,kind,r,fields){
   // Draft only: no automatic send, schedule or recipient contact.
   value.activationSequence=[{id:crypto.randomUUID(),stage:'activar',kind:'comunicacion',standalone:true,title:name.slice(0,140),body:message,cta:ddBehaviorIds(r)[0]==='__transversal__'?'':ddClean(beh.name,450),audienceIds:ddAudienceIds(r).includes('__transversal__')?ddRows(x.audiences).map(a=>ddId(a.id)):ddAudienceIds(r),scheduledFor:'',status:'draft',createdAt:new Date().toISOString()}];
  }else{
-  const topic=ddClean(fields.learningTopic,180);
-  if(!ddRows(r.topics).includes(topic))throw Error('Selecciona un tema de entrenamiento de este diseño.');
-  const guide=typeof lcPlace==='function'&&typeof lcRef==='function'?lcPlace(x,lcRef(r,topic)):{};
-  value.mechanisms=['ninguno'];value.learningDesign={topic,format:ddClean(fields.format??guide.method,150),gap:r.gap||''};value.measurement=ddClean(fields.measurement??guide.evidence,250);
-  if(guide.instructionalDesignV1)value.learningDesign.instructionalDesignV1=ddInstructionPlan(guide.instructionalDesignV1);
-  value.hypothesis='Practicar '+topic+' para facilitar '+(beh.id==='__transversal__'?'todos los comportamientos de la iniciativa':beh.name)+'.';
+  value.mechanisms=['ninguno'];Object.assign(value,ddLearningDetails(x,r,fields));value.hypothesis=ddLearningHypothesis(x,r,value.learningDesign.topic);
  }
  return value;
 }
 function ddCreateAction(e,kind,index){
  e.preventDefault();const x=current(),r=ddRecords(x,kind)[index];if(!r)return alert('El diseño ya no está disponible.');
- try{const action=ddBuildAction(x,kind,r,Object.fromEntries(new FormData(e.target)));if(!ddOtherFormsOK(e.target))return;x.actions=x.actions||[];x.actions.push(action);Object.assign(ddState(x,kind),{openId:ddId(r.id),actionNotice:kind==='communication'?'Comunicado incorporado a Entendimiento y disponible en Activación.':''});save();render();}
+ try{const action=ddBuildAction(x,kind,r,kind==='learning'?ddLearningValues(e.target):Object.fromEntries(new FormData(e.target)));if(!ddOtherFormsOK(e.target))return;x.actions=x.actions||[];x.actions.push(action);if(kind==='learning'&&action.learningDesign?.topic&&!e.target.closest?.('.lc-legacy')&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef(r,action.learningDesign.topic);Object.assign(ddState(x,kind),{openId:ddId(r.id),learningEditKey:null,legacyOpen:kind==='learning'&&!!e.target.closest?.('.lc-legacy'),actionNotice:kind==='communication'?'Comunicado incorporado a Entendimiento y disponible en Activación.':'Actividad de aprendizaje agregada.'});save();render();}
  catch(err){alert(err.message)}
 }
 function ddOpenAction(index){const x=current();if(x&&x.actions?.[index]&&typeof atOpen==='function')atOpen(ddId(x.id),index);}

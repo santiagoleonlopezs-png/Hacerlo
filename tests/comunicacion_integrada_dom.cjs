@@ -47,21 +47,27 @@ async function checkDrafts(){
  w.fetch=async(url,options)=>{assert.equal(JSON.parse(options.body).payload.learning,true);return {ok:true,json:async()=>({topics:[{message:'Escucha activa',reason:'Simula una conversación'}]})}};
  await w.ddGenerateMessages(q('[data-dd-generate]'));q('.dd-suggestions button').click();q('.dd-suggestions button').click();
  assert.equal(q('[name="topics"]').value,'Escucha activa');assert.equal(x.actions.length,2);
- // Desde una estación diseñamos la sesión sin fijar una metodología ni etapas.
+ // El mismo formulario crea y completa una acción; solo exige el nombre.
  submit(q('#dd-design-form'));assert.equal(x.learningDesignV1.length,1);q('[data-lc-node]').click();
- q('.lc-instruction').open=true;let guide=q('.lc-instruction form');guide.elements.method.value='Aprendizaje experiencial propio';guide.elements.instructionObjective.value='Escuchar y practicar una conversación';guide.elements.evidence.value='Demostración en pares';
- const addStep=()=>guide.querySelector('[data-dd-add-step]').click();const stepRows=()=>Array.from(guide.querySelectorAll('[data-dd-step]'));
+ assert.equal(q('.lc-instruction'),null);assert.equal(q('.dd-instruction-session'),null);
+ let create=q('.lc-source .dd-action-fold form');assert.equal(create.querySelectorAll('[required]').length,1);assert.equal(create.querySelector('[required]').name,'name');assert.equal(create.querySelector('.dd-learning-action-optional').open,false);create.elements.name.value='Sesión de líderes';submit(create);
+ assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.instructionalDesignV1.steps.length,0);assert.equal(action.status,'Pendiente');
+ q('.lc-source button[onclick^="ddOpenLearningAction"]').click();let session=q('.lc-source .dd-learning-action-editor form');assert.equal(session.querySelectorAll('[required]').length,1);assert.equal(session.elements.name.value,'Sesión de líderes');session.querySelector('.dd-learning-action-optional').open=true;
+ session.elements.format.value='Aprendizaje experiencial propio';session.elements.instructionObjective.value='Escuchar y practicar una conversación';session.elements.measurement.value='Demostración en pares';
+ const addStep=()=>session.querySelector('[data-dd-add-step]').click();const stepRows=()=>Array.from(session.querySelectorAll('[data-dd-step]'));
  addStep();addStep();addStep();let steps=stepRows();assert.equal(steps.length,3);
  steps[0].querySelector('[name="instructionTitle"]').value='Práctica';steps[0].querySelector('[name="instructionActivity"]').value='Resolver un caso';steps[0].querySelector('[name="instructionMinutes"]').value='30';
  steps[1].querySelector('[name="instructionTitle"]').value='Introducción';steps[1].querySelector('[name="instructionMinutes"]').value='10';steps[1].querySelector('[name="instructionResources"]').value='Guía';
  steps[1].querySelector('[data-dd-step-up]').click();steps=stepRows();assert.equal(steps[0].querySelector('[name="instructionTitle"]').value,'Introducción');assert.equal(steps[0].querySelector('[data-dd-step-number]').textContent,'1');
- steps[2].querySelector('[aria-label="Quitar paso"]').click();assert.equal(stepRows().length,2);assert.match(guide.querySelector('[data-dd-instruction-total]').textContent,/2 pasos · 40 min/);
- submit(guide);const ref=w.lcRef(x.learningDesignV1[0],'Escucha activa'),stored=w.lcPlace(x,ref);assert.equal(stored.instructionalDesignV1.steps[0].title,'Introducción');assert.equal(stored.instructionalDesignV1.steps[1].minutes,30);assert.equal(x.actions.length,2,'La guía no crea acciones');
- let create=q('.lc-source .dd-action-fold form');create.elements.name.value='Sesión de líderes';submit(create);assert.equal(x.actions.length,3);const action=x.actions[2];assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
- let session=q('.lc-source .dd-instruction-session form');session.querySelector('[name="instructionTitle"]').value='Inicio personalizado';submit(session);
- assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Inicio personalizado');assert.equal(w.lcPlace(x,ref).instructionalDesignV1.steps[0].title,'Introducción');
- create=q('.lc-source .dd-action-fold form');create.elements.name.value='Otra sesión';submit(create);assert.equal(x.actions[3].learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
- assert.equal(JSON.parse(JSON.stringify(x)).actions[2].learningDesign.instructionalDesignV1.steps[0].title,'Inicio personalizado');
+ steps[2].querySelector('[aria-label="Quitar paso"]').click();assert.equal(stepRows().length,2);assert.match(session.querySelector('[data-dd-instruction-total]').textContent,/2 pasos · 40 min/);
+ submit(session);assert.equal(x.actions.length,3);assert.equal(x.actions[2].id,actionId);assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Introducción');assert.equal(action.learningDesign.instructionalDesignV1.steps[1].minutes,30);
+ // También es posible completar todo desde la creación, sin otra ficha separada.
+ create=q('.lc-source .dd-action-fold form');create.elements.name.value='Otra sesión';create.querySelector('.dd-learning-action-optional').open=true;create.querySelector('[data-dd-add-step]').click();create.querySelector('[name="instructionTitle"]').value='Sesión independiente';submit(create);
+ assert.equal(x.actions.length,4);assert.equal(x.actions[3].learningDesign.instructionalDesignV1.steps[0].title,'Sesión independiente');assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
+ // Desde la gestión global también se permite crear solo el nombre, y asociar el tema después.
+ const legacy=q('.lc-legacy');legacy.open=true;legacy.querySelector('.dd-record').open=true;create=legacy.querySelector('.dd-action-fold form');create.elements.name.value='Pendiente por definir';submit(create);const pending=x.actions[4];assert.equal(pending.learningDesign.topic,'');assert.equal(pending.status,'Pendiente');
+ const pendingRow=Array.from(q('.lc-legacy').querySelectorAll('.dd-learning-actions li')).find(li=>li.textContent.includes('Pendiente por definir'));pendingRow.querySelector('button[onclick^="ddOpenLearningAction"]').click();session=q('.lc-legacy .dd-learning-action-editor form');session.elements.learningTopic.value='Escucha activa';submit(session);assert.equal(pending.learningDesign.topic,'Escucha activa');assert.equal(x.actions.length,5);
+ assert.equal(JSON.parse(JSON.stringify(x)).actions[2].learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
 
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
