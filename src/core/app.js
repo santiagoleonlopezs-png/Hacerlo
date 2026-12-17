@@ -360,7 +360,7 @@ if(page==='Resultado global'){a.innerHTML=hcxHero('Resultado global',x,'Define e
 if(page==='Comportamiento objetivo'){a.innerHTML=hcxHero('Comportamiento objetivo',x,'Define la conducta observable y su hipótesis de valor.','RDAIM · RESULTADOS','◎')+objectivePanel(x);return}
 if(page==='Gestión de audiencias'){a.innerHTML=audienceManagementPage(x);return}
 if(page==='Diseño comunicacional'){a.innerHTML=ddDesignPage(x,'communication');return}
-if(page==='Diseño del aprendizaje'){a.innerHTML=ddDesignPage(x,'learning');return}
+if(page==='Diseño del aprendizaje'){a.innerHTML=ddDesignPage(x,'learning');if(typeof lcMount==='function')lcMount(a,x);return}
 if(page==='Diagnóstico'){a.innerHTML=diagnosisPage(x);return}
 if(page==='Encuestas y experiencias'){a.innerHTML=eePage(x);return}
 if(page==='Indicadores'){a.innerHTML=renderIndicatorsEditor(x,hcxHero('Indicadores',x,'Define cómo sabrás si los resultados están cambiando.','RDAIM · RESULTADOS','◉'));return}

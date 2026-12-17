@@ -169,7 +169,14 @@ function graphUpdateCanvasPositions(svg,positions){
   else el.setAttribute('transform','translate('+((g.x1+g.x2)/2)+' '+((g.y1+g.y2)/2+Number(el.dataset.graphOffset||0))+')');
  }
 }
-function graphClampPosition(p){return {x:Math.max(24,Math.min(576,p.x)),y:Math.max(24,Math.min(376,p.y))};}
+function graphClampPosition(p){return {x:Number.isFinite(p.x)?p.x:300,y:Number.isFinite(p.y)?p.y:205};}
+function graphFitView(nodes){
+ const positions=graphLayoutPositions(nodes||[]);
+ let left=0,top=0,right=600,bottom=420;
+ for(const p of positions){left=Math.min(left,p.x-80);right=Math.max(right,p.x+80);top=Math.min(top,p.y-48);bottom=Math.max(bottom,p.y+55);}
+ const w=Math.max(right-left,(bottom-top)/.7),h=w*.7;
+ return [(left+right-w)/2,(top+bottom-h)/2,w,h];
+}
 function graphCommitPositions(x,positions){
  if(current()!==x||positions.length!==(x.nodes||[]).length)return false;
  positions.forEach((p,i)=>{x.nodes[i].graphPosition={x:Math.round(p.x*10)/10,y:Math.round(p.y*10)/10};});
@@ -440,10 +447,10 @@ function graphSubmitConnection(event){
 }
 function graphWorkspaceZoom(factor){
  const svg=document.getElementById('hcg-canvas');if(!svg)return;
- const v=graphWorkspaceUI.view||[0,0,600,420],w=Math.max(180,Math.min(2400,v[2]*factor)),h=w*.7;
+ const v=graphWorkspaceUI.view||[0,0,600,420],w=Math.max(180,Math.min(Math.max(2400,graphFitView(current()?.nodes)[2]*4,v[2]),v[2]*factor)),h=w*.7;
  graphWorkspaceUI.view=[v[0]+(v[2]-w)/2,v[1]+(v[3]-h)/2,w,h];svg.setAttribute('viewBox',graphWorkspaceUI.view.join(' '));
 }
-function graphWorkspaceFit(){graphWorkspaceUI.view=null;document.getElementById('hcg-canvas')?.setAttribute('viewBox','0 0 600 420');}
+function graphWorkspaceFit(){graphWorkspaceUI.view=graphFitView(current()?.nodes);document.getElementById('hcg-canvas')?.setAttribute('viewBox',graphWorkspaceUI.view.join(' '));}
 function graphWorkspaceMount(root,x){
  const shell=root.querySelector('.hacerlo-graph-shell'),layout=shell?.querySelector('.hacerlo-graph-layout'),config=layout?.querySelector('.hacerlo-graph-config'),map=layout?.querySelector('.graph-map');if(!config||!map)return;
  if(graphWorkspaceUI.initiative!==String(x.id)){graphWorkspaceUI={initiative:String(x.id),panel:'',view:null,connectionOrigin:null};}
@@ -452,7 +459,7 @@ function graphWorkspaceMount(root,x){
  const toolbar=document.createElement('div');toolbar.className='hcg-toolbar';
  toolbar.innerHTML=`<div class="hcg-tools"><button type="button" class="primary" onclick="graphWorkspaceOpen('add')" aria-expanded="${graphWorkspaceUI.panel==='add'}">＋ Añadir elemento</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('connect')" ${(x.nodes||[]).length<2?'disabled':''} aria-pressed="${graphWorkspaceUI.panel==='connect'}" aria-expanded="${graphWorkspaceUI.panel==='connect'}" ${graphWorkspaceUI.panel==='connect'?'style="border-color:#8ff5e1;color:#8ff5e1"':''}>↗ Conectar</button><button type="button" class="secondary" onclick="graphWorkspaceOpen('layers')" aria-expanded="${graphWorkspaceUI.panel==='layers'}">◉ Capas</button></div><div class="hcg-tools"><button type="button" class="secondary" onclick="graphWorkspaceOpen('records')" aria-expanded="${graphWorkspaceUI.panel==='records'}">☷ Registros</button><button type="button" class="secondary" onclick="document.querySelector('.hacerlo-graph-analysis-bottom').scrollIntoView({behavior:'smooth',block:'start'})">Ver análisis ↓</button></div>`;
  shell.insertBefore(toolbar,layout);
- const hint=document.createElement('p');hint.className='hcg-hint';hint.textContent=`${(x.nodes||[]).length} nodos · ${(x.edges||[]).length} relaciones · Arrastra un nodo para moverlo o haz clic para abrir su ficha.`;shell.insertBefore(hint,layout);
+ const hint=document.createElement('p');hint.className='hcg-hint';hint.textContent=`${(x.nodes||[]).length} nodos · ${(x.edges||[]).length} relaciones · Arrastra el fondo para recorrer la red, o un nodo para moverlo.`;shell.insertBefore(hint,layout);
  const panels=[...config.querySelector('.hacerlo-graph-config-content').children],details=panels.filter(el=>el.tagName==='DETAILS');
  const drawer=document.createElement('section');drawer.className='hcg-drawer';drawer.setAttribute('aria-label','Herramientas del grafo');
  const close=document.createElement('button');close.className='secondary hcg-close';close.type='button';close.textContent='×';close.setAttribute('aria-label','Cerrar herramientas');close.onclick=()=>graphWorkspaceOpen('');drawer.append(close);
@@ -467,7 +474,7 @@ function graphWorkspaceMount(root,x){
  const labels=[...map.children].filter(el=>el.tagName==='LABEL');if(graphWorkspaceUI.panel==='layers')labels.forEach(el=>drawer.append(el));else labels.forEach(el=>el.remove());
  if(graphWorkspaceUI.panel==='editor'&&editor){const kind=x.graphSelectedNode!=null?'node':'edge',index=kind==='node'?x.graphSelectedNode:x.graphSelectedEdge,button=document.createElement('button');button.type='button';button.className='secondary';button.textContent=kind==='node'?'Eliminar nodo…':'Eliminar conexión…';button.onclick=()=>kind==='node'?deleteGraphNode(index):deleteGraphEdge(index);if(kind==='node'&&(x.nodes||[]).length>1){const link=document.createElement('button');link.type='button';link.className='primary';link.textContent='↗ Conectar con otro nodo';link.onclick=()=>graphWorkspaceStartConnection(index);drawer.append(link);}drawer.append(button);}
  drawer.hidden=!graphWorkspaceUI.panel;config.replaceWith(drawer);layout.append(drawer);layout.classList.toggle('has-drawer',!drawer.hidden);
- const svg=map.querySelector('svg');svg.id='hcg-canvas';svg.setAttribute('viewBox',(graphWorkspaceUI.view||[0,0,600,420]).join(' '));
+ const svg=map.querySelector('svg');svg.id='hcg-canvas';svg.setAttribute('viewBox',(graphWorkspaceUI.view||=graphFitView(x.nodes)).join(' '));
  svg.querySelectorAll('[data-graph-node]').forEach(node=>{node.dataset.graphName=graphResolvedNode(x,x.nodes[Number(node.dataset.graphNode)]).name||'Nodo';});
  graphEnableNodeDrag(svg,x);
  const connectForm=drawer.querySelector('#hcg-connect-form');
@@ -484,8 +491,8 @@ function graphWorkspaceMount(root,x){
  if(typeof hxaOpen==='function'){const footer=document.createElement('div');footer.className='hxa-footer';footer.innerHTML='<button type="button" class="hxa-link" onclick="hxaOpen(&quot;graph&quot;)">＋ Explorar acciones</button>';map.append(footer);}
  // Pan and zoom affect only the viewport, never the underlying graph.
  let pan=null;
- svg.addEventListener('pointerdown',event=>{if(event.button!==0||event.target!==svg)return;pan={x:event.clientX,y:event.clientY,v:[...(graphWorkspaceUI.view||[0,0,600,420])]};svg.setPointerCapture?.(event.pointerId);});
- svg.addEventListener('pointermove',event=>{if(!pan)return;const rect=svg.getBoundingClientRect();if(!rect.width||!rect.height)return;const dx=(event.clientX-pan.x)*pan.v[2]/rect.width,dy=(event.clientY-pan.y)*pan.v[3]/rect.height;graphWorkspaceUI.view=[pan.v[0]-dx,pan.v[1]-dy,pan.v[2],pan.v[3]];svg.setAttribute('viewBox',graphWorkspaceUI.view.join(' '));});
- const end=()=>{pan=null;};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+ svg.addEventListener('pointerdown',event=>{if(event.button!==0||event.target!==svg)return;pan={id:event.pointerId,x:event.clientX,y:event.clientY,v:[...(graphWorkspaceUI.view||[0,0,600,420])]};svg.setPointerCapture?.(event.pointerId);});
+ svg.addEventListener('pointermove',event=>{if(!pan||event.pointerId!==pan.id)return;const rect=svg.getBoundingClientRect();const scale=Math.min(rect.width/pan.v[2],rect.height/pan.v[3]);if(!scale)return;const dx=(event.clientX-pan.x)/scale,dy=(event.clientY-pan.y)/scale;graphWorkspaceUI.view=[pan.v[0]-dx,pan.v[1]-dy,pan.v[2],pan.v[3]];svg.setAttribute('viewBox',graphWorkspaceUI.view.join(' '));});
+ const end=()=>{pan=null;};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);svg.addEventListener('lostpointercapture',end);
  shell.addEventListener('keydown',event=>{if(event.key==='Escape'&&graphWorkspaceUI.panel){event.preventDefault();graphWorkspaceOpen('');}});
 }
