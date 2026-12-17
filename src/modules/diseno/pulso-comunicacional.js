@@ -47,11 +47,16 @@ function cpPublicationMatches(p,a,version){
  const m=p.snapshot?.communicationPulseV1;
  return !!m&&m.actionId===cpActionId(a)&&(!version||m.versionId===ddId(version))&&p.survey_local_id===cpLocalId(a,m.versionId);
 }
+function cpEmotionScore(value,min=1,max=5,reverse=false){
+ if(typeof value!=='number'||!Number.isFinite(value)||!Number.isFinite(min)||!Number.isFinite(max)||max<=min||value<min||value>max)return null;
+ const score=(value-min)/(max-min)*200-100;
+ return reverse?-score:score;
+}
 function cpStats(state,a,audience=''){
  const publications=state.pubs.filter(p=>cpPublicationMatches(p,a)),ids=new Set(publications.map(p=>p.id));
  const rows=state.responses.filter(r=>ids.has(r.publication_id)&&(!audience||r.audience_id===audience));
  const counts=CP_REACTIONS.map(()=>0),values=[];let sum=0,n=0;
- for(const r of rows){const i=CP_REACTIONS.indexOf(r.answers?.reaction);if(i<0)continue;counts[i]++;n++;sum+=i-2;const v=r.answers?.usefulness;if(typeof v==='number'&&Number.isFinite(v)&&v>=1&&v<=5)values.push(v);}
+ for(const r of rows){const i=CP_REACTIONS.indexOf(r.answers?.reaction);if(i<0)continue;counts[i]++;n++;sum+=cpEmotionScore(i+1);const v=r.answers?.usefulness;if(typeof v==='number'&&Number.isFinite(v)&&v>=1&&v<=5)values.push(v);}
  return {n,counts,mean:n?sum/n:null,total:sum,usefulness:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,usefulnessN:values.length,pubs:publications};
 }
 function cpModel(x,state=cpState(x)){
@@ -72,9 +77,13 @@ function cpModel(x,state=cpState(x)){
 }
 function cpChannelColor(model,channel){return CP_CHANNEL_COLORS[Math.max(0,model.channels.indexOf(channel))%CP_CHANNEL_COLORS.length];}
 function cpDateLabel(date){return date?date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(0,4):'';}
-function cpValence(v){return v==null?'Sin respuestas':(v>0?'+':'')+v.toFixed(1)+' / ±2';}
+function cpValence(v){
+ if(v==null||!Number.isFinite(v))return 'Sin respuestas';
+ const n=Math.round(v*10)/10;
+ return (n>0?'+':'')+n.toLocaleString('es-CO',{maximumFractionDigits:1})+' puntos';
+}
 function cpChart(x,model,s){
- const list=model.moments,width=Math.max(560,94+list.reduce((sum,m)=>sum+Math.max(170,m.rows.length*70+44),0)),height=365,base=155,high=85,max=Math.max(1,...list.map(m=>m.rows.length)),emotionCenter=263,emotionScale=22;
+ const list=model.moments,width=Math.max(560,94+list.reduce((sum,m)=>sum+Math.max(170,m.rows.length*70+44),0)),height=365,base=155,high=85,max=Math.max(1,...list.map(m=>m.rows.length)),emotionCenter=263,emotionScale=44/100;
  let left=86,segments=[],controls=[],emotions=[],stageData=[],prev=null;
  for(const m of list){
   const size=Math.max(170,m.rows.length*70+44),cx=left+size/2,k=m.rows.length,top=base-k/max*high;
@@ -102,7 +111,7 @@ function cpChart(x,model,s){
  }
  let grid='';for(const y of [70,112,155,219,263,307])grid+='<line x1="81" x2="'+(width-12)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".075" stroke-dasharray="4 5"/>';
  const svg='<svg width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'" aria-label="Acciones por momento y evolución de reacción emocional">'+grid+stageData.join('')+
- '<g font-size="10" fill="currentColor" opacity=".7"><text x="12" y="68">'+max+' acción'+(max===1?'':'es')+'</text><text x="12" y="154">0</text><text x="12" y="222">+2 Positiva</text><text x="12" y="266">0 Neutral</text><text x="12" y="310">−2 Negativa</text></g>'+
+ '<g font-size="10" fill="currentColor" opacity=".7"><text x="12" y="68">'+max+' acción'+(max===1?'':'es')+'</text><text x="12" y="154">0</text><text x="12" y="222">+100 Positiva</text><text x="12" y="266">0 Neutral</text><text x="12" y="310">−100 Negativa</text></g>'+
  '<line x1="80" x2="'+(width-10)+'" y1="263" y2="263" stroke="#bba0f3" opacity=".25" stroke-dasharray="4 5"/>'+segments.join('')+emotions.join('')+'</svg>';
  return '<div class="cp-viewport" data-cp-viewport tabindex="0" aria-label="Explora el pulso desplazándote horizontalmente"><div class="cp-world" data-cp-world style="width:'+width+'px;height:'+height+'px">'+svg+controls.join('')+'</div></div>';
 }
@@ -112,7 +121,7 @@ function cpRender(x){
  const aud=ddRows(x.audiences),beh=ddRows(x.behaviors);
  return '<section class="panel cp-panel"><div class="cp-heading"><div><h2><span class="cp-mark">⌁</span> Pulso del cambio</h2><p class="dd-note">'+model.rows.length+' acciones · '+(s.loaded?n+' valoraciones':'Valoraciones pendientes de consultar')+'</p></div><button class="secondary" type="button" onclick="cpRefresh(true)" '+(s.loading?'disabled':'')+'>'+ (s.loading?'Consultando…':'↻ Actualizar')+'</button></div>'+
  '<div class="cp-filters"><select aria-label="Audiencia" onchange="cpFilter(\'audience\',this.value)">'+cpOption(aud,s.audience,'Todas las audiencias')+'</select><select aria-label="Comportamiento" onchange="cpFilter(\'behavior\',this.value)">'+cpOption(beh,s.behavior,'Todos los comportamientos')+'</select><select aria-label="Canal" onchange="cpFilter(\'channel\',this.value)">'+cpOption(model.channels.map(c=>({id:c,name:c})),s.channel,'Todos los canales')+'</select></div>'+
- '<div class="cp-heading cp-chart-head"><span><i class="cp-line"></i> Cantidad de acciones <i class="cp-line cp-emotion"></i> Reacción del comunicado <i class="cp-diagnostic-mark"></i> Encuesta de diagnóstico</span><div class="cp-tools"><button type="button" class="secondary" onclick="cpZoom(.8)" aria-label="Alejar">−</button><button type="button" class="secondary" onclick="cpZoom(1.25)" aria-label="Acercar">+</button><button type="button" class="secondary" onclick="cpFit()">Ver pulso</button><button type="button" class="secondary" onclick="cpAddMoment()" '+(model.count>=CP_MAX_MOMENT?'disabled':'')+'>＋ Momento</button></div></div>'+
+ '<div class="cp-heading cp-chart-head"><span><i class="cp-line"></i> Cantidad de acciones <i class="cp-line cp-emotion"></i> Reacción del comunicado (−100 a +100) <i class="cp-diagnostic-mark"></i> Encuesta de diagnóstico</span><div class="cp-tools"><button type="button" class="secondary" onclick="cpZoom(.8)" aria-label="Alejar">−</button><button type="button" class="secondary" onclick="cpZoom(1.25)" aria-label="Acercar">+</button><button type="button" class="secondary" onclick="cpFit()">Ver pulso</button><button type="button" class="secondary" onclick="cpAddMoment()" '+(model.count>=CP_MAX_MOMENT?'disabled':'')+'>＋ Momento</button></div></div>'+
  (model.moments.length?cpChart(x,model,s):'<div class="cp-empty">Crea acciones de comunicación para comenzar a visualizar su ritmo.</div>')+
  '<div class="cp-legend">'+model.channels.map(c=>'<span><i style="background:'+cpChannelColor(model,c)+'"></i>'+safe(c)+'</span>').join('')+'</div><p class="dd-note">Los picos cuentan acciones; la línea representa reacciones directas. Los rombos corresponden a encuestas de diagnóstico vinculadas. Arrastra o desplaza el lienzo para recorrer los momentos.</p>'+
  (s.error?'<p class="notice" role="status">'+safe(s.error)+'</p>':'')+
@@ -143,7 +152,7 @@ function cpDetail(x,a,index){
  const s=cpState(x),r=cpModel(x,s).all.find(r=>r.index===index),stats=cpStats(s,a,s.audience),pubs=stats.pubs;
  const statsHTML=stats.n?'<div class="cp-feedback-stats"><strong>'+stats.n+' respuestas</strong><span>Reacción '+cpValence(stats.mean)+'</span><span>Utilidad '+(stats.usefulness==null?'—':stats.usefulness.toFixed(1)+'/5 · n='+stats.usefulnessN)+'</span></div><div class="cp-distribution">'+stats.counts.map((n,i)=>'<div title="'+safe(CP_REACTIONS[i])+': '+n+'"><span>'+safe(CP_REACTIONS[i])+'</span><div><i style="width:'+Math.round(n/stats.n*100)+'%;background:'+['#ed93ae','#f2c078','#8ca5b4','#8ab8ff','#42d6c5'][i]+'"></i></div><b>'+n+'</b></div>').join('')+'</div>':'<p class="dd-note">'+(s.loaded?'Todavía no hay reacciones registradas.':s.error||'Consultando valoraciones…')+'</p>';
  return '<section class="cp-detail"><div class="cp-heading"><h3>Valoración de esta comunicación</h3><button type="button" class="secondary" onclick="cpRefresh(true)" '+(s.loading?'disabled':'')+'>Actualizar</button></div>'+statsHTML+
- '<p class="dd-note">Las respuestas son voluntarias, sin nombre ni correo. Se cuentan respuestas, no personas únicas.</p>'+
+ '<p class="dd-note">Las respuestas son voluntarias, sin nombre ni correo. Reacción: −100 a +100; utilidad: 1 a 5. Se cuentan respuestas, no personas únicas.</p>'+
  (pubs.length?'<details class="cp-links"><summary>Enlaces de valoración ('+pubs.length+')</summary>'+pubs.map(p=>'<div class="cp-link"><span>'+safe(p.snapshot.communicationPulseV1.versionId==='external'?'Otros canales':(ddCommunicationSteps(a).find(v=>ddId(v.id)===p.snapshot.communicationPulseV1.versionId)?.title||'Versión del correo'))+' · '+cpStats({...s,pubs:[p]},a,s.audience).n+' respuestas · '+cpValence(cpStats({...s,pubs:[p]},a,s.audience).mean)+'</span>'+(p.active?'<input readonly value="'+safe(cpURL(p.token))+'" aria-label="Enlace de valoración"><button type="button" class="secondary" onclick="cpCopy(this)">Copiar</button><a href="'+safe(cpURL(p.token))+'" target="_blank" rel="noopener">Abrir</a><button type="button" class="secondary" onclick="cpCloseLink(\''+safe(p.id)+'\')">Cerrar</button>':'<small>Enlace cerrado · respuestas conservadas</small>')+'</div>').join('')+'</details>':'')+
  '<button class="secondary" type="button" onclick="cpPublishExternal('+index+')" '+(s.publishing?'disabled':'')+'>＋ Enlace para Teams, WhatsApp u otro canal</button><form class="cp-moment-form" onsubmit="cpMoveAction(event,'+index+')"><label>Momento de comunicación<input type="number" min="0" max="'+CP_MAX_MOMENT+'" name="moment" value="'+(a.communicationMomentV1||r?.moment||0)+'" title="0 = orden automático según fecha"></label><button type="submit" class="secondary">Guardar momento</button><small>0 = según fecha</small></form>'+cpDiagnosticUI(x,a)+'</section>';
 }
@@ -235,7 +244,7 @@ function cpDiagnosticPoints(x,state,all,number){
   if(state.behavior&&(!bound||!bound.behaviors.includes(state.behavior)))continue;
   const survey=cpSurveys(x).find(s=>ddId(s.id)===link.surveyId),q=survey?.questions.find(v=>v.id===link.questionId&&v.type==='scale');
   if(!survey||!q||!(q.max>q.min))continue;
-  const values=cpSurveyRows(survey,state).filter(r=>(!state.audience||ddId(r.audienceId)===state.audience)&&(!link.wave||String(r.wave||survey.wave||'')===link.wave)).map(r=>r.answers?.[q.id]).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=q.min&&v<=q.max).map(v=>{const mapped=(v-q.min)/(q.max-q.min)*4-2;return link.reverse?-mapped:mapped;});
+  const values=cpSurveyRows(survey,state).filter(r=>(!state.audience||ddId(r.audienceId)===state.audience)&&(!link.wave||String(r.wave||survey.wave||'')===link.wave)).map(r=>r.answers?.[q.id]).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=q.min&&v<=q.max).map(v=>cpEmotionScore(v,q.min,q.max,link.reverse));
   result.push({id:link.id,label:survey.title+' · '+q.label+(link.wave?' · '+link.wave:''),n:values.length,mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null});
  }
  return result;
@@ -254,7 +263,7 @@ function cpDiagnosticUI(x,a){
   const point=cpDiagnosticPoints(x,s,model.all,n).find(d=>d.id===l.id);
   return '<div class="cp-diagnostic-row"><div><strong>'+safe(survey?.title||'Encuesta no disponible')+'</strong><small>'+safe(q?.label||'Pregunta no disponible')+' · '+(n?'Momento '+n:'Sin momento')+' · '+safe(l.wave||'Todas las respuestas')+'</small><small>'+(point?.n?cpValence(point.mean)+' · n='+point.n:'Sin datos en esta vista')+'</small></div><button class="secondary" type="button" onclick="cpUnlinkDiagnosticAt('+ddRows(cpData(x).diagnosticLinks).indexOf(l)+')">Desvincular</button></div>';
  }).join('');
- return '<details class="cp-diagnostics"><summary>Encuestas de diagnóstico vinculadas ('+links.length+')</summary>'+items+'<div class="dd-button-row"><button class="secondary" type="button" onclick="cpCreateEmotionSurvey()">＋ Crear encuesta de emocionalidad</button></div>'+(surveys.length?'<form onsubmit="cpLinkDiagnostic(event,'+(a?model.all.find(r=>r.action===a)?.index??-1:-1)+')"><label>Encuesta de HACERLO<select name="surveyId" onchange="cpDiagnosticOptions(this)" required><option value="">Selecciona una encuesta</option>'+surveys.map(v=>'<option value="'+safe(v.id)+'">'+safe(v.title)+'</option>').join('')+'</select></label><label>Pregunta que mide la emoción<select name="questionId" required><option value="">Selecciona la encuesta</option></select></label><label>Momento de la encuesta (ola)<select name="wave"><option value="">Todas las respuestas del instrumento</option></select></label>'+(a?'':'<label>Momento del pulso<input name="moment" required type="number" min="1" max="'+CP_MAX_MOMENT+'" value="'+(s.moment||1)+'"></label>')+'<label>Sentido de la escala<select name="direction"><option value="positive">Más alto = reacción más positiva</option><option value="negative">Más alto = reacción más negativa</option></select></label><p class="dd-note">Selecciona una pregunta realmente emocional. La escala se expresa de −2 a +2 sin cambiar sus datos originales. Se conserva separada de las reacciones a los comunicados.</p><button class="primary" type="submit">Vincular encuesta</button></form>':'<p class="dd-note">Crea en Encuestas y experiencias una pregunta de escala sobre la emoción del cambio para vincularla aquí.</p>')+'</details>';
+ return '<details class="cp-diagnostics"><summary>Encuestas de diagnóstico vinculadas ('+links.length+')</summary>'+items+'<div class="dd-button-row"><button class="secondary" type="button" onclick="cpCreateEmotionSurvey()">＋ Crear encuesta de emocionalidad</button></div>'+(surveys.length?'<form onsubmit="cpLinkDiagnostic(event,'+(a?model.all.find(r=>r.action===a)?.index??-1:-1)+')"><label>Encuesta de HACERLO<select name="surveyId" onchange="cpDiagnosticOptions(this)" required><option value="">Selecciona una encuesta</option>'+surveys.map(v=>'<option value="'+safe(v.id)+'">'+safe(v.title)+'</option>').join('')+'</select></label><label>Pregunta que mide la emoción<select name="questionId" required><option value="">Selecciona la encuesta</option></select></label><label>Momento de la encuesta (ola)<select name="wave"><option value="">Todas las respuestas del instrumento</option></select></label>'+(a?'':'<label>Momento del pulso<input name="moment" required type="number" min="1" max="'+CP_MAX_MOMENT+'" value="'+(s.moment||1)+'"></label>')+'<label>Sentido de la escala<select name="direction"><option value="positive">Más alto = reacción más positiva</option><option value="negative">Más alto = reacción más negativa</option></select></label><p class="dd-note">Selecciona una pregunta realmente emocional. La escala se convierte linealmente de −100 a +100 sin cambiar sus datos originales (en 1–5: −100, −50, 0, +50, +100). Se conserva separada de las reacciones a los comunicados.</p><button class="primary" type="submit">Vincular encuesta</button></form>':'<p class="dd-note">Crea en Encuestas y experiencias una pregunta de escala sobre la emoción del cambio para vincularla aquí.</p>')+'</details>';
 }
 function cpLinkDiagnostic(e,index){
  e.preventDefault();if(!ddOtherFormsOK(e.target))return;const x=current(),f=e.target.elements,survey=cpSurveys(x).find(v=>ddId(v.id)===f.surveyId.value),q=survey?.questions.find(v=>v.id===f.questionId.value&&v.type==='scale');
