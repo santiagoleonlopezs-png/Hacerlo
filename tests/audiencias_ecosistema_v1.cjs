@@ -124,6 +124,20 @@ assert.equal(evalIn('audPersonFilters.audienceId'),'a');
 assert.equal(evalIn('audBehaviorId'),'specific');
 assert.match(html,/id="ah-aud-setup"/);
 assert.match(html,/Personas asignadas a audiencias/);
+// Matriz organizativa y selección persistente al cambiar búsqueda/filtros.
+project.audiencePeople[0].vicepresidency='VP Operaciones';project.audiencePeople[0].direction='Servicio';project.audiencePeople[0].job='Analista';
+project.audiencePeople[1].vicepresidency='VP Comercial';project.audiencePeople[1].direction='Ventas';project.audiencePeople[1].job='Líder';
+ctx.audClearPeopleFilters();ctx.audPersonFilter('search','Persona 1');ctx.audPersonToggle('p1',true);ctx.audPersonFilter('search','Persona 2');
+assert.equal(evalIn('audPersonSelection.has("p1")'),true);assert.match(html,/1 fuera del filtro/);
+ctx.audPersonToggle('p2',true);ctx.audClearPeopleFilters();assert.equal(evalIn('audPersonSelection.size'),2);assert.equal((html.match(/aria-label="Seleccionar Persona [12]" checked/g)||[]).length,2);
+assert.match(html,/<th class="aud-vp-cell">Vicepresidencia<\/th><th class="aud-dir-cell">Dirección<\/th><th class="aud-job-cell">Cargo<\/th>/);
+assert.match(html,/VP Operaciones<\/td><td>Servicio<\/td><td>Analista/);assert.match(html,/class="secondary aud-ficha-button"/);
+ctx.audPersonFilter('person:vicepresidency',JSON.stringify(['value','VP Comercial']));ctx.audPersonFilter('person:direction',JSON.stringify(['value','Ventas']));ctx.audPersonFilter('person:job',JSON.stringify(['value','Líder']));
+assert.deepEqual(Array.from(ctx.audPersonRows(project),p=>p.id),['p2']);assert.equal(evalIn('audPersonSelection.size'),2);
+assert.equal(ctx.audSelectionStats(project).hidden,1);assert.match(html,/1 fuera del filtro/);
+ctx.audClearPeopleFilters();evalIn('audPersonSelection.clear()');ctx.audPersonFilter('audienceId','a');
+assert.match(styles,/\.aud-people-table \.aud-action-cell\{[^}]*position:sticky;right:0/);assert.match(styles,/\.aud-ficha-button\{[^}]*min-width:82px/);
+
 ctx.audHomeTab('ecosistema');
 ctx.audEcoAdoption('a');
 assert.equal(evalIn('audienceTab'),'mapa');
@@ -138,6 +152,7 @@ assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,1);
 ctx.audEcoClearSearch();
 assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 project.id='eco-2';project.audiences=[];project.audiencePeople=[];project.behaviors=[];
+assert.ok(['person:vicepresidency','person:job','person:direction'].every(key=>ctx.audSimpleFilterFields(project).some(f=>f.key===key)), 'Campos organizativos siempre filtrables');
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
 assert.match(html,/Agrega tu primera audiencia/);

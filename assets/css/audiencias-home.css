@@ -221,3 +221,20 @@
 @media(max-width:1100px){.ae-workspace.has-detail{grid-template-columns:minmax(0,1fr)}.ae-ecosystem{padding:15px}.ae-detail{margin-top:4px}}
 @media(max-width:480px){.ae-controls{grid-template-columns:minmax(0,1fr);gap:8px}.ae-heading h2{font-size:18px}.ae-legend{gap:6px 10px}.ae-legend span{font-size:10px}.ae-ecosystem{padding:12px}.ae-formation{padding:13px 0 16px}.ae-squads{gap:17px 8px}.ah-home .ae-squad{width:calc((100% - 8px)/2);padding:7px 3px 9px}.ae-squad-heading{height:50px}.ae-squad-name{font-size:11px}.ae-initiative-front strong{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.ah-home .ae-squad{transition:none}}
+
+/* Lista de personas: los datos organizativos son columnas, no audiencias.
+   El acceso a cada ficha queda visible incluso al recorrer una tabla ancha. */
+.aud-people-panel .aud-people-table{max-width:100%;overflow-x:auto;overflow-y:hidden;border:1px solid var(--hp-line,#294853);border-radius:8px;overscroll-behavior-x:contain}
+.aud-people-table>table{min-width:1040px;width:100%;table-layout:fixed;border-spacing:0;border-collapse:separate;margin:0}
+.aud-people-table th,.aud-people-table td{padding:10px 9px;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.aud-people-table th{font-weight:600;background:var(--hp-raised,#163642);color:var(--hp-text,#eaf4f6)}
+.aud-people-table .aud-check-cell{width:42px;text-align:center}
+.aud-people-table .aud-name-cell{width:180px}.aud-people-table .aud-audience-cell{width:136px}
+.aud-people-table .aud-vp-cell,.aud-people-table .aud-dir-cell,.aud-people-table .aud-job-cell{width:132px}.aud-people-table .aud-state-cell{width:176px}
+.aud-people-table .aud-action-cell{width:106px;position:sticky;right:0;z-index:1;text-align:center;white-space:nowrap;border-left:1px solid var(--hp-line,#294853);background:var(--hp-surface,#102d39)}
+.aud-people-table th.aud-action-cell{background:var(--hp-raised,#163642);z-index:2}
+.aud-people-table .aud-ficha-button{display:inline-flex;align-items:center;justify-content:center;min-height:34px;min-width:82px;width:auto;max-width:none;white-space:nowrap;overflow-wrap:normal;padding:7px 10px;font-size:12px;line-height:1.3;margin:0;text-align:center}
+.aud-people-table tbody tr:has(.aud-check-cell input:checked)>td{background:color-mix(in srgb,var(--hp-raised,#163642) 88%,var(--hp-accent,#42d6c5) 12%)}
+.aud-people-table .aud-person-link{font-weight:550;font-size:13px;line-height:1.35}
+.aud-hidden-selection{color:var(--hp-muted,#a9c0cb);font-size:12px;font-weight:400}
+@media(max-width:600px){.aud-people-table .aud-action-cell{width:98px;padding:8px 6px}.aud-people-table .aud-ficha-button{min-width:82px;min-height:40px}.aud-people-table th,.aud-people-table td{font-size:12px}.aud-hidden-selection{display:block;margin-top:2px}}

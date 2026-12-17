@@ -187,7 +187,7 @@
  }
  function groupFilter(id){
   audPersonFilters={audienceId:String(id),team:'',direction:'',search:''};
-  audFilterRows=[];audPeoplePage=0;audPersonSelection.clear();audPeopleView=authorityActive()?'authority':'adoption';audBehaviorId=authorityActive()?AUD_GENERAL_ADOPTION:ecosystemScope;
+  audFilterRows=[];audPeoplePage=0;audPeopleView=authorityActive()?'authority':'adoption';audBehaviorId=authorityActive()?AUD_GENERAL_ADOPTION:ecosystemScope;
  }
  window.audEcoScope=function(scope){
   ecosystemScope=scope===AUTHORITY_SCOPE||scope===AUD_GENERAL_ADOPTION||scopeBehavior(current(),scope)?String(scope):AUD_GENERAL_ADOPTION;
@@ -242,7 +242,7 @@
  };
  window.audEcoHidePreview=function(){const tip=document.getElementById('ae-tooltip');if(tip)tip.hidden=true;};
  window.audEcoAllPeople=function(){
-  audPersonFilters={audienceId:'',direction:'',team:'',search:''};audFilterRows=[];audPeoplePage=0;audPersonSelection.clear();
+  audPersonFilters={audienceId:'',direction:'',team:'',search:''};audFilterRows=[];audPeoplePage=0;
   audPeopleView=authorityActive()?'authority':'adoption';audBehaviorId=authorityActive()?AUD_GENERAL_ADOPTION:ecosystemScope;window.audHomePeople();
  };
  window.audEcoStrategic=function(){

@@ -28,11 +28,11 @@ const people=()=>Array.from(w.audPersonRows(project),p=>p.code);
 async function exercise(){
  w.audInitPeopleUI(project);w.render();
  const history=JSON.stringify(project.audiencePeople[0].adoptionHistory),audiences=JSON.stringify(project.audiences);
- const csv='codigo,nombre,audiencia,cargo,vicepresidencia,Estado general,Estado específico,Cupo,__proto__,<img src=x onerror=alert(1)>\n'+
- '001,Ana,Equipo A,Analista,VP Uno,Activo,Pendiente,0,valor seguro,<script>ejemplo</script>\n'+
- '002,Bea,Equipo A,Líder,VP Dos,Sin dato,Completado,2,otro,Texto\n'+
- '003,Camilo,Equipo B,Analista,VP Uno,Activo,,3,otro,Texto\n'+
- '004,Diana,Equipo A,Analista,VP Dos,,,4,otro,Texto';
+ const csv='codigo,nombre,audiencia,cargo,vicepresidencia,Estado general,Estado específico,Cupo,__proto__,<img src=x onerror=alert(1)>,direccion\n'+
+ '001,Ana,Equipo A,Analista,VP Uno,Activo,Pendiente,0,valor seguro,<script>ejemplo</script>,Gestión humana\n'+
+ '002,Bea,Equipo A,Líder,VP Dos,Sin dato,Completado,2,otro,Texto,Finanzas\n'+
+ '003,Camilo,Equipo B,Analista,VP Uno,Activo,,3,otro,Texto,Gestión humana\n'+
+ '004,Diana,Equipo A,Analista,VP Dos,,,4,otro,Texto,Comercial';
  const input={files:[{name:'personas.csv',size:csv.length,text:async()=>csv}]};
  await w.previewAudienceCSVV22(input);
  assert.equal(d.querySelector('[data-aud-map="5"]').value,'custom:5','Columnas desconocidas se conservan por defecto');
@@ -66,14 +66,21 @@ async function exercise(){
  const vpFilter=listFilters.querySelector('select[data-aud-filter-key="person:vicepresidency"]');
  assert.ok(vpFilter,'El primer campo queda listo para elegir un valor');
  assert.deepEqual(Array.from(vpFilter.options,o=>o.textContent),['Todos','VP Dos','VP Uno','Sin dato']);
- assert.equal(firstField.selectedOptions[0].textContent,'vicepresidencia','Se conserva el encabezado original');
+ assert.equal(firstField.selectedOptions[0].textContent,'Vicepresidencia','Nombre organizativo canónico en filtros');
+ assert.equal(Array.from(firstField.options).find(o=>o.value==='person:direction').textContent,'Dirección');
+ assert.equal(Array.from(firstField.options).find(o=>o.value==='person:job').textContent,'Cargo');
+ assert.ok(project.audiencePersonImportColumns.some(c=>c.key==='person:vicepresidency'&&c.sourceHeader==='vicepresidencia'),'Se conserva el encabezado original en los datos');
+ assert.deepEqual(Array.from(d.querySelectorAll('.aud-people-table thead th'),th=>th.textContent),['✓','Persona','Audiencia','Vicepresidencia','Dirección','Cargo','Adopción','Ficha']);
+ assert.match(d.querySelector('.aud-people-table tbody tr').textContent,/VP Uno.*Gestión humana.*Analista/);
+ assert.equal(d.querySelector('.aud-ficha-button').textContent,'Ver ficha');
+ d.querySelector('.aud-ficha-button').click();assert.ok(d.querySelector('#aud-person-drawer').open);w.audCloseDrawer();
  assert.equal(listFilters.querySelectorAll('select[data-aud-filter-key]').length,1,'No se despliega un control por cada columna');
  assert.equal(listFilters.querySelector('select[data-aud-filter-key="person:team"]'),null,'No se muestran campos que no llegaron ni tienen datos');
  assert.ok(project.audiencePersonImportColumns.some(c=>c.key==='person:job'&&c.sourceHeader==='cargo'));
  const sourceHeader=project.audiencePersonImportColumns.find(c=>c.key===key(field('<img src=x onerror=alert(1)>')));
  assert.equal(sourceHeader.sourceHeader,'<img src=x onerror=alert(1)>');
  assert.equal(listFilters.querySelector('img'),null,'Los encabezados originales se escapan en los filtros');
- change(vpFilter,token('VP Uno'));assert.deepEqual(people(),['001','003']);
+ change(d.querySelector('.aud-list-data-filters select[data-aud-filter-key="person:vicepresidency"]'),token('VP Uno'));assert.deepEqual(people(),['001','003']);
  w.audAddFilterRow();assert.equal(d.querySelectorAll('.aud-simple-filter-row').length,2);
  change(d.querySelector('[aria-label="Campo del filtro 2"]'),'person:job');
  const jobFilter=d.querySelector('.aud-list-data-filters select[data-aud-filter-key="person:job"]');
@@ -81,7 +88,7 @@ async function exercise(){
  w.audPersonToggle('old-person',true);
  change(d.querySelector('[aria-label="Campo del filtro 2"]'),key(field('Estado específico')));
  assert.equal(run('audPersonFilters["person:job"]'),undefined,'Cambiar de campo quita la condición anterior');
- assert.equal(run('audPersonSelection.size'),0,'Cambiar un filtro limpia la selección de personas');
+ assert.equal(run('audPersonSelection.size'),1,'Cambiar un filtro conserva las personas seleccionadas');
  assert.equal(Array.from(d.querySelector('[aria-label="Campo del filtro 2"]').options).some(o=>o.value==='person:vicepresidency'),false,'No se ofrecen campos duplicados en otra fila');
  change(d.querySelector('.aud-list-data-filters select[data-aud-filter-key="'+key(field('Estado específico'))+'"]'),token('Pendiente'));
  assert.deepEqual(people(),['001'],'Los filtros originales y las columnas propias se combinan');
@@ -90,6 +97,17 @@ async function exercise(){
  assert.equal(d.querySelectorAll('.aud-simple-filter-row').length,1);
  w.audClearPeopleFilters();assert.equal(people().length,4);
  assert.equal(d.querySelectorAll('.aud-simple-filter-row').length,1,'Limpiar vuelve a una sola fila');
+ // Buscar y acumular personas sin perder la selección previa ni el foco del buscador.
+ const search=d.querySelector('[data-aud-person-search]');search.focus();search.value='bea';search.dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.deepEqual(people(),['002']);assert.equal(d.activeElement,search);assert.match(d.querySelector('#aud-selection-tools').textContent,/1 fuera del filtro/);
+ let check=d.querySelector('.aud-people-table input[type=checkbox]');check.checked=true;check.dispatchEvent(new w.Event('change',{bubbles:true}));
+ assert.equal(run('audPersonSelection.size'),2);assert.equal(d.querySelector('#aud-selected-count').textContent,'2');
+ search.value='ana';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelector('.aud-people-table input[type=checkbox]').checked,true);assert.equal(d.activeElement,search);
+ search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(d.querySelectorAll('.aud-people-table input:checked').length,2);assert.doesNotMatch(d.querySelector('#aud-selection-tools').textContent,/fuera del filtro/);
+ w.audOpenBulk();assert.match(d.querySelector('#aud-drawer-title').textContent,/Modificar 2 personas/);w.audCloseDrawer();
+ d.querySelector('#aud-selection-tools button.secondary').click();assert.equal(run('audPersonSelection.size'),0,'Quitar selección es explícito');
+ w.audPersonFilter('person:vicepresidency',token('VP Uno'));w.audPersonFilter('person:direction',token('Gestión humana'));w.audPersonFilter('person:job',token('Analista'));
+ assert.deepEqual(people(),['001','003'],'Se combinan vicepresidencia, dirección y cargo');w.audClearPeopleFilters();
  w.audAddFilterRow();assert.ok(d.querySelectorAll('.aud-simple-filter-row')[1].querySelector('select[disabled]'),'Una fila vacía espera a que se elija Campo');
  assert.equal(people().length,4,'Agregar una fila vacía no cambia los resultados');w.audRemoveFilterRow(1);
  assert.ok(d.querySelector('.aud-list-data-filters select[data-aud-filter-key="person:vicepresidency"]'),'Limpiar conserva los campos y restablece sus valores');
@@ -117,7 +135,7 @@ async function exercise(){
  w.audPersonFilter('audienceId','a');
  assert.deepEqual(people(),['001'],'Filtros estándar y propios se combinan');
  w.audSelectFiltered();assert.equal(run('audPersonSelection.size'),1);
- w.audPersonFilter('audienceId','');assert.equal(run('audPersonSelection.size'),0,'Cambiar filtros limpia la selección');
+ w.audPersonFilter('audienceId','');assert.equal(run('audPersonSelection.size'),1,'Cambiar filtros conserva la selección');
  w.audPersonFilter(key(field('Estado general')),token('Sin dato'));
  assert.deepEqual(people(),['002'],'Valor literal Sin dato se distingue de una celda vacía');
  w.audPersonFilter(key(field('Estado general')),JSON.stringify(['missing']));
