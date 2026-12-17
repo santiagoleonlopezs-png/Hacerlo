@@ -4,7 +4,7 @@ const ivKinds=['audience','behavior','dimension'];
 const ivId=v=>String(v??'');
 const ivGroupLabels={dimension:'Dimensión',audience:'Audiencia',behavior:'Comportamiento'};
 function ivKey(x){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id]);}
-function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',group:'dimension'};return interventionView;}
+function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',group:'dimension',filtersOpen:false};return interventionView;}
 function ivIds(action,kind){
  const plural=kind==='audience'?'audienceIds':'behaviorIds',single=kind==='audience'?'audienceId':'behaviorId',raw=Array.isArray(action?.[plural])?action[plural]:action?.[single]!=null?[action[single]]:[];
  return [...new Set(raw.filter(v=>v!=null&&ivId(v)!=='').map(ivId))];
@@ -34,8 +34,10 @@ function ivFilterSelect(x,kind,label){const state=ivState(x),options=ivOptions(x
  options.map(r=>'<option value="'+safe(r.id)+'"'+(state[kind]===r.id?' selected':'')+'>'+safe(r.name)+'</option>').join('')+
  '<option value="__unassigned__"'+(state[kind]==='__unassigned__'?' selected':'')+'>Sin vincular</option></select></label>';}
 function ivFilterPanel(x){
- return '<section class="panel iv-filters" aria-labelledby="iv-filter-title"><div class="iv-filter-head"><div><h2 id="iv-filter-title">Explorar intervenciones</h2><p class="muted">Filtra las acciones en el tablero, el cronograma y el plan.</p></div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div><div class="iv-filter-fields">'+ivFilterSelect(x,'audience','Audiencia')+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión')+'</div><p id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</p></section>';
+ const state=ivState(x),fields=ivFilterSelect(x,'audience','Audiencia')+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión');
+ return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+ivKinds.filter(k=>state[k]).length+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
 }
+function ivToggleFilters(el){if(current())ivState(current()).filtersOpen=!!el.open;}
 function ivBoard(x){return kanban(x,ivRows(x))+(typeof atPanel==='function'?atPanel('initiative',true):'')+(typeof atChangePlanPanel==='function'?atChangePlanPanel(x,true):'');}
 function ivRefresh(){
  const x=current(),root=document.getElementById('iv-board');if(!x||!root)return;
@@ -43,7 +45,7 @@ function ivRefresh(){
  root.innerHTML=ivBoard(x);
  if(openTime){const el=root.querySelector('.at-panel:not(.at-change-plan)');if(el)el.open=true;}
  if(openPlan){const el=root.querySelector('.at-change-plan');if(el)el.open=true;}
- const count=document.getElementById('iv-filter-count');if(count)count.textContent=ivRows(x).length+' de '+(x.actions||[]).length+' acciones';
+ const count=document.getElementById('iv-filter-count');if(count)count.textContent=ivRows(x).length+' de '+(x.actions||[]).length+' acciones';const active=document.getElementById('iv-filter-active');if(active)active.textContent=ivKinds.filter(k=>ivState(x)[k]).length+' filtros activos';
 }
 function ivSetFilter(kind,value){
  if(!ivKinds.includes(kind))return;const x=current();if(!x)return;

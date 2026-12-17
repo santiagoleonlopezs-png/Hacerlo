@@ -23,3 +23,10 @@ Filtros combinables de audiencia, comportamiento y dimensión (también sin vinc
 - node tests/acciones_tiempo_v1.cjs
 - node tests/implementation_v2_edit.cjs
 - PYTHONPATH=backend python -m unittest discover -s backend/tests -p 'test_communication_design*.py' -v (API simulada)
+
+## Actualización de comunicación
+- Selección de todos los comportamientos de la iniciativa, con recomendaciones según audiencia y aviso si el vínculo se define solo en el diseño. No cambia el alcance original.
+- Selector múltiple plegable con 27 sesgos y mecanismos (incluida la opción exclusiva sin sesgo). Compatibilidad con diseños de un solo sesgo. Propuestas antes del mensaje final; la IA puede considerar la narrativa textual guardada, no la imagen.
+- Cada comunicado nuevo crea una acción de Entendimiento y un borrador vinculado. El plan de comunicación reúne acciones y sus estados, muestra texto planificado y texto del envío, y permite registrar comunicaciones externas con fecha, canal y mensaje. El Centro de Activación reutiliza ese borrador; no genera otro por defecto. Los correos requieren confirmación; la aceptación del envío no confirma entrega. Los canales distintos del correo se registran manualmente.
+- Narrativa y concepto visual se editan en Diseño comunicacional sin migración de datos; la presentación conserva su configuración y el control de orden y visibilidad en Plan de cambio.
+- Filtros de Intervenciones plegados por defecto, con recuento visible de filtros activos y de acciones.

@@ -75,7 +75,7 @@ function planNarrativeImageUI(c){
   '<small>Se optimiza para la presentación. Máximo 8 MB de origen; imagen guardada hasta 230 KB aprox.</small></label>'+
   '</div>';
 }
-function planNarrativeEditorUI(x){
+function planNarrativeEditorUI(x,mode='design'){
  const c=planNarrativeConfig(x);
  const present=planExecMakeSlides(x);
  const rawIds=planNarrativeValidOrder(c.order);
@@ -85,11 +85,7 @@ function planNarrativeEditorUI(x){
   '<input name="'+name+'" maxlength="'+max+'" value="'+planExecEsc(value)+'" placeholder="'+placeholder+'"></label>';
  const select='<label class="plan-narrative-field"><span>Identidad visual</span><select name="theme">'+
   PLAN_NARRATIVE_THEMES.map(t=>'<option value="'+t.id+'"'+(c.theme===t.id?' selected':'')+'>'+t.label+' · '+t.note+'</option>').join('')+'</select></label>';
- return '<section class="plan-narrative-module"><details class="plan-narrative-details"'+(planNarrativeEditingOpen?' open':'')+
-  ' ontoggle="planNarrativeEditingOpen=this.open"><summary><div><span class="plan-overline">PERSONALIZACIÓN DEL PLAN</span>'+
-  '<h3>Narrativa y concepto visual</h3><p>Una metáfora, una imagen y una historia coherente con tu intervención.</p></div>'+
-  '<span class="plan-narrative-chevron">Personalizar ↗</span></summary>'+
-  '<div class="plan-narrative-inner"><form onsubmit="planNarrativeSave(event)">'+
+ const form='<form onsubmit="planNarrativeSave(event)">'+
   '<div class="plan-narrative-editor-grid"><div class="plan-narrative-fields">'+
   input('Nombre del concepto','title',c.title,'Ej. Encender nuevos hábitos',110)+
   '<label class="plan-narrative-field"><span>Metáfora o analogía</span><textarea name="metaphor" rows="3" maxlength="260" placeholder="Ej. La transformación como una travesía en equipo">'+planExecEsc(c.metaphor)+'</textarea></label>'+
@@ -99,8 +95,8 @@ function planNarrativeEditorUI(x){
   '> Incluir una diapositiva de concepto rector</label>'+
   '<button type="submit" class="primary">Guardar narrativa</button>'+
   '<small class="plan-narrative-hint">El concepto personaliza la presentación, pero no modifica el resultado o los comportamientos registrados en RDAIM.</small>'+
-  '</div>'+planNarrativeImageUI(c)+'</div></form>'+
-  '<div class="plan-slide-order-section"><div><span class="plan-overline">ESTRUCTURA</span><h3>Orden y visibilidad de diapositivas</h3>'+
+  '</div>'+planNarrativeImageUI(c)+'</div></form>';
+ const order='<div class="plan-slide-order-section"><div><span class="plan-overline">ESTRUCTURA</span><h3>Orden y visibilidad de diapositivas</h3>'+
   '<p>La portada permanece al inicio. Usa las flechas para ordenar y el control para incluir u ocultar láminas.</p></div>'+
   '<div class="plan-order-list">'+rawIds.filter(id=>id!=='concepto'||c.showConcept).map((id,i)=>{
    const hidden=c.hidden.includes(id),disabled=id==='portada',available=id!=='concepto'||!![c.title,c.metaphor,c.message,c.image].some(Boolean);
@@ -116,8 +112,10 @@ function planNarrativeEditorUI(x){
     ' aria-label="Bajar '+planExecEsc(labels[id])+'">↓</button>'+
     '</div></div>';
   }).join('')+'</div>'+
-  '<div class="plan-narrative-count">Presentación actual: <strong>'+present.length+' diapositivas</strong></div></div></div></details>'+
-  '<p class="plan-narrative-status" id="plan-narrative-status" role="status" aria-live="polite">'+planExecEsc(planNarrativeNotice)+'</p></section>';
+  '<div class="plan-narrative-count">Presentación actual: <strong>'+present.length+' diapositivas</strong></div></div>';
+ const status='<p class="plan-narrative-status" id="plan-narrative-status" role="status" aria-live="polite">'+planExecEsc(planNarrativeNotice)+'</p>';
+ if(mode==='slides')return '<section class="plan-narrative-module"><details class="plan-narrative-details"><summary><div><h3>Orden y visibilidad de diapositivas</h3><p>Personaliza la estructura de la presentación.</p></div><span class="plan-narrative-chevron">Configurar ↗</span></summary><div class="plan-narrative-inner">'+order+'</div></details><div class="dd-button-row"><button class="secondary" type="button" onclick="ddGoCommunication(\'narrative\')">Editar narrativa y concepto visual ↗</button></div>'+status+'</section>';
+ return '<section class="plan-narrative-module"><div class="plan-narrative-details"><div class="plan-narrative-inner"><h3>Narrativa y concepto visual</h3><p class="dd-note">Define el concepto común de la iniciativa. Se reutilizará en la presentación y en las propuestas de comunicación.</p>'+form+'</div></div>'+status+'</section>';
 }
 function planNarrativeSave(event){
  event.preventDefault();

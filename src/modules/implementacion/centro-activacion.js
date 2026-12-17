@@ -16,6 +16,7 @@ function cacEnsureMechanism(action,kind){
  if(!active.includes(kind))action.mechanisms=[...new Set([...active.filter(m=>m!=='ninguno'),kind])];
 }
 function cacAction(x){const items=cacActions(x);return items.find(r=>r.index===cacActionIndex)||items[0]||null;}
+function cacIsDesigned(action){return action?.designOrigin?.kind==='communication';}
 function cacSteps(action){return Array.isArray(action?.activationSequence)?action.activationSequence:[];}
 function cacSequenceSteps(action){return cacSteps(action).filter(s=>!s.standalone);}
 function cacDirectSteps(action){return cacSteps(action).filter(s=>s.standalone===true);}
@@ -54,7 +55,15 @@ function cacStartDirect(kind){
  const row=cacAction(current());if(!row)return;
  if(!['comunicacion','reconocimiento'].includes(kind))return;
  cacEnsureMechanism(row.action,kind);
+ // Un comunicado diseñado ya es una acción y un borrador: abrirlo, no duplicarlo.
+ if(kind==='comunicacion'&&cacIsDesigned(row.action)){
+  const existing=cacSteps(row.action).find(s=>s.kind==='comunicacion');
+  if(existing){cacStepId=existing.id;cacEditorOpen=true;cacMessage='Comunicado vinculado al diseño. Revisa los destinatarios y el envío.';render();return;}
+ }
  const step=cacEnsureNew(row.action,kind==='comunicacion'?'activar':'sostener',kind);
+ if(kind==='comunicacion'&&cacIsDesigned(row.action)){
+  const a=row.action,x=current();step.title=String(a.name||'Comunicado').slice(0,140);step.body=typeof ddPlanMessage==='function'?ddPlanMessage(x,a):a.mechanismDetails?.comunicacion?.message||'';step.audienceIds=Array.isArray(a.audienceIds)?a.audienceIds.map(String):[];step.cta=(x.behaviors||[]).filter(b=>(a.behaviorIds||[]).map(String).includes(String(b.id))).map(b=>b.name).join('; ').slice(0,450);
+ }
  step.standalone=true;
  row.action.activationSequence=[...cacSteps(row.action),step];
  cacStepId=step.id;cacEditorOpen=true;
@@ -632,7 +641,7 @@ async function cacLoadHistory(force=false){
  }
 }
 function cacStepEditor(x,row,step){
- const immutable=step.status!=='draft',mech=actionMechanisms(row.action);
+ const immutable=step.status!=='draft',mech=actionMechanisms(row.action),designed=cacIsDesigned(row.action)&&step.kind==='comunicacion';
  const options=mech.filter(v=>v==='comunicacion'||v==='reconocimiento');
  const field=(label,html)=>'<label class="cac-field"><span>'+label+'</span>'+html+'</label>';
  const select=(name,entries,value)=>'<select name="'+name+'" '+(immutable?'disabled':'')+'>'+entries.map(z=>
@@ -652,13 +661,13 @@ function cacStepEditor(x,row,step){
   '<span><b>1</b> Mensaje</span><span><b>2</b> Destinatarios</span><span><b>3</b> Confirmación</span></div>'+
   '<div class="cac-compose-grid"><form id="cac-form" onsubmit="cacSaveStep(event)" oninput="cacPreview()">'+
   '<section class="cac-form-block cac-message-block"><div class="cac-form-block-heading">'+
-   '<span class="cac-step-kicker">01 · CONTENIDO</span><h4>¿Qué necesitas comunicar?</h4>'+
-   '<p>Una idea concreta y una acción que las personas puedan realizar.</p></div>'+
-   (immutable?'':'<div class="cac-ai-assist"><div><strong>✦ Crear una propuesta con IA</strong>'+
+   '<span class="cac-step-kicker">01 · CONTENIDO</span><h4>'+(designed?'Mensaje del diseño comunicacional':'¿Qué necesitas comunicar?')+'</h4>'+
+   '<p>'+(designed?'El mensaje y la audiencia se tomaron del comunicado del plan. Esta pantalla prepara correos; para otro canal registra su realización en el plan.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
+   (designed?'<div class="cac-ai-assist"><div><strong>Vinculado al plan de comunicación</strong><small>'+cacSafe(typeof ddPlanChannel==='function'?ddPlanChannel(row.action):'Correo')+' · '+cacSafe(typeof ddDesignForAction==='function'?ddDesignForAction(x,row.action)?.topic||row.action.name:row.action.name)+'</small></div><button type="button" class="secondary" onclick="ddGoCommunication(\'plan\')">Ver plan ↗</button></div>':(immutable?'':'<div class="cac-ai-assist"><div><strong>✦ Crear una propuesta con IA</strong>'+
     '<small>Considera la intervención y el diagnóstico. Puedes editar todo.</small></div>'+
     '<button id="cac-ai-create" type="button" class="secondary" onclick="cacAiSuggest()">✦ Redactar con IA</button></div>'+
     '<p class="cac-ai-state" id="cac-ai-state" role="status">'+cacSafe(cacAiNotice)+'</p>'+
-    '<div id="cac-ai-suggestion" class="cac-ai-suggestion" '+(cacAiSuggestion?.stepId===step.id?'':'hidden')+'>'+cacAiSuggestionHtml(step)+'</div>')+
+    '<div id="cac-ai-suggestion" class="cac-ai-suggestion" '+(cacAiSuggestion?.stepId===step.id?'':'hidden')+'>'+cacAiSuggestionHtml(step)+'</div>'))+
    field('Asunto','<input type="text" name="subject" maxlength="140" required '+(immutable?'readonly':'')+
     ' value="'+cacSafe(step.title||'')+'" placeholder="¿Qué deben entender o hacer?">')+
    field('Mensaje','<textarea name="message" maxlength="2400" rows="6" required '+(immutable?'readonly':'')+
@@ -748,7 +757,7 @@ function renderCentroActivacion(x){
     rows.map(r=>'<option value="'+r.index+'"'+(row.index===r.index?' selected':'')+'>'+cacSafe(r.action.name||'Acción')+'</option>').join('')+
     '</select></label></div>'+
    (!editing?'<div class="cac-launch-bottom"><div class="cac-launch-actions">'+
-    '<button class="primary cac-launch-primary" type="button" onclick="cacStartDirect(\'comunicacion\')">✉ Nueva comunicación</button>'+
+    '<button class="primary cac-launch-primary" type="button" onclick="cacStartDirect(\'comunicacion\')">✉ '+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</button>'+
     '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">✧ Nuevo reconocimiento</button>'+
     (!sequence.length?'<details class="cac-action-menu"><summary>Más opciones <span aria-hidden="true">⌄</span></summary>'+
      '<div><button type="button" class="secondary" onclick="cacBuildSequence()">＋ Crear secuencia opcional</button></div></details>':'')+
@@ -821,6 +830,6 @@ function renderCentroActivacion(x){
   '</div></details>';
  return '<div class="cac-home cac-home-streamlined">'+title+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
-  content+technical+
+  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Plan de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones planificadas o registradas. Consulta lo pendiente y lo ejecutado.</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver plan ↗</button></div></section>':'')+content+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';
 }

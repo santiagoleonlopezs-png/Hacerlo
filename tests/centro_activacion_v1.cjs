@@ -4,7 +4,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const app=read('src/core/app.js'),index=read('index.html'),code=read('src/modules/implementacion/mecanismos.js')+'\n'+read('src/modules/implementacion/centro-activacion.js');
 assert.match(app,/\['Intervenciones','▥'\],\['Plan de cambio','▤'\],\['Centro de activación','✧'\],\['Laboratorio','◇'\]/);
 assert.match(app,/page==='Centro de activación'/);
-assert.match(index,/centro-activacion\.js\?v=2\.2\.5/);
+assert.match(index,/centro-activacion\.js\?v=2\.2\.6/);
 assert.match(index,/centro-activacion\.css\?v=2\.2\.0/);
 assert.match(index,/centro-senales\.js\?v=1\.0\.0/);
 assert.match(index,/centro-seguimiento\.js\?v=1\.1\.3/);
@@ -124,6 +124,11 @@ assert.ok(cardsHtml.indexOf('✉ Comunicación')>=0&&cardsHtml.indexOf('✧ Reco
 assert.ok(cardsHtml.indexOf('✉ Comunicación')<cardsHtml.indexOf('✧ Reconocimiento'),'Comunicación debe aparecer antes que reconocimiento aunque se cree después');
 assert.equal(calls.network,0,'Ordenar las tarjetas no envía mensajes');
 
+const designed={name:'Comunicado 1',designOrigin:{kind:'communication',id:'d1'},mechanisms:['comunicacion'],audienceIds:['a1'],activationSequence:[{id:'planned1',kind:'comunicacion',stage:'activar',standalone:true,title:'Comunicado 1',body:'Mensaje planificado.',cta:'Actuar',audienceIds:['a1'],status:'draft'}]};
+x.actions.push(designed);ctx.cacChooseAction(2);assert.match(ctx.renderCentroActivacion(x),/Abrir comunicado diseñado/);
+ctx.cacStartDirect('comunicacion');assert.equal(designed.activationSequence.length,1,'No duplicar el comunicado diseñado');
+const plannedEditor=ctx.renderCentroActivacion(x);
+assert.match(plannedEditor,/Mensaje del diseño comunicacional/);assert.match(plannedEditor,/Mensaje planificado/);assert.doesNotMatch(plannedEditor,/Crear una propuesta con IA/);assert.equal(calls.network,0);
 const style=read('assets/css/centro-activacion.css');
 assert.match(style,/--cac-surface:#0c283c/,'Identidad cromática HACERLO');
 assert.match(style,/\.cac-control,\.cac-sequence,\.cac-editor,\.cac-history,\.cac-empty,\.cac-entry/,'Paneles comparten la misma superficie oscura');

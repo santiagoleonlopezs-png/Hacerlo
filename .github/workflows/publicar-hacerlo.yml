@@ -129,6 +129,7 @@ jobs:
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_periodos_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/sistemico_lienzo_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/modulos_conectados_dom.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/comunicacion_integrada_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/explorar_acciones_dom.cjs
           node --check src/modules/analisis/capacidad-adaptativa.js
           node --check src/modules/analisis/capacidad-adaptativa-lectura.js

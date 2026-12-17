@@ -253,7 +253,7 @@ function planExecPreviewPage(x){
   '<div class="plan-progress-track"><span style="width:'+(ready/6*100)+'%"></span></div></div></div>'+
   '<div class="plan-exec-actions"><button type="button" class="primary" onclick="planExecOpenPresentation()">▶ Presentar</button>'+
   '<button type="button" class="secondary" onclick="planExecPrint()">Imprimir / Guardar PDF</button></div></section>'+
-  planNarrativeEditorUI(x)+
+  planNarrativeEditorUI(x,'slides')+
   '<div class="plan-overview-heading"><div><span class="plan-overline">HISTORIA DEL CAMBIO</span><h3>Vista previa de las '+slides.length+' diapositivas</h3></div>'+
   '<span>La presentación refleja los últimos datos guardados</span></div>'+
   '<div class="plan-slide-grid">'+slides.map((slide,index)=>'<button type="button" class="plan-thumb" onclick="planExecOpenPresentation('+index+')" aria-label="Presentar '+planExecEsc(slide.label)+'">'+

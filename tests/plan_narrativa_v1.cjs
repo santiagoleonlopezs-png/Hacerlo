@@ -1,7 +1,7 @@
 /* HACERLO: narrativa visual y orden del plan con datos existentes */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8'),html=read('index.html');
-assert.match(html,/plan-narrativa\.js\?v=1\.2\.0/);
+assert.match(html,/plan-narrativa\.js\?v=1\.3\.0/);
 assert.ok(html.indexOf('plan-ejecutivo.js')<html.indexOf('plan-narrativa.js'));
 const ctx={console,Date,Number,Math,hcxHero:()=>'<header>HACERLO</header>'};
 vm.createContext(ctx);
@@ -41,10 +41,11 @@ assert.equal(slides[2].id,'norte');
 assert.equal(slides[0].planTheme,'ambar');
 assert.match(ctx.planExecSlideHTML(slides[0],0,slides.length),/plan-theme-ambar/);
 const page=ctx.planExecPreviewPage(x);
-assert.match(page,/Narrativa y concepto visual/);
+assert.match(page,/Editar narrativa y concepto visual/i);
 assert.match(page,/Orden y visibilidad de diapositivas/);
 assert.match(page,/10 diapositivas/);
-assert.match(page,/Cargar imagen guía para el plan/);
+assert.doesNotMatch(page,/Cargar imagen guía para el plan/);
+const design=ctx.planNarrativeEditorUI(x,'design');assert.match(design,/Cargar imagen guía para el plan/);assert.match(design,/Tejiendo una cultura/);assert.doesNotMatch(design,/Orden y visibilidad de diapositivas/);
 ctx.planNarrativeMoveSlide('diagnostico',-1);
 slides=ctx.planExecMakeSlides(x);
 assert.equal(slides[2].id,'diagnostico','El usuario reordena sin rehacer datos');
