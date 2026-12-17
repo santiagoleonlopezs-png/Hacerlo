@@ -74,3 +74,6 @@ assert.match(css,/is-drop-before/);
 assert.match(css,/is-drop-after/);
 assert.doesNotMatch(css,/\.behavior-order-button/,'No quedan estilos de las antiguas flechas');
 console.log('Comportamientos OK: arrastrar y soltar, táctil, selección, guardado, vínculos y filtros.');
+
+// La publicación existente ejecuta también las pruebas del radar.
+require('./comportamientos_radar_v1.cjs');

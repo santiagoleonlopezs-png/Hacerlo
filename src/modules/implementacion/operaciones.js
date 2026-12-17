@@ -73,6 +73,7 @@ function addBehavior(e){
  z.name=name;
  z.audienceIds=fd.getAll('audienceIds');
  z.observableReviewed=fd.get('observableReviewed')==='on';
+ z.developmentLevel=behaviorDevelopmentValue(fd.get('developmentLevel'));
  if(z.scope==='specific'&&!z.audienceIds.length)return alert('Selecciona al menos una audiencia o utiliza Todas las audiencias.');
  const panel=e.target.querySelector('.behavior-create-indicator-new');
  const indicator=panel?behaviorIndicatorFromFields(panel,true):null;
@@ -346,10 +347,20 @@ function linkBehaviorIndicators(x,b,selected){ensureBehaviorIds(x);const indexes
 function saveBehaviorIndicators(e,i){e.preventDefault();const x=current(),b=x.behaviors[i];if(!b)return;linkBehaviorIndicators(x,b,new FormData(e.target).getAll('existingIndicators'));save();render();}
 function indicatorBehaviorChoices(x,r){ensureBehaviorIds(x);const ids=indicatorBehaviorIds(x,r);return `<details class="association-picker"><summary>Seleccionar comportamientos · ${ids.length} seleccionados</summary><div class="association-options">${actionLinkRecords(x,'behaviorIds').map(b=>`<label><input type="checkbox" name="behaviorIds" value="${safe(b.id)}"${ids.includes(String(b.id))?' checked':''} onchange="updateAssociationCount(this)"><span>${safe(b.name)}</span></label>`).join('')||'<p class="muted">Aún no hay comportamientos.</p>'}</div><p class="muted">Transversal incluye todos los comportamientos actuales y futuros. Sin selección: indicador general de la iniciativa.</p></details>`;}
 
-function behaviorEditForm(x,b,i){return `<details id="behavior-edit-${i}" class="behavior-edit"><summary>Editar comportamiento</summary><form onsubmit="saveBehaviorEdit(event,${i})"><label>Comportamiento observable<input name="name" required value="${safe(b.name)}"></label><label>Descripción y contexto<textarea name="description">${safe(b.description||'')}</textarea></label><label class="behavior-observable-review"><input name="observableReviewed" type="checkbox" ${b.observableReviewed===true?'checked':''}><span>Revisé que describe una acción observable y verificable.</span></label><label>Alcance<select name="scope" onchange="this.form.querySelector('[data-edit-audiences]').hidden=this.value!=='specific'"><option value="all"${b.scope!=='specific'?' selected':''}>Todas las audiencias (incluidas las futuras)</option><option value="specific"${b.scope==='specific'?' selected':''}>Audiencias específicas</option></select></label><div data-edit-audiences${b.scope!=='specific'?' hidden':''}>${x.audiences.map(a=>`<label class="behavior-audience-option"><input type="checkbox" name="audienceIds" value="${safe(a.id)}"${(b.audienceIds||[]).includes(a.id)?' checked':''}><span>${safe(a.name)}</span></label>`).join('')||'<p class="muted">Crea primero una audiencia.</p>'}</div><h3>Indicadores asociados</h3>${behaviorIndicatorChoices(x,b)}${behaviorNewIndicatorDetails(i)}<div class="flex"><button class="primary" type="submit">Guardar cambios</button><button class="secondary" type="button" onclick="cancelBehaviorEdit(${i})">Cancelar</button></div></form></details>`;}
+function behaviorDevelopmentValue(value){
+ if(typeof value!=='number'&&typeof value!=='string')return null;
+ if(String(value).trim()==='')return null;
+ const n=Number(value);
+ return Number.isInteger(n)&&n>=1&&n<=10?n:null;
+}
+function behaviorDevelopmentField(b={}){
+ const level=behaviorDevelopmentValue(b.developmentLevel);
+ return `<label>Nivel de desarrollo (opcional)<select name="developmentLevel"><option value=""${level===null?' selected':''}>Sin valorar</option>${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}"${level===n?' selected':''}>${n}/10${n===1?' · Inicial':n===10?' · Consolidado':''}</option>`).join('')}</select><small class="muted">Valoración manual del desarrollo conductual. No es una medición automática de adopción.</small></label>`;
+}
+function behaviorEditForm(x,b,i){return `<details id="behavior-edit-${i}" class="behavior-edit"><summary>Editar comportamiento</summary><form onsubmit="saveBehaviorEdit(event,${i})"><label>Comportamiento observable<input name="name" required value="${safe(b.name)}"></label><label>Descripción y contexto<textarea name="description">${safe(b.description||'')}</textarea></label>${behaviorDevelopmentField(b)}<label class="behavior-observable-review"><input name="observableReviewed" type="checkbox" ${b.observableReviewed===true?'checked':''}><span>Revisé que describe una acción observable y verificable.</span></label><label>Alcance<select name="scope" onchange="this.form.querySelector('[data-edit-audiences]').hidden=this.value!=='specific'"><option value="all"${b.scope!=='specific'?' selected':''}>Todas las audiencias (incluidas las futuras)</option><option value="specific"${b.scope==='specific'?' selected':''}>Audiencias específicas</option></select></label><div data-edit-audiences${b.scope!=='specific'?' hidden':''}>${x.audiences.map(a=>`<label class="behavior-audience-option"><input type="checkbox" name="audienceIds" value="${safe(a.id)}"${(b.audienceIds||[]).includes(a.id)?' checked':''}><span>${safe(a.name)}</span></label>`).join('')||'<p class="muted">Crea primero una audiencia.</p>'}</div><h3>Indicadores asociados</h3>${behaviorIndicatorChoices(x,b)}${behaviorNewIndicatorDetails(i)}<div class="flex"><button class="primary" type="submit">Guardar cambios</button><button class="secondary" type="button" onclick="cancelBehaviorEdit(${i})">Cancelar</button></div></form></details>`;}
 function editBehavior(i){const el=document.getElementById('behavior-edit-'+i);if(!el)return;const card=el.closest('.behavior-registered');if(card)card.open=true;el.open=true;el.querySelector('input[name="name"]').focus();}
 function cancelBehaviorEdit(i){const el=document.getElementById('behavior-edit-'+i);if(el){el.querySelector('form').reset();el.open=false;}render();}
-function saveBehaviorEdit(e,i){e.preventDefault();const x=current(),b=x.behaviors[i];if(!b)return;const fd=new FormData(e.target),name=String(fd.get('name')||'').trim(),scope=fd.get('scope'),audiences=fd.getAll('audienceIds');if(!name)return alert('Indica el comportamiento observable');if(scope==='specific'&&!audiences.length)return alert('Selecciona al menos una audiencia o utiliza Todas las audiencias');ensureBehaviorIds(x);x.indicators.forEach(r=>writeIndicatorBehaviorIds(x,r,indicatorBehaviorIds(x,r)));b.name=name;b.description=String(fd.get('description')||'');b.observableReviewed=fd.get('observableReviewed')==='on';b.scope=scope;b.audienceIds=audiences;b.updatedAt=new Date().toISOString();linkBehaviorIndicators(x,b,fd.getAll('existingIndicators'));save();render();}
+function saveBehaviorEdit(e,i){e.preventDefault();const x=current(),b=x.behaviors[i];if(!b)return;const fd=new FormData(e.target),name=String(fd.get('name')||'').trim(),scope=fd.get('scope'),audiences=fd.getAll('audienceIds');if(!name)return alert('Indica el comportamiento observable');if(scope==='specific'&&!audiences.length)return alert('Selecciona al menos una audiencia o utiliza Todas las audiencias');ensureBehaviorIds(x);x.indicators.forEach(r=>writeIndicatorBehaviorIds(x,r,indicatorBehaviorIds(x,r)));b.name=name;b.description=String(fd.get('description')||'');b.developmentLevel=behaviorDevelopmentValue(fd.get('developmentLevel'));b.observableReviewed=fd.get('observableReviewed')==='on';b.scope=scope;b.audienceIds=audiences;b.updatedAt=new Date().toISOString();linkBehaviorIndicators(x,b,fd.getAll('existingIndicators'));save();render();}
 
 // Detalle de comportamiento cerrado inicialmente; conserva edición y eliminación.
 function behaviorRegisteredCard(x,b,i){
@@ -372,7 +383,7 @@ function behaviorDesignFormShow(){
  const el=document.getElementById('behavior-design-creator');
  if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'});el.querySelector('input[name="name"]')?.focus()}
 }
-let behaviorExploreInitiative=null,behaviorExploreAudience='__all__',behaviorExploreSearch='',behaviorExploreSelected=null,behaviorExploreMatrixOpen=false,behaviorExploreDetailOpen=true;
+let behaviorExploreInitiative=null,behaviorExploreAudience='__all__',behaviorExploreSearch='',behaviorExploreSelected=null,behaviorExploreMatrixOpen=false,behaviorExploreDetailOpen=false,behaviorExploreView='mapa';
 
 function behaviorExploreRef(b,i){return String(b.id||"index:"+i)}
 
@@ -384,7 +395,9 @@ function behaviorExploreEnsure(x){
   behaviorExploreSearch="";
   behaviorExploreSelected=null;
   behaviorExploreMatrixOpen=false;
-  behaviorExploreDetailOpen=!(typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 710px)').matches);
+  behaviorExploreDetailOpen=false;
+  behaviorExploreView='mapa';
+  behaviorRadarTouchRef=null;
  }
  if(behaviorExploreAudience!=="__all__"&&!(x.audiences||[]).some(a=>String(a.id)===String(behaviorExploreAudience)))behaviorExploreAudience="__all__";
 }
@@ -605,19 +618,148 @@ function behaviorExploreEntries(x,visible,selected){
  }).join("");
 }
 
+// Radar dinámico: un eje por comportamiento visible. Las valoraciones faltantes
+// se dibujan fuera de escala y nunca se imputan como cero o como diez.
+let behaviorRadarHideTimer=null,behaviorRadarTouchRef=null;
+function behaviorRadarColor(ref){
+ let hash=2166136261;
+ for(const ch of String(ref)){hash^=ch.codePointAt(0);hash=Math.imul(hash,16777619);}
+ return 'hsl('+((hash>>>0)%360)+' 72% 68%)';
+}
+function behaviorRadarLayout(visible){
+ const center=210,radius=176,outer=192,n=visible.length;
+ return visible.map((row,i)=>{
+  const angle=-Math.PI/2+i*2*Math.PI/n,level=behaviorDevelopmentValue(row.b.developmentLevel);
+  const r=level===null?outer:radius*level/10;
+  return {...row,level,color:behaviorRadarColor(row.ref),x:center+r*Math.cos(angle),y:center+r*Math.sin(angle),
+    axisX:center+radius*Math.cos(angle),axisY:center+radius*Math.sin(angle)};
+ });
+}
+function behaviorRadarShape(rows){
+ const point=r=>r.x.toFixed(2)+','+r.y.toFixed(2);
+ if(rows.length>=3&&rows.every(r=>r.level!==null))
+  return '<polygon class="behavior-radar-shape" points="'+rows.map(point).join(' ')+'"/>';
+ if(rows.length===2&&rows.every(r=>r.level!==null))
+  return '<polyline class="behavior-radar-segment" points="'+rows.map(point).join(' ')+'"/>';
+ if(rows.length<3)return '';
+ // Conectar únicamente pares consecutivos valorados; los vacíos son visibles.
+ return rows.map((row,i)=>{
+  const next=rows[(i+1)%rows.length];
+  return row.level!==null&&next.level!==null?'<polyline class="behavior-radar-segment" points="'+point(row)+' '+point(next)+'"/>':'';
+ }).join('');
+}
+function behaviorRadarHTML(visible,selected){
+ if(!visible.length)return '<div class="behavior-explore-no-results">No hay comportamientos para mostrar. Crea uno o modifica los filtros.</div>';
+ const rows=behaviorRadarLayout(visible),rated=rows.filter(r=>r.level!==null),missing=rows.length-rated.length;
+ const pointHTML=rows.map(row=>{
+  const closest=rows.reduce((d,r)=>r===row?d:Math.min(d,Math.hypot(row.x-r.x,row.y-r.y)),36);
+  const name=String(row.b.name||'Sin título'),description=String(row.b.description||'');
+  const label=name+(description?'. '+description:'')+'. '+(row.level===null?'Sin valorar':'Nivel '+row.level+' de 10');
+  const on=behaviorExploreDetailOpen&&selected?.ref===row.ref;
+  return `<button type="button" class="behavior-radar-point${row.level===null?' is-unrated':''}${on?' is-selected':''}" style="--radar-color:${row.color};--radar-hit:${Math.max(2.8,closest/420*100).toFixed(2)}%;left:${(row.x/420*100).toFixed(4)}%;top:${(row.y/420*100).toFixed(4)}%" data-ref="${safe(row.ref)}" aria-label="${safe(label)}" aria-pressed="${!!on}" onpointerenter="if(event.pointerType!=='touch')behaviorRadarPreview(this)" onpointerleave="if(event.pointerType!=='touch')behaviorRadarScheduleHide()" onpointerdown="this.dataset.pointer=event.pointerType" onfocus="behaviorRadarPreview(this)" onblur="behaviorRadarScheduleHide()" onkeydown="if(event.key==='Escape'){behaviorRadarHide();event.stopPropagation()}" onclick="behaviorRadarActivate(event,this)"><span aria-hidden="true"></span></button>`;
+ }).join('');
+ return `<div class="behavior-radar">
+  <div class="behavior-radar-top"><span>Nivel de desarrollo</span><small>${rated.length} de ${rows.length} valorados</small></div>
+  <div class="behavior-radar-stage" onclick="if(!event.target.closest('.behavior-radar-point,.behavior-radar-tooltip'))behaviorRadarHide()">
+   <svg class="behavior-radar-svg" viewBox="0 0 420 420" aria-hidden="true">
+    ${Array.from({length:10},(_,i)=>`<circle class="behavior-radar-ring${(i+1)%2===0?' is-major':''}" cx="210" cy="210" r="${((i+1)*17.6).toFixed(1)}"/>`).join('')}
+    ${missing?'<circle class="behavior-radar-unrated-ring" cx="210" cy="210" r="192"/>':''}
+    ${rows.map(row=>`<line class="behavior-radar-axis" x1="210" y1="210" x2="${row.axisX.toFixed(2)}" y2="${row.axisY.toFixed(2)}"/>`).join('')}
+    ${behaviorRadarShape(rows)}
+    ${[2,4,6,8,10].map(n=>`<text class="behavior-radar-tick" x="218" y="${(210-n*17.6+13).toFixed(1)}">${n}</text>`).join('')}
+   </svg>
+   ${pointHTML}
+   <div id="behavior-radar-tooltip" class="behavior-radar-tooltip" role="tooltip" hidden onpointerenter="behaviorRadarCancelHide()" onpointerleave="behaviorRadarScheduleHide()"><div class="behavior-radar-tooltip-head"><i></i><span data-radar-level></span></div><strong data-radar-name></strong><p data-radar-description></p></div>
+  </div>
+  <div class="behavior-radar-caption"><span>Pasa sobre un punto para ver la descripción · Haz clic para abrir su ficha.</span><span class="behavior-radar-touch-hint">Toca un punto para ver la descripción; vuelve a tocar para abrir su ficha.</span>${missing?'<span class="behavior-radar-unrated-key"><i></i> Sin valorar (fuera de escala)</span>':''}</div>
+ </div>`;
+}
+function behaviorRadarCancelHide(){
+ if(behaviorRadarHideTimer!==null){clearTimeout(behaviorRadarHideTimer);behaviorRadarHideTimer=null;}
+}
+function behaviorRadarHide(){
+ behaviorRadarCancelHide();
+ behaviorRadarTouchRef=null;
+ const tooltip=document.getElementById('behavior-radar-tooltip');
+ if(tooltip){tooltip.hidden=true;const stage=tooltip.closest?.('.behavior-radar-stage');if(stage)stage.style.marginBottom='';}
+ document.querySelectorAll?.('.behavior-radar-point.is-preview').forEach(el=>el.classList.remove('is-preview'));
+}
+function behaviorRadarScheduleHide(){
+ behaviorRadarCancelHide();
+ behaviorRadarHideTimer=setTimeout(behaviorRadarHide,160);
+}
+function behaviorRadarPreview(el){
+ behaviorRadarCancelHide();
+ const x=current(),b=(x?.behaviors||[]).find((item,i)=>behaviorExploreRef(item,i)===el.dataset.ref);
+ const stage=el.closest('.behavior-radar-stage'),tooltip=stage?.querySelector('#behavior-radar-tooltip');
+ if(!b||!tooltip)return;
+ stage.querySelectorAll('.behavior-radar-point.is-preview').forEach(point=>point.classList.remove('is-preview'));
+ el.classList.add('is-preview');
+ tooltip.style.setProperty('--radar-color',el.style.getPropertyValue('--radar-color'));
+ const level=behaviorDevelopmentValue(b.developmentLevel);
+ tooltip.querySelector('[data-radar-level]').textContent=level===null?'Sin valorar':'Nivel '+level+'/10';
+ tooltip.querySelector('[data-radar-name]').textContent=b.name||'Sin título';
+ const description=tooltip.querySelector('[data-radar-description]');
+ description.textContent=b.description||'';
+ description.hidden=!b.description;
+ tooltip.hidden=false;
+ const bounds=stage.getBoundingClientRect(),point=el.getBoundingClientRect(),box=tooltip.getBoundingClientRect();
+ if(stage.style)stage.style.marginBottom='';
+ const cx=point.left+point.width/2-bounds.left,cy=point.top+point.height/2-bounds.top,gap=16;
+ const clamp=(v,min,max)=>Math.max(min,Math.min(Math.max(min,max),v));
+ const right=cx+gap,left=cx-gap-box.width;
+ let tx=right,ty=cy-box.height/2;
+ if(right+box.width>bounds.width-6){
+  if(left>=6)tx=left;
+  else{
+   tx=cx-box.width/2;
+   if(cy+gap+box.height<=bounds.height-6)ty=cy+gap;
+   else if(cy-box.height-gap>=6)ty=cy-box.height-gap;
+   else{
+    // En un mapa estrecho o con una descripción extensa, reservar espacio
+    // debajo del gráfico para no tapar el punto ni impedir el segundo toque.
+    tooltip.style.left=clamp(tx,6,bounds.width-box.width-6)+'px';
+    tooltip.style.top=(bounds.height+8)+'px';
+    if(stage.style)stage.style.marginBottom=(box.height+8)+'px';
+    return;
+   }
+  }
+ }
+ tooltip.style.left=clamp(tx,6,bounds.width-box.width-6)+'px';
+ tooltip.style.top=clamp(ty,6,bounds.height-box.height-6)+'px';
+}
+function behaviorRadarActivate(event,el){
+ // En táctil, el primer toque previsualiza; el segundo abre la ficha.
+ if(event.detail!==0&&el.dataset.pointer==='touch'&&behaviorRadarTouchRef!==el.dataset.ref){
+  behaviorRadarPreview(el);behaviorRadarTouchRef=el.dataset.ref;return;
+ }
+ behaviorRadarHide();
+ behaviorExploreSelect(el.dataset.ref);
+ document.getElementById('behavior-explore-hide')?.focus({preventScroll:true});
+}
+function behaviorExploreContent(x,visible,selected){
+ return behaviorExploreView==='lista'?behaviorExploreEntries(x,visible,selected):behaviorRadarHTML(visible,selected);
+}
+function behaviorExploreSetView(view){
+ if(!['mapa','lista'].includes(view)||view===behaviorExploreView)return;
+ behaviorExploreView=view;
+ behaviorExploreRefresh();
+}
+
 function behaviorExploreInspector(x,selection){
  if(!selection)return `<div class="behavior-explore-inspector-empty"><span aria-hidden="true">◎</span><strong>Selecciona un comportamiento</strong><p>Cuando elijas uno, verás sus audiencias, indicadores y opciones de edición.</p><button type="button" class="behavior-explore-hide" id="behavior-explore-hide" onclick="behaviorExploreSetDetailOpen(false)">Ocultar ficha <span aria-hidden="true">→</span></button></div>`;
  const {b,i}=selection;
  const linked=(x.indicators||[]).filter(ind=>indicatorHasBehavior(x,ind,b));
  const quality=behaviorDesignQuality(x,b);
  return `<div class="behavior-registered behavior-explore-detail">
- <div class="behavior-explore-detail-top"><span class="behavior-explore-kicker">COMPORTAMIENTO SELECCIONADO</span><div class="behavior-explore-detail-tools"><span class="behavior-explore-detail-number">${i+1} de ${(x.behaviors||[]).length}</span><button type="button" class="behavior-explore-hide" id="behavior-explore-hide" aria-label="Ocultar ficha del comportamiento" title="Ocultar ficha y ampliar lista" onclick="behaviorExploreSetDetailOpen(false)">Ocultar ficha <span aria-hidden="true">→</span></button></div></div>
+ <div class="behavior-explore-detail-top"><span class="behavior-explore-kicker">COMPORTAMIENTO SELECCIONADO</span><div class="behavior-explore-detail-tools"><span class="behavior-explore-detail-number">${i+1} de ${(x.behaviors||[]).length}</span><button type="button" class="behavior-explore-hide" id="behavior-explore-hide" aria-label="Ocultar ficha del comportamiento" title="Ocultar ficha y ampliar vista" onclick="behaviorExploreSetDetailOpen(false)">Ocultar ficha <span aria-hidden="true">→</span></button></div></div>
  <h3>${safe(b.name||"Sin título")}</h3>
  ${behaviorDesignQualityPanel(quality)}
  ${b.description?`<p class="behavior-explore-description">${safe(b.description)}</p>`:""}
  <div class="behavior-explore-detail-meta">
   <div><span>Audiencias</span><strong>${behaviorAudienceLabel(x,b)}</strong></div>
   <div><span>Indicadores asociados</span><strong>${linked.length}</strong></div>
+  <div><span>Nivel de desarrollo</span><strong>${behaviorDevelopmentValue(b.developmentLevel)===null?'Sin valorar':behaviorDevelopmentValue(b.developmentLevel)+'/10'}</strong></div>
  </div>
  <div class="behavior-explore-indicators"><strong>Indicadores vinculados</strong>${linked.length?`<div class="behavior-explore-indicator-tags">${linked.map(ind=>`<span title="${safe(ind.type||'Sin tipo')}">${safe(ind.name)}</span>`).join("")}</div>`:`<p class="muted">Sin indicadores vinculados por ahora.</p>`}</div>
  ${behaviorEditForm(x,b,i)}
@@ -632,6 +774,11 @@ function behaviorExploreApplyDetailVisibility(){
  if(grid)grid.classList.toggle('is-detail-collapsed',!behaviorExploreDetailOpen);
  if(panel)panel.setAttribute('aria-hidden',String(!behaviorExploreDetailOpen));
  if(show)show.setAttribute('aria-expanded',String(behaviorExploreDetailOpen));
+ document.querySelectorAll?.('.behavior-radar-point').forEach(el=>{
+  const active=behaviorExploreDetailOpen&&el.dataset.ref===behaviorExploreSelected;
+  el.classList.toggle('is-selected',active);
+  el.setAttribute('aria-pressed',String(active));
+ });
 }
 function behaviorExploreSetDetailOpen(open){
  behaviorExploreDetailOpen=!!open;
@@ -645,7 +792,11 @@ function behaviorExploreRefresh(){
  const list=document.getElementById("behavior-explore-entries");
  const inspector=document.getElementById("behavior-explore-inspector");
  const count=document.getElementById("behavior-explore-count");
- if(list)list.innerHTML=behaviorExploreEntries(x,visible,selected);
+ behaviorRadarHide();
+ if(list)list.innerHTML=behaviorExploreContent(x,visible,selected);
+ const mapControl=document.getElementById('behavior-view-map'),listControl=document.getElementById('behavior-view-list');
+ if(mapControl)mapControl.setAttribute('aria-pressed',String(behaviorExploreView==='mapa'));
+ if(listControl)listControl.setAttribute('aria-pressed',String(behaviorExploreView==='lista'));
  if(inspector)inspector.innerHTML=behaviorExploreInspector(x,selected);
  if(count)count.textContent=visible.length+" de "+(x.behaviors||[]).length;
  behaviorExploreApplyDetailVisibility();
@@ -709,7 +860,7 @@ function behaviorDesignPage(x){
     <label class="behavior-create-main-label">¿Qué comportamiento queremos observar?<input name="name" required maxlength="260" placeholder="Ej. Registrar correctamente cada solicitud"></label>
     <details class="behavior-create-optional">
      <summary>Descripción y contexto <small>Opcional</small></summary>
-     <label>¿En qué situación debe ocurrir?<textarea name="description" rows="2" placeholder="Contexto, actividad y observaciones"></textarea></label><label class="behavior-observable-review"><input name="observableReviewed" type="checkbox"><span>Revisé que la conducta describe una acción observable y verificable.</span></label>
+     <label>¿En qué situación debe ocurrir?<textarea name="description" rows="2" placeholder="Contexto, actividad y observaciones"></textarea></label>${behaviorDevelopmentField()}<label class="behavior-observable-review"><input name="observableReviewed" type="checkbox"><span>Revisé que la conducta describe una acción observable y verificable.</span></label>
     </details>
     <details class="behavior-create-optional">
      <summary>Audiencias e indicadores <small>Opcional</small></summary>
@@ -727,14 +878,14 @@ function behaviorDesignPage(x){
   </div>
  </details>
  <section class="panel behavior-explorer" id="behavior-explore-browser">
-  <div class="behavior-explorer-header"><div><h2>Explorar comportamientos <span class="behavior-design-count">${count}</span></h2><p class="muted">Selecciona una audiencia y abre la ficha de cada comportamiento.</p></div></div>
+  <div class="behavior-explorer-header"><div><h2>Mapa de comportamientos <span class="behavior-design-count">${count}</span></h2><p class="muted">Explora los comportamientos de la iniciativa y su nivel de desarrollo.</p></div><div class="behavior-view-switch" role="group" aria-label="Vista de comportamientos"><button type="button" id="behavior-view-map" aria-pressed="${behaviorExploreView==='mapa'}" onclick="behaviorExploreSetView('mapa')">◎ Mapa</button><button type="button" id="behavior-view-list" aria-pressed="${behaviorExploreView==='lista'}" onclick="behaviorExploreSetView('lista')">☷ Lista y orden</button></div></div>
   <div class="behavior-explorer-controls"><label>Audiencia<select id="behavior-explore-audience" aria-label="Filtrar por audiencia" onchange="behaviorExploreSetAudience(this.value)">
    <option value="__all__" ${behaviorExploreAudience==='__all__'?'selected':''}>Todas las audiencias</option>
    ${(x.audiences||[]).map(a=>`<option value="${safe(a.id)}" ${String(a.id)===behaviorExploreAudience?'selected':''}>${safe(a.name)}</option>`).join("")}
   </select></label>
   <label>Buscar comportamiento<input id="behavior-explore-search" type="search" autocomplete="off" value="${safe(behaviorExploreSearch)}" placeholder="Buscar por nombre o descripción" oninput="behaviorExploreSetSearch(this.value)"></label></div>
   <div class="behavior-explorer-grid ${behaviorExploreDetailOpen?'':'is-detail-collapsed'}" id="behavior-explore-grid">
-   <div class="behavior-explorer-list-panel"><div class="behavior-explorer-list-head"><strong>Comportamientos</strong><div class="behavior-explore-list-tools"><small id="behavior-explore-count">${visible.length} de ${count}</small><button type="button" class="behavior-explore-show" id="behavior-explore-show" aria-controls="behavior-explore-inspector" aria-expanded="${behaviorExploreDetailOpen}" onclick="behaviorExploreSetDetailOpen(true)">Mostrar ficha <span aria-hidden="true">←</span></button></div></div><div id="behavior-explore-entries" class="behavior-explore-entries">${behaviorExploreEntries(x,visible,selected)}</div></div>
+   <div class="behavior-explorer-list-panel"><div class="behavior-explorer-list-head"><strong>Comportamientos</strong><div class="behavior-explore-list-tools"><small id="behavior-explore-count">${visible.length} de ${count}</small><button type="button" class="behavior-explore-show" id="behavior-explore-show" aria-controls="behavior-explore-inspector" aria-expanded="${behaviorExploreDetailOpen}" onclick="behaviorExploreSetDetailOpen(true)">Mostrar ficha <span aria-hidden="true">←</span></button></div></div><div id="behavior-explore-entries" class="behavior-explore-entries">${behaviorExploreContent(x,visible,selected)}</div></div>
    <div class="behavior-explore-backdrop" aria-hidden="true" onclick="behaviorExploreSetDetailOpen(false)"></div>
    <div id="behavior-explore-inspector" class="behavior-explore-inspector" aria-hidden="${!behaviorExploreDetailOpen}">${behaviorExploreInspector(x,selected)}</div>
   </div>
