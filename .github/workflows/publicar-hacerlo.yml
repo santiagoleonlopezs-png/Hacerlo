@@ -148,6 +148,7 @@ jobs:
           cp index.html responder.html _site/
           cp -R assets src admin _site/
           touch _site/.nojekyll
+          python .github/scripts/pages_release.py prepare
 
       - name: Configurar Pages
         uses: actions/configure-pages@v5
@@ -195,3 +196,6 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Verificar version publicada en el dominio
+        run: python .github/scripts/pages_release.py verify
