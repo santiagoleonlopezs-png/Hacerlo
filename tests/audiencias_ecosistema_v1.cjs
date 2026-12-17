@@ -1,4 +1,4 @@
-/* HACERLO · Ecosistema de audiencias: representación fiel y navegación existente. */
+/* HACERLO · Red de audiencias: archipiélago, representación fiel y navegación existente. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
 const project={id:'eco-1',
@@ -40,27 +40,48 @@ assert.equal(specific[1].applies,false,'No adjudicar adopción de otro grupo por
 assert.equal(specific[1].total,0);
 assert.equal(specific[0].behaviors.length,2);
 assert.equal(specific[1].behaviors.length,1);
+// Las siluetas representan población real registrada o declarada sin inferir estados.
 for(const n of [0,1,2,5,8,9,10,11,20,24,25,36]){
- const data=Array.from({length:n},(_,i)=>({population:i*7,id:String(i)}));
+ const data=Array.from({length:n},(_,i)=>({population:i*170,id:String(i),assigned:0,total:0,counts:{}}));
  const layout=ctx.audEcoLayout(data);
  assert.equal(layout.nodes.length,n);
- if(n>0&&n<=10)assert.equal(layout.orbits.length,1,'Hasta diez audiencias orbitan juntas');
  for(const node of layout.nodes){
-  assert.ok(node.x-node.radius>=0&&node.y-node.radius>=0);
-  assert.ok(node.x+node.radius<=layout.size&&node.y+node.radius+35<=layout.size);
+  assert.ok(node.width>=160&&node.width<=260);
+  assert.ok(node.figures.length<=34);
+  assert.equal(node.figures.reduce((sum,f)=>sum+f.count,0),node.population);
+  assert.ok(node.figures.every(f=>f.key==='unregistered'&&f.count<=layout.unit));
+  assert.ok(node.coast.startsWith('M'));
  }
- for(let i=0;i<layout.nodes.length;i++)for(let j=i+1;j<layout.nodes.length;j++){
-  const a=layout.nodes[i],b=layout.nodes[j];
-  assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=a.radius+b.radius+10,'Círculos sin solapamiento');
+ if(n>1)assert.ok(layout.nodes[0].width<layout.nodes.at(-1).width,'Tamaño según población');
+ if(n>2){
+  const filtered=ctx.audEcoLayout([data[1]],data);
+  assert.equal(filtered.unit,layout.unit,'Mantener la escala al buscar');
+  assert.equal(filtered.nodes[0].width,layout.nodes[1].width);
  }
- if(n>1)assert.ok(layout.nodes[0].radius<layout.nodes.at(-1).radius,'Tamaño según población');
+}
+const detailed=ctx.audEcoLayout(rows);
+assert.equal(detailed.unit,1);
+assert.equal(detailed.nodes[0].figures.filter(f=>f.key==='performs').length,1);
+assert.equal(detailed.nodes[0].figures.filter(f=>f.key==='unregistered').length,11);
+assert.equal(detailed.nodes[1].figures.filter(f=>f.key==='unknown').length,1);
+assert.ok(detailed.nodes[2].figures.every(f=>f.key==='unregistered'));
+assert.ok(ctx.audEcoLayout(specific).nodes[1].figures.every(f=>f.key==='notApplicable'));
+const big={population:12345,assigned:123,counts:{unknown:1,understands:10,tries:20,performs:42,sustains:50},total:123};
+const grouped=ctx.audEcoLayout([big]);assert.ok(grouped.unit>1);
+assert.ok(grouped.nodes[0].figures.length<=34);
+for(const [key,count] of [...Object.entries(big.counts),['unregistered',12222]]){
+ assert.equal(grouped.nodes[0].figures.filter(f=>f.key===key).reduce((sum,f)=>sum+f.count,0),count);
 }
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
-assert.match(html,/Ecosistema de audiencias/);
+assert.match(html,/Red de audiencias/);
 assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 assert.match(html,/Mapa estratégico/);assert.match(html,/Importar Excel/);
-assert.match(html,/ae-node-ring-empty/);assert.match(html,/ae-node-segment/);
+assert.match(html,/ae-island-shore/);assert.match(html,/ae-person-unregistered/);
+assert.match(html,/ae-person-performs/);assert.match(html,/ae-person-unknown/);
+assert.doesNotMatch(html,/ae-orbit|ae-spoke|ae-node-segment/);
+assert.match(html,/Cada figura representa una persona/);
+assert.match(html,/Sin registro individual/);
 assert.doesNotMatch(html,/class="ah-audience-card"/,'Eliminar las tarjetas del inicio');
 assert.doesNotMatch(html,/id="ah-aud-setup"/,'No desplegar el formulario en el mapa');
 ctx.audEcoSelect('a');
@@ -91,7 +112,7 @@ assert.equal((html.match(/class="ae-node(?: |")/g)||[]).length,4);
 project.id='eco-2';project.audiences=[];project.audiencePeople=[];project.behaviors=[];
 ctx.render();
 assert.equal(evalIn('audienceTab'),'ecosistema');
-assert.match(html,/Tu ecosistema comienza aquí/);
+assert.match(html,/Tu red comienza aquí/);
 assert.doesNotMatch(html,/Líderes/,'No conservar datos de otra iniciativa');
 assert.equal(saveCount,0,'La visualización no modifica datos ni valoraciones');
-console.log('Ecosistema OK: grupos, pertenencias, estados reales, órbitas, ficha y navegación.');
+console.log('Archipiélago OK: grupos, siluetas proporcionales, estados reales, ficha y navegación.');
