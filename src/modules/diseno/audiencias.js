@@ -190,8 +190,40 @@ function audValidatePersonField(x,field){
  if(!label||label.length>160)throw Error('Indica un nombre de campo de hasta 160 caracteres.');
  if(!['general','behavior'].includes(scope))throw Error('Selecciona un alcance válido.');
  if(scope==='behavior'&&!(x.behaviors||[]).some(b=>b.id===behaviorId))throw Error('Selecciona un comportamiento vigente para «'+label+'».');
- return {label,scope,behaviorId};
+ const result={label,scope,behaviorId};
+ if(field.type!==undefined&&field.type!==''){
+  const type=String(field.type);
+  if(!['text','number','date','choice'].includes(type))throw Error('Selecciona un tipo de dato válido.');
+  result.type=type;
+  if(type==='choice'){
+   const options=[...new Set((Array.isArray(field.options)?field.options:String(field.options||'').split(/\r?\n/)).map(v=>String(v).trim()).filter(Boolean))];
+   if(!options.length||options.length>60||options.some(v=>v.length>120))throw Error('Registra entre 1 y 60 opciones, de máximo 120 caracteres, una por línea.');
+   result.options=options;
+  }
+ }
+ return result;
 }
+function audCustomValue(field,raw){
+ const value=String(raw??'').trim();if(!value)return '';
+ if(field.type==='number'){
+  const normalized=/^[+-]?\d+,\d+$/.test(value)?value.replace(',','.'):value;
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(normalized)||!Number.isFinite(Number(normalized)))throw Error('«'+field.label+'» debe ser un número válido.');
+  return String(Number(normalized));
+ }
+ if(field.type==='date'){
+  const latin=value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/),iso=latin?latin[3]+'-'+latin[2].padStart(2,'0')+'-'+latin[1].padStart(2,'0'):value;
+  const parsed=/^\d{4}-\d{2}-\d{2}$/.test(iso)?new Date(iso+'T00:00:00Z'):null;
+  if(!parsed||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==iso)throw Error('«'+field.label+'» debe ser una fecha válida (AAAA-MM-DD o DD/MM/AAAA).');
+  return iso;
+ }
+ if(field.type==='choice'&&Array.isArray(field.options)){
+  const option=field.options.find(v=>v===value)||field.options.find(v=>v.toLocaleLowerCase('es')===value.toLocaleLowerCase('es'));
+  if(option===undefined)throw Error('«'+field.label+'»: selecciona una de las opciones definidas.');
+  return option;
+ }
+ return value;
+}
+function audExistingField(x,definition){return (x.audiencePersonFields||[]).find(f=>audFieldIdentity(f)===audFieldIdentity(definition));}
 function audBuildPeopleImport(data,mapping,bulk,x,assignments={}){
  const fields=mapping.map(m=>typeof m==='string'?{key:m}:m||{key:''}),selected=fields.filter(m=>m.key),standard=selected.filter(m=>!m.key.startsWith('custom:')).map(m=>m.key);
  if(new Set(standard).size!==standard.length)throw Error('Cada campo debe usarse una sola vez.');
@@ -207,6 +239,7 @@ function audBuildPeopleImport(data,mapping,bulk,x,assignments={}){
   const destination=bulk.audience&&(bulk.overwrite||!fileAudience)?bulk.audience:(assignments[fileAudience]||fileAudience),audience=(x.audiences||[]).find(a=>a.id===destination||a.name.trim().toLocaleLowerCase('es')===destination.toLocaleLowerCase('es'));
   if(!audience)errors.push('Selecciona una audiencia de destino');else d.parent_audience_id=audience.id;
   for(const f of customFields)if(f.value&&f.scope==='behavior'&&audience&&!audApplicable((x.behaviors||[]).find(b=>b.id===f.behaviorId),{audienceId:audience.id}))errors.push('El comportamiento de «'+f.label+'» no aplica a esta audiencia');
+  for(const f of customFields){try{f.value=audCustomValue(audExistingField(x,f)||f,f.value);}catch(err){errors.push(err.message);}}
   return {d,customFields,sourceColumns,errors,line:i+2};
  });
 }
@@ -224,7 +257,7 @@ function audRememberImportedColumn(x,key,label,sourceHeader=label){
 function audCommitPeopleImport(){
  const x=current(),st=audExcelSetup;if(!st||st.initiativeId!==x.id||audV22ImportInitiative!==x.id)return alert('Vuelve a cargar el archivo en esta iniciativa.');
  const mode=document.getElementById('aud-v22-mode').value,valid=audV22Rows.filter(r=>!r.errors.length);x.audiencePeople ||= [];
- try{for(const {d,customFields=[]} of valid){if(!x.audiences.some(a=>a.id===d.parent_audience_id))throw Error('La audiencia de destino ya no existe. Vuelve a validar.');for(const f of customFields){audValidatePersonField(x,f);if(f.value&&f.scope==='behavior'&&!audApplicable(x.behaviors.find(b=>b.id===f.behaviorId),{audienceId:d.parent_audience_id}))throw Error('El alcance del comportamiento cambió. Vuelve a validar.');}}}catch(err){return alert(err.message);}
+ try{for(const {d,customFields=[]} of valid){if(!x.audiences.some(a=>a.id===d.parent_audience_id))throw Error('La audiencia de destino ya no existe. Vuelve a validar.');for(const f of customFields){audValidatePersonField(x,f);f.value=audCustomValue(audExistingField(x,f)||f,f.value);if(f.value&&f.scope==='behavior'&&!audApplicable(x.behaviors.find(b=>b.id===f.behaviorId),{audienceId:d.parent_audience_id}))throw Error('El alcance del comportamiento cambió. Vuelve a validar.');}}}catch(err){return alert(err.message);}
  let added=0,updated=0;for(const {d,customFields=[],sourceColumns=[]} of valid){
   let person=x.audiencePeople.find(p=>String(p.code||'').trim().toLocaleLowerCase('es')===d.codigo.toLocaleLowerCase('es'));if(person&&mode==='skip')continue;
   if(!person){person={id:'person-'+crypto.randomUUID(),code:d.codigo,createdAt:new Date().toISOString()};x.audiencePeople.push(person);added++;}else updated++;
@@ -239,10 +272,68 @@ function audCommitPeopleImport(){
 let audPeopleExpanded=false;
 let audPersonFilters={audienceId:'',team:'',direction:'',search:''},audPersonSelection=new Set(),audPersonEditing=null,audPeoplePage=0;
 let audDataFieldKey='',audFilterRows=[],audViewOptionsOpen=false;
+let audColumnsOpen=false;
 function audPersonDataFields(x){
  const standard=Object.entries(AUD_PERSON_IMPORT_MAP).filter(([key])=>key!=='parent_audience_id').map(([key,property])=>({key:'person:'+property,label:AUD_IMPORT_LABELS[key],scope:'general',property}));
  const labels=new Map((x.audiencePersonImportColumns||[]).map(c=>[c.key,c.label]));
  return standard.concat((x.audiencePersonFields||[]).map(f=>({...f,key:'custom:'+f.id}))).map(f=>({...f,label:labels.get(f.key)||f.label}));
+}
+// Columns are a view of the existing person fields, not a second data model.
+const AUD_FIXED_COLUMN_PROPERTIES=new Set(['name','vicepresidency','direction','job']);
+function audColumnChoices(x){return audPersonDataFields(x).filter(f=>!AUD_FIXED_COLUMN_PROPERTIES.has(f.property));}
+function audVisibleColumnKeys(x){const valid=new Set(audColumnChoices(x).map(f=>f.key));return [...new Set((Array.isArray(x.audiencePersonVisibleColumnsV1)?x.audiencePersonVisibleColumnsV1:[]).filter(key=>valid.has(key)))];}
+function audVisibleColumns(x){
+ const fields=audColumnChoices(x),current=audPeopleView==='data'?audCurrentDataField(x)?.key:audPeopleView==='position'?'person:position':audPeopleView==='authority'?'person:authority':'';
+ return audVisibleColumnKeys(x).filter(key=>key!==current).map(key=>fields.find(f=>f.key===key));
+}
+function audColumnToggle(key,show){
+ const x=current();if(!audColumnChoices(x).some(f=>f.key===key))return;
+ const keys=new Set(audVisibleColumnKeys(x));if(show)keys.add(key);else keys.delete(key);
+ x.audiencePersonVisibleColumnsV1=[...keys];audColumnsOpen=true;audPeopleExpanded=true;save();audUIRender();
+}
+function audColumnTypeChange(select){
+ const choices=select.form?.querySelector('[data-aud-choice-options]');if(choices){choices.hidden=select.value!=='choice';choices.querySelector('textarea').required=select.value==='choice';}
+}
+function audColumnPanel(x){
+ const choices=audColumnChoices(x),visible=new Set(audVisibleColumnKeys(x));
+ return `<details class="aud-column-panel" ${audColumnsOpen?'open':''} ontoggle="audColumnsOpen=this.open"><summary>＋ Campos y columnas${visible.size?' · '+visible.size+' adicionales':''}</summary><div class="aud-column-body">
+ <form class="aud-column-form" onsubmit="audCreateColumn(event)">
+ <label>Nombre del campo<input name="label" required maxlength="160" placeholder="Ej. Sede"></label>
+ <label>Tipo de dato<select name="type" onchange="audColumnTypeChange(this)"><option value="text">Texto</option><option value="number">Número</option><option value="date">Fecha</option><option value="choice">Lista de opciones</option></select></label>
+ <label data-aud-choice-options hidden>Opciones (una por línea)<textarea name="options" rows="3" placeholder="Opción 1&#10;Opción 2"></textarea></label>
+ <label class="aud-column-check"><input type="checkbox" name="showColumn" checked> Mostrar en la tabla</label>
+ <button type="submit" class="secondary">Crear campo</button></form>
+ <details class="aud-column-existing"><summary>Columnas disponibles</summary><div class="aud-column-checks">${choices.map(f=>`<label class="aud-column-check"><input type="checkbox" value="${safe(f.key)}" ${visible.has(f.key)?'checked':''} onchange="audColumnToggle(this.value,this.checked)"><span>${safe(audDataFieldLabel(x,f))}</span></label>`).join('')}</div></details></div></details>`;
+}
+function audCreateColumn(e){
+ e.preventDefault();const x=current(),fd=new FormData(e.target);
+ try{
+  const definition=audValidatePersonField(x,{label:fd.get('label'),scope:'general',type:fd.get('type'),options:fd.get('options')});
+  const labelKey=audFieldLabelKey(definition.label);
+  if(['persona','audiencia','adopcion','ficha'].includes(labelKey)||audPersonDataFields(x).some(f=>audFieldLabelKey(f.label)===labelKey&&f.scope==='general'))throw Error('Ya existe un campo con ese nombre. Puedes mostrarlo desde Columnas disponibles.');
+  const field=audEnsurePersonField(x,definition);
+  if(fd.get('showColumn'))x.audiencePersonVisibleColumnsV1=[...new Set([...audVisibleColumnKeys(x),'custom:'+field.id])];
+  audColumnsOpen=true;audPeopleExpanded=true;save();audUIRender();
+ }catch(err){alert(err.message);}
+}
+function audCustomInput(f,value,bulk){
+ const name=safe(f.id),placeholder=bulk?'Vacío: conservar el valor actual':'Sin dato';
+ if(f.type==='choice'&&Array.isArray(f.options)){
+  return `<select name="${name}"><option value="">${bulk?'No modificar':'Sin dato'}</option>${f.options.map(option=>`<option value="${safe(option)}" ${value===option?'selected':''}>${safe(option)}</option>`).join('')}${value&&!f.options.includes(value)?`<option value="${safe(value)}" selected>${safe(value)} (valor anterior)</option>`:''}</select>`;
+ }
+ const type=f.type==='number'?'number':f.type==='date'?'date':'text';
+ return `<input name="${name}" type="${type}" ${type==='number'?'step="any"':''} value="${safe(value)}" placeholder="${placeholder}">`;
+}
+function audEditColumnCell(personId,fieldId){
+ audPersonEdit(personId);
+ const section=document.querySelector('#aud-person-drawer [data-aud-own-fields]');
+ if(section){section.open=true;Array.from(section.querySelectorAll('[name]')).find(el=>el.name===fieldId)?.focus();}
+}
+function audColumnCell(x,p,f){
+ if(!audDataFieldApplies(x,p,f))return '<span class="muted">No aplica</span>';
+ const value=audDataFieldValue(p,f);
+ if(f.id)return `<button type="button" class="aud-column-cell-link" aria-label="Editar ${safe(f.label)} de ${safe(p.name||p.code)}" onclick="audEditColumnCell(${audArgs(p.id)},${audArgs(f.id)})">${value?safe(value):'<span class="muted">—</span>'}</button>`;
+ return value?safe(value):'<span class="muted">—</span>';
 }
 function audAvailableDataFields(x){const imported=new Set((x.audiencePersonImportColumns||[]).map(c=>c.key));return audPersonDataFields(x).filter(f=>f.id||imported.has(f.key)||(x.audiencePeople||[]).some(p=>audDataFieldApplies(x,p,f)&&audDataFieldValue(p,f)!==''));}
 function audDataFieldLabel(x,f){return f.scope==='behavior'?f.label+' · '+audBehaviorName((x.behaviors||[]).find(b=>b.id===f.behaviorId)):f.label;}
@@ -302,16 +393,19 @@ function audDataFiltersHTML(x){
 }
 function audPersonDataHTML(x,p,bulk){
  const fields=(x.audiencePersonFields||[]).map(f=>({...f,key:'custom:'+f.id})).filter(f=>bulk||audDataFieldApplies(x,p,f));
- return `<details class="aud-drawer-section"><summary>Datos y estados propios · ${fields.length}</summary><p class="muted">Edita los datos de tu archivo o agrega un campo con el nombre y valor que necesites.</p>${fields.length?`<form onsubmit="audSavePersonData(event,${bulk})">${fields.map(f=>`<label>${safe(audDataFieldLabel(x,f))}<input name="${safe(f.id)}" value="${safe(bulk?'':audDataFieldValue(p,f))}" placeholder="${bulk?'Vacío: conservar el valor actual':'Sin dato'}"></label>`).join('')}${bulk?'<p class="muted">Los valores específicos se aplican solo a las personas a las que corresponde el comportamiento. Los campos vacíos conservan el valor actual.</p>':''}<button class="primary">Guardar datos y estados</button></form>`:''}<details><summary>＋ Agregar campo o estado</summary><form onsubmit="audCreatePersonData(event,${bulk})"><label>Nombre del campo<input name="label" required maxlength="160" placeholder="Ej. Estado de participación"></label><label>Valor o estado<input name="value" required placeholder="Ej. Activo, pendiente, completado…"></label><button class="secondary">Agregar y guardar</button></form></details></details>`;
+ return `<details class="aud-drawer-section" data-aud-own-fields><summary>Datos y estados propios · ${fields.length}</summary><p class="muted">Edita los datos de tu archivo o agrega un campo con el nombre y valor que necesites.</p>${fields.length?`<form onsubmit="audSavePersonData(event,${bulk})">${fields.map(f=>`<label>${safe(audDataFieldLabel(x,f))}${audCustomInput(f,bulk?'':audDataFieldValue(p,f),bulk)}</label>`).join('')}${bulk?'<p class="muted">Los valores específicos se aplican solo a las personas a las que corresponde el comportamiento. Los campos vacíos conservan el valor actual.</p>':''}<button class="primary">Guardar datos y estados</button></form>`:''}<details><summary>＋ Agregar campo o estado</summary><form onsubmit="audCreatePersonData(event,${bulk})"><label>Nombre del campo<input name="label" required maxlength="160" placeholder="Ej. Estado de participación"></label><label>Valor o estado<input name="value" required placeholder="Ej. Activo, pendiente, completado…"></label><button class="secondary">Agregar y guardar</button></form></details></details>`;
 }
 function audSavePersonData(e,bulk){
- e.preventDefault();const x=current(),data=new FormData(e.target),ids=bulk?new Set(audPersonSelection):new Set([audPersonEditing]);let count=0;
- for(const p of x.audiencePeople||[]){if(!ids.has(p.id))continue;let changed=false;for(const f of x.audiencePersonFields||[]){const raw=data.get(f.id);if(raw===null)continue;const value=String(raw).trim();if((bulk&&!value)||!audDataFieldApplies(x,p,f))continue;p.customFields ||= {};p.customFields[f.id]=value;changed=true;}if(changed){p.updatedAt=new Date().toISOString();count++;}}
+ e.preventDefault();const x=current(),data=new FormData(e.target),ids=bulk?new Set(audPersonSelection):new Set([audPersonEditing]);let count=0,changes=[];
+ try{
+  for(const f of x.audiencePersonFields||[]){const raw=data.get(f.id);if(raw===null)continue;const value=audCustomValue(f,raw);if(bulk&&!value)continue;changes.push({f,value});}
+ }catch(err){return alert(err.message);}
+ for(const p of x.audiencePeople||[]){if(!ids.has(p.id))continue;let changed=false;for(const {f,value} of changes){if(!audDataFieldApplies(x,p,f))continue;p.customFields ||= {};p.customFields[f.id]=value;changed=true;}if(changed){p.updatedAt=new Date().toISOString();count++;}}
  save();audUIRender();const note=document.getElementById('aud-drawer-message');if(note)note.textContent=`Datos guardados en ${count} persona(s).`;
 }
 function audCreatePersonData(e,bulk){
  e.preventDefault();const x=current(),data=Object.fromEntries(new FormData(e.target)),ids=bulk?new Set(audPersonSelection):new Set([audPersonEditing]);
- try{const definition=audValidatePersonField(x,{label:data.label,scope:'general'}),value=String(data.value||'').trim();if(!value)throw Error('Indica un valor o estado.');const people=(x.audiencePeople||[]).filter(p=>ids.has(p.id)&&audDataFieldApplies(x,p,definition));if(!people.length)throw Error('El comportamiento no aplica a las personas seleccionadas.');const field=audEnsurePersonField(x,definition);for(const p of people){p.customFields ||= {};p.customFields[field.id]=value;p.updatedAt=new Date().toISOString();}save();audUIRender();const note=document.getElementById('aud-drawer-message');if(note)note.textContent=`${field.label} guardado en ${people.length} persona(s).`;}catch(err){alert(err.message);}
+ try{const definition=audValidatePersonField(x,{label:data.label,scope:'general'}),value=audCustomValue(audExistingField(x,definition)||definition,data.value);if(!value)throw Error('Indica un valor o estado.');const people=(x.audiencePeople||[]).filter(p=>ids.has(p.id)&&audDataFieldApplies(x,p,definition));if(!people.length)throw Error('El comportamiento no aplica a las personas seleccionadas.');const field=audEnsurePersonField(x,definition);for(const p of people){p.customFields ||= {};p.customFields[field.id]=value;p.updatedAt=new Date().toISOString();}save();audUIRender();const note=document.getElementById('aud-drawer-message');if(note)note.textContent=`${field.label} guardado en ${people.length} persona(s).`;}catch(err){alert(err.message);}
 }
 
 function audOpenPersonForm(id) {
@@ -397,7 +491,7 @@ function audApplicable(b,p){return !!b&&(b.scope!=='specific'||audPersonAudience
 function audAdoptionBehaviors(x,p=null){return (x.behaviors||[]).filter(b=>b.id&&(!p||audApplicable(b,p)));}
 function audCurrentBehavior(x){return (x.behaviors||[]).find(b=>b.id===audBehaviorId)||null;}
 function audInitPeopleUI(x){
- if(audUIInitiative!==x.id){audUIInitiative=x.id;audPersonFilters={audienceId:'',team:'',direction:'',search:''};audPersonSelection.clear();audPeoplePage=0;audPeopleExpanded=false;audPersonEditing=null;audDrawerMode='';audBehaviorId='';audDrawerBehaviorId='';audienceQuadrantFilter='';audDataFieldKey='';audFilterRows=[];audViewOptionsOpen=false;audGroupsOpen=false;}
+ if(audUIInitiative!==x.id){audUIInitiative=x.id;audPersonFilters={audienceId:'',team:'',direction:'',search:''};audPersonSelection.clear();audPeoplePage=0;audPeopleExpanded=false;audPersonEditing=null;audDrawerMode='';audBehaviorId='';audDrawerBehaviorId='';audienceQuadrantFilter='';audDataFieldKey='';audFilterRows=[];audViewOptionsOpen=false;audGroupsOpen=false;audColumnsOpen=false;}
  const validPeople=new Set((x.audiencePeople||[]).map(p=>p.id));for(const id of audPersonSelection)if(!validPeople.has(id))audPersonSelection.delete(id);
  const missing=(x.behaviors||[]).some(b=>!b.id);if(missing&&typeof ensureBehaviorIds==='function'){ensureBehaviorIds(x);save();}
  if(audBehaviorId&&audBehaviorId!==AUD_GENERAL_ADOPTION&&!audViewBehaviors(x).some(b=>b.id===audBehaviorId)){audBehaviorId='';audPersonFilters.adoptionState='';}
@@ -516,13 +610,13 @@ function audGroupSelectionTools(x){
 }
 function audPeoplePanel(x){
  const viewLabel=audPeopleViewLabel(x);
- return `<section class="panel aud-people-panel"><details ${audPeopleExpanded?'open':''} ontoggle="audPeopleExpanded=this.open"><summary class="secondary"><b>Personas asignadas a audiencias · ${(x.audiencePeople||[]).length}</b></summary><details class="aud-view-options" ${audViewOptionsOpen?'open':''}><summary onclick="audViewOptionsOpen=!this.parentElement.open">Ver en la tabla · ${safe(viewLabel)}</summary><div class="aud-viewbar"><label>Vista<select onchange="audChangePeopleView(this.value)">${[['adoption','Estados de adopción'],['position','Posicionamiento'],['authority','Capacidad de incidencia'],['data','Datos y estados']].map(([v,n])=>`<option value="${v}" ${v===audPeopleView?'selected':''}>${n}</option>`).join('')}</select></label>${audPeopleView==='adoption'?audBehaviorPicker(x):audPeopleView==='data'?audDataFieldPicker(x):''}</div></details>${audPersonFilterHTML(x)}<div id="aud-people-results">${audPeopleResultsHTML(x)}</div></details></section>${audDrawerHTML(x)}`;
+ return `<section class="panel aud-people-panel"><details ${audPeopleExpanded?'open':''} ontoggle="audPeopleExpanded=this.open"><summary class="secondary"><b>Personas asignadas a audiencias · ${(x.audiencePeople||[]).length}</b></summary><details class="aud-view-options" ${audViewOptionsOpen?'open':''}><summary onclick="audViewOptionsOpen=!this.parentElement.open">Ver en la tabla · ${safe(viewLabel)}</summary><div class="aud-viewbar"><label>Vista<select onchange="audChangePeopleView(this.value)">${[['adoption','Estados de adopción'],['position','Posicionamiento'],['authority','Capacidad de incidencia'],['data','Datos y estados']].map(([v,n])=>`<option value="${v}" ${v===audPeopleView?'selected':''}>${n}</option>`).join('')}</select></label>${audPeopleView==='adoption'?audBehaviorPicker(x):audPeopleView==='data'?audDataFieldPicker(x):''}</div></details>${audPersonFilterHTML(x)}${audColumnPanel(x)}<div id="aud-people-results">${audPeopleResultsHTML(x)}</div></details></section>${audDrawerHTML(x)}`;
 }
 function audOrgCell(p,property){const value=String(p[property]??'').trim();return value?safe(value):'<span class="muted" aria-label="Sin dato">—</span>';}
 function audPeopleResultsHTML(x){
  const rows=audPersonRows(x),pages=Math.max(1,Math.ceil(rows.length/30)),b=audCurrentBehavior(x);audPeoplePage=Math.min(audPeoplePage,pages-1);
- const viewLabel=audPeopleViewLabel(x);
- return `<div class="aud-list-toolbar"><span aria-live="polite">${rows.length} ${rows.length===1?'persona':'personas'} en este filtro</span><button type="button" class="secondary" ${rows.length?'':'disabled'} onclick="audSelectFiltered()">Seleccionar todas las del filtro</button></div><div id="aud-selection-tools">${audSelectionTools(x,rows)}</div><div class="aud-compact-table aud-people-table" role="region" aria-label="Tabla de personas asignadas, desplazable horizontalmente" tabindex="0"><table><thead><tr><th class="aud-check-cell"><span aria-label="Seleccionar">✓</span></th><th class="aud-name-cell">Persona</th><th class="aud-audience-cell">Audiencia</th><th class="aud-vp-cell">Vicepresidencia</th><th class="aud-dir-cell">Dirección</th><th class="aud-job-cell">Cargo</th><th class="aud-state-cell">${safe(viewLabel)}</th><th class="aud-action-cell">Ficha</th></tr></thead><tbody>${rows.slice(audPeoplePage*30,audPeoplePage*30+30).map(p=>`<tr><td class="aud-check-cell"><input type="checkbox" aria-label="Seleccionar ${safe(p.name||p.code)}" ${audPersonSelection.has(p.id)?'checked':''} onchange="audPersonToggle(${audArgs(p.id)},this.checked)"></td><td class="aud-name-cell"><button id="aud-person-${safe(p.id)}" type="button" class="aud-person-link" onclick="audPersonEdit(${audArgs(p.id)})">${safe(p.name||p.code)}</button>${p.name?`<small class="muted">${safe(p.code)}</small>`:''}</td><td>${safe(audPersonAudienceLabel(x,p))}${audGroups(x).filter(g=>audGroupMembers(x,g).some(m=>String(m.id)===String(p.id))).map(g=>`<small class="muted"> · ${safe(g.name)}</small>`).join('')}</td><td>${audOrgCell(p,'vicepresidency')}</td><td>${audOrgCell(p,'direction')}</td><td>${audOrgCell(p,'job')}</td><td>${audPeopleView==='adoption'?audPersonAdoptionCell(x,p,b):audPeopleView==='data'?audDataCell(x,p):safe(p[audPeopleView==='position'?'position':'authority']||'Sin clasificar')}</td><td class="aud-action-cell"><button type="button" class="secondary aud-ficha-button" aria-label="Ver ficha de ${safe(p.name||p.code)}" onclick="audPersonEdit(${audArgs(p.id)})">Ver ficha</button></td></tr>`).join('')||'<tr><td colspan="8">No hay personas en este filtro.</td></tr>'}</tbody></table></div><div class="aud-list-toolbar"><button class="secondary" ${audPeoplePage===0?'disabled':''} onclick="audPeoplePage--;audUIRender()">Anterior</button><span>${audPeoplePage+1} de ${pages}</span><button class="secondary" ${audPeoplePage>=pages-1?'disabled':''} onclick="audPeoplePage++;audUIRender()">Siguiente</button></div>${audPeopleView==='adoption'&&!b?`<p class="muted">${audBehaviorId===AUD_GENERAL_ADOPTION?'El estado transversal registra una valoración general de la persona. Puedes valorar sus comportamientos por separado.':'Abre la ficha para asignar un estado transversal o valorar cada comportamiento de su audiencia.'}</p>`:''}`;
+ const viewLabel=audPeopleViewLabel(x),extra=audVisibleColumns(x);
+ return `<div class="aud-list-toolbar"><span aria-live="polite">${rows.length} ${rows.length===1?'persona':'personas'} en este filtro</span><button type="button" class="secondary" ${rows.length?'':'disabled'} onclick="audSelectFiltered()">Seleccionar todas las del filtro</button></div><div id="aud-selection-tools">${audSelectionTools(x,rows)}</div><div class="aud-compact-table aud-people-table" role="region" aria-label="Tabla de personas asignadas, desplazable horizontalmente" tabindex="0"><table ${extra.length?'style="min-width:'+(1040+150*extra.length)+'px"':''}><thead><tr><th class="aud-check-cell"><span aria-label="Seleccionar">✓</span></th><th class="aud-name-cell">Persona</th><th class="aud-audience-cell">Audiencia</th><th class="aud-vp-cell">Vicepresidencia</th><th class="aud-dir-cell">Dirección</th><th class="aud-job-cell">Cargo</th><th class="aud-state-cell">${safe(viewLabel)}</th>${extra.map(f=>`<th class="aud-extra-cell">${safe(audDataFieldLabel(x,f))}</th>`).join('')}<th class="aud-action-cell">Ficha</th></tr></thead><tbody>${rows.slice(audPeoplePage*30,audPeoplePage*30+30).map(p=>`<tr><td class="aud-check-cell"><input type="checkbox" aria-label="Seleccionar ${safe(p.name||p.code)}" ${audPersonSelection.has(p.id)?'checked':''} onchange="audPersonToggle(${audArgs(p.id)},this.checked)"></td><td class="aud-name-cell"><button id="aud-person-${safe(p.id)}" type="button" class="aud-person-link" onclick="audPersonEdit(${audArgs(p.id)})">${safe(p.name||p.code)}</button>${p.name?`<small class="muted">${safe(p.code)}</small>`:''}</td><td>${safe(audPersonAudienceLabel(x,p))}${audGroups(x).filter(g=>audGroupMembers(x,g).some(m=>String(m.id)===String(p.id))).map(g=>`<small class="muted"> · ${safe(g.name)}</small>`).join('')}</td><td>${audOrgCell(p,'vicepresidency')}</td><td>${audOrgCell(p,'direction')}</td><td>${audOrgCell(p,'job')}</td><td>${audPeopleView==='adoption'?audPersonAdoptionCell(x,p,b):audPeopleView==='data'?audDataCell(x,p):safe(p[audPeopleView==='position'?'position':'authority']||'Sin clasificar')}</td>${extra.map(f=>`<td class="aud-extra-cell">${audColumnCell(x,p,f)}</td>`).join('')}<td class="aud-action-cell"><button type="button" class="secondary aud-ficha-button" aria-label="Ver ficha de ${safe(p.name||p.code)}" onclick="audPersonEdit(${audArgs(p.id)})">Ver ficha</button></td></tr>`).join('')||'<tr><td colspan="'+(8+extra.length)+'">No hay personas en este filtro.</td></tr>'}</tbody></table></div><div class="aud-list-toolbar"><button class="secondary" ${audPeoplePage===0?'disabled':''} onclick="audPeoplePage--;audUIRender()">Anterior</button><span>${audPeoplePage+1} de ${pages}</span><button class="secondary" ${audPeoplePage>=pages-1?'disabled':''} onclick="audPeoplePage++;audUIRender()">Siguiente</button></div>${audPeopleView==='adoption'&&!b?`<p class="muted">${audBehaviorId===AUD_GENERAL_ADOPTION?'El estado transversal registra una valoración general de la persona. Puedes valorar sus comportamientos por separado.':'Abre la ficha para asignar un estado transversal o valorar cada comportamiento de su audiencia.'}</p>`:''}`;
 }
 function audSelectionStats(x,rows=audPersonRows(x)){
  const selected=(x.audiencePeople||[]).filter(p=>audPersonSelection.has(p.id)),visible=new Set(rows.map(p=>p.id));

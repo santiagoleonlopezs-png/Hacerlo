@@ -294,6 +294,36 @@ async function exercise(){
  assert.equal(project.audienceGroupsV1.length,1);
  assert.equal(project.audienceGroupsV1[0].name,'Líderes interaudiencias');
  assert.equal(project.audienceGroupsV1[0].personIds.length,0);
+ // Crear una columna desde la tabla, diligenciarla y ocultarla sin borrar el dato.
+ w.audClearPeopleFilters();w.audChangePeopleView('adoption');
+ let columns=d.querySelector('.aud-column-panel');assert.ok(columns);
+ columns.open=true;let columnForm=columns.querySelector('form');columnForm.elements.label.value='Horas de práctica';
+ change(columnForm.elements.type,'number');submit(columnForm);
+ const hours=field('Horas de práctica');
+ assert.equal(hours.type,'number');assert.ok(project.audiencePersonVisibleColumnsV1.includes('custom:'+hours.id));
+ assert.match(d.querySelector('.aud-people-table thead').textContent,/Horas de práctica/);
+ const cell=d.querySelector('.aud-extra-cell .aud-column-cell-link');
+ assert.ok(cell);cell.click();assert.ok(d.querySelector('[data-aud-own-fields]').open);
+ edit=d.querySelector('form[onsubmit^="audSavePersonData"]');
+ assert.equal(edit.elements.namedItem(hours.id).type,'number');
+ edit.elements.namedItem(hours.id).value='12.5';submit(edit);
+ assert.equal(project.audiencePeople[0].customFields[hours.id],'12.5');
+ w.audCloseDrawer();
+ assert.match(d.querySelector('.aud-people-table tbody').textContent,/12.5/);
+ w.audAddDataFilter('custom:'+hours.id);w.audPersonFilter('custom:'+hours.id,token('12.5'));
+ assert.equal(people().length,1);w.audClearPeopleFilters();
+ w.audColumnToggle('custom:'+hours.id,false);
+ assert.doesNotMatch(d.querySelector('.aud-people-table thead').textContent,/Horas de práctica/);
+ assert.equal(project.audiencePeople[0].customFields[hours.id],'12.5');
+ // Lista de opciones opcionalmente solo en la ficha y reutilizable en la tabla.
+ columns=d.querySelector('.aud-column-panel');columnForm=columns.querySelector('form');
+ columnForm.elements.label.value='Sede';change(columnForm.elements.type,'choice');
+ assert.equal(columnForm.querySelector('[data-aud-choice-options]').hidden,false);
+ columnForm.elements.options.value='Norte\nSur';columnForm.elements.showColumn.checked=false;submit(columnForm);
+ const site=field('Sede');assert.equal(site.type,'choice');assert.equal(site.options.join(','),'Norte,Sur');
+ assert.ok(!project.audiencePersonVisibleColumnsV1.includes('custom:'+site.id));
+ w.audColumnToggle('custom:'+site.id,true);
+ assert.match(d.querySelector('.aud-people-table thead').textContent,/Sede/);
  assert.equal(errors.length,0,errors.map(e=>e?.message).join('\n'));
  assert.ok(snapshots.length>0);assert.ok(alerts.some(m=>/Personas importadas/.test(m)));
  dom.window.close();console.log('OK · Importación, alcance, filtros, edición individual/masiva, persistencia y aislamiento');

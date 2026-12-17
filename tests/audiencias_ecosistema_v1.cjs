@@ -198,3 +198,29 @@ assert.match(html,/id="aud-groups-panel"><details class="aud-group-details" open
 assert.match(html,/Grupos de audiencia · 0/);assert.match(html,/Interaudiencias · varias audiencias/);
 assert.ok(html.indexOf('id="aud-groups-panel"')<html.indexOf('class="panel aud-people-panel"'),'Grupos visible sin expandir la tabla de personas');
 console.log('Acceso a crear grupos visible desde la red, incluso con cero grupos.');
+
+// Columnas adicionales: la vista persiste y el dato vive en la misma ficha.
+ctx.audClearPeopleFilters();
+project.audiencePersonFields=[{id:'custom-hours',label:'Horas de práctica',scope:'general',type:'number'},{id:'custom-site',label:'Sede',scope:'general',type:'choice',options:['Norte','Sur']}];
+project.audiencePeople[0].customFields={'custom-hours':'12.5','custom-site':'Norte'};
+project.audiencePersonVisibleColumnsV1=['custom:custom-hours','custom:custom-site','person:job','missing'];
+assert.deepEqual(Array.from(ctx.audVisibleColumnKeys(project)),['custom:custom-hours','custom:custom-site']);
+assert.match(ctx.audColumnPanel(project),/Campos y columnas · 2 adicionales/);
+assert.match(ctx.audPeopleResultsHTML(project),/Horas de práctica/);
+assert.match(ctx.audPeopleResultsHTML(project),/Sede/);
+assert.match(ctx.audPeopleResultsHTML(project),/12\.5/);
+ctx.audColumnToggle('custom:custom-site',false);
+assert.deepEqual(Array.from(ctx.audVisibleColumnKeys(project)),['custom:custom-hours']);
+assert.equal(project.audiencePeople[0].customFields['custom-site'],'Norte','Ocultar conserva valores');
+assert.equal(ctx.audCustomValue(project.audiencePersonFields[0],'2,5'),'2.5');
+assert.throws(()=>ctx.audCustomValue(project.audiencePersonFields[0],'no número'),/número válido/);
+assert.equal(ctx.audCustomValue({label:'Fecha',type:'date'},'17/12/2026'),'2026-12-17');
+assert.throws(()=>ctx.audCustomValue({label:'Fecha',type:'date'},'2026-02-30'),/fecha válida/);
+assert.throws(()=>ctx.audCustomValue(project.audiencePersonFields[1],'Este'),/opciones definidas/);
+assert.equal(ctx.audCustomValue(project.audiencePersonFields[1],'norte'),'Norte');
+const file={headers:['c','a','h'],rows:[{c:'n',a:'Líderes',h:'2,5'},{c:'m',a:'Líderes',h:'inválido'}]};
+const mapping=['codigo','audiencia',{key:'custom:2',label:'Horas de práctica',scope:'general'}];
+const typedImport=ctx.audBuildPeopleImport(file,mapping,{},project);
+assert.equal(typedImport[0].customFields[0].value,'2.5');
+assert.match(typedImport[1].errors.join(' '),/número válido/);
+console.log('Columnas personalizadas: visibilidad persistente, tipos y validación de reimportaciones OK.');
