@@ -51,3 +51,13 @@
 .dd-step-extra>input,.dd-step-extra>textarea{display:block;width:100%;box-sizing:border-box;font-size:13px;padding:8px;margin:2px 0 7px;min-width:0}
 .dd-step-extra>textarea{resize:vertical}
 @media(max-width:600px){.dd-step-extras{margin-left:0}.dd-step-extra{flex-basis:100%}.dd-step-extra>summary{min-height:34px}.dd-instruction-step{padding:7px 9px}}
+
+/* Duplicación de sesiones: solo nombre, destino y fechas. */
+.dd-learning-copy-form{max-width:660px;min-width:0;padding:10px 0 2px}
+.dd-learning-copy-form>strong{font-size:13px;font-weight:500}
+.dd-copy-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dd-copy-error:empty,.dd-learning-copy-form [data-dd-pair-hint]:empty{display:none}
+.dd-copy-error{font-size:12px;color:var(--hp-danger,#e97c7f);margin:8px 0}
+.dd-learning-actions>li>.dd-button-row{flex-shrink:1}
+.dd-learning-actions>li>.dd-button-row button{white-space:normal}
+@media(max-width:600px){.dd-copy-dates{grid-template-columns:1fr}}

@@ -169,3 +169,27 @@ assert.equal(ga.activationSequence[0].audienceGroupIds.join(','),'g2');
 assert.match(context.ivActionMeta(gx,ga),/Grupo: Líderes transversales/);
 assert.throws(()=>context.ddMakeRecord(gx,'learning',{audienceGroupIds:['missing'],behaviorId:'b2'}),/grupos/);
 console.log('Grupos intra e interaudiencias: membresía, selección múltiple, malla y alcance seguro OK.');
+
+// Duplicar una sesión reutiliza el diseño únicamente cuando coincide el destino.
+const origin=context.ddBuildAction(gx,'learning',gl,{name:'Entrenamiento',learningTopic:'Tema',owner:'Equipo',start:'2026-12-21',end:'2026-12-21',format:'Taller',measurement:'Caso resuelto',instructionalDesignV1:{objective:'Aplicar',steps:[{title:'Caso',minutes:20,activity:'Practicar',resources:'Guía'}]}});
+Object.assign(origin,{status:'Completada',activationSequence:[{id:'old',status:'completed'}],results:{score:88}});
+gx.actions.push(origin);
+context.lcUpdatePlacement(gx,context.lcRef(gl,'Tema'),{moment:4});
+const initial=JSON.stringify(gx);
+const copy=context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2'],start:'2026-12-22',end:'2026-12-22'});
+assert.equal(copy.newRecord,true);assert.equal(copy.action.name,origin.name);assert.notEqual(copy.action.id,origin.id);
+assert.equal(copy.action.audienceGroupIds.join(','),'g2');assert.equal(copy.action.audienceIds.join(','),'a1,a2');assert.equal(copy.action.behaviorIds.join(','),'b2');
+assert.equal(copy.moment,4);assert.equal(copy.action.status,'Pendiente');assert.equal(copy.action.start,'2026-12-22');assert.equal(copy.action.end,'2026-12-22');
+assert.equal(copy.action.activationSequence,undefined);assert.equal(copy.action.results,undefined);
+assert.equal(copy.action.learningDesign.format,'Taller');assert.equal(copy.action.measurement,'Caso resuelto');assert.equal(copy.action.owner,'Equipo');
+assert.equal(JSON.stringify(copy.action.learningDesign.instructionalDesignV1),JSON.stringify(origin.learningDesign.instructionalDesignV1));
+copy.action.learningDesign.instructionalDesignV1.steps[0].activity='Otra práctica';assert.equal(origin.learningDesign.instructionalDesignV1.steps[0].activity,'Practicar');
+assert.equal(JSON.stringify(gx),initial,'Preparar la copia no muta ninguna iniciativa');
+gx.learningDesignV1.push(copy.record);context.lcUpdatePlacement(gx,context.lcRef(copy.record,'Tema'),{moment:copy.moment});gx.actions.push(copy.action);
+assert.equal(context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2']}).record.id,copy.record.id,'Mismo destino, tema y momento: reutilizar diseño');
+assert.equal(context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g2','g1']}).record.id,gl.id,'Mismo destino original');
+assert.equal(context.lcModel(gx,'group').nodes.find(n=>n.moment===4&&n.title==='Tema').refs.length,2);
+const other=context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceIds:['a2']});assert.equal(other.action.audienceIds.join(','),'a2');assert.equal(other.action.audienceGroupIds,undefined);
+assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceGroupIds:['g-missing']}),/audiencia o grupo/);
+assert.throws(()=>context.ddPrepareLearningCopy(gx,origin,{name:origin.name,audienceIds:['a2'],start:'2026-12-23',end:'2026-12-22'}),/fechas/);
+console.log('Duplicar actividad: audiencia/grupos, momento, fecha, copia independiente, estado limpio y reutilización OK.');

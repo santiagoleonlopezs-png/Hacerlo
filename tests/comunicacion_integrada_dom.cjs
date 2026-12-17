@@ -103,6 +103,22 @@ async function checkDrafts(){
  assert.equal(x.actions[2].learningDesign.instructionalDesignV1.objective,'Objetivo completado desde Implementación');
  assert.equal(x.actions[2].learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
  assert.equal(x.actions[2].instructionObjective,undefined,'No persiste campos de formulario duplicados');
+ // Duplicar el diseño a otro grupo desde la misma lista, sin volver a diligenciarlo.
+ x.audienceGroupsV1=[{id:'grupo-copia',name:'Grupo abastecimiento',audienceId:'a2',personIds:[]}];
+ const oldAction=JSON.stringify(x.actions[2]);
+ w.ddEdit('learning',0);
+ const rowToCopy=Array.from(q('#dd-editor .dd-design-linked-actions').querySelectorAll('.dd-learning-actions li')).find(li=>li.textContent.includes('Sesión de líderes'));
+ rowToCopy.querySelector('button[onclick^="ddOpenLearningCopy"]').click();
+ const copyForm=q('.dd-learning-copy-form');assert.ok(copyForm);assert.equal(copyForm.elements.name.value,'Sesión de líderes');assert.equal(copyForm.elements.start.value,'');
+ assert.equal(copyForm.querySelector('[data-dd-steps]'),null,'No se debe digitar otra vez el diseño');
+ copyForm.querySelector('.dd-audience-picker').open=true;
+ copyForm.querySelector('[name="audienceGroupIds"][value="grupo-copia"]').click();
+ copyForm.elements.start.value='2026-12-23';copyForm.elements.end.value='2026-12-23';submit(copyForm);
+ assert.equal(x.actions.length,6);const copy=x.actions[5];assert.equal(copy.name,'Sesión de líderes');assert.notEqual(copy.id,actionId);
+ assert.equal(copy.audienceGroupIds.join(','),'grupo-copia');assert.equal(copy.audienceIds.join(','),'a2');
+ assert.equal(copy.start,'2026-12-23');assert.equal(copy.status,'Pendiente');assert.equal(JSON.stringify(x.actions[2]),oldAction);
+ assert.equal(JSON.stringify(copy.learningDesign.instructionalDesignV1),JSON.stringify(x.actions[2].learningDesign.instructionalDesignV1));
+ assert.equal(w.lcModel(x,'group').routes[0].id,'grupo-copia');
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});

@@ -227,7 +227,7 @@ function ddLearningActionForm(x,r,index,topicFilter=null,defaults={},action=null
 function ddLearningEditKey(action,index,topic){return JSON.stringify([ddId(action?.id)||String(index),topic??null]);}
 function ddOpenLearningAction(index,topicFilter){
  const x=current(),a=x?.actions?.[index];if(a?.designOrigin?.kind!=='learning')return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
- const s=ddState(x,'learning');s.learningEditKey=ddLearningEditKey(a,index,topicFilter);s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null&&s.edit!==ddId(a.designOrigin.id);
+ const s=ddState(x,'learning');s.learningEditKey=ddLearningEditKey(a,index,topicFilter);s.learningCopyKey=null;s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null&&s.edit!==ddId(a.designOrigin.id);
  if(topicFilter!==null&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef({id:a.designOrigin.id},topicFilter);
  render();const editor=document.querySelector?.('.dd-learning-action-editor');editor?.scrollIntoView?.({block:'nearest',behavior:'smooth'});editor?.querySelector('.dd-learning-action-optional>summary')?.focus({preventScroll:true});
 }
@@ -250,10 +250,66 @@ function ddSaveLearningAction(e,index){
   Object.assign(action,{name,start,end,owner:ddClean(fields.owner,120),...details});const s=ddState(x,'learning');s.learningEditKey=null;s.openId=ddId(r.id);s.legacyOpen=!!form.closest?.('.lc-legacy');s.actionNotice='Actividad de aprendizaje actualizada.';save();render();
  }catch(err){alert(err.message);}
 }
+// Reutilizar una sesión sin copiar su ejecución ni modificar la acción original.
+function ddLearningCopyForm(x,action,index){
+ const source=ddRecords(x,'learning').find(r=>ddId(r.id)===ddId(action.designOrigin?.id));
+ const scope=ddGroupIds(action).length||ddAudienceIds(action).length?action:source;
+ const behaviors=ddBehaviorIds(action).length?ddBehaviorIds(action):ddBehaviorIds(source);
+ return '<form class="dd-learning-copy-form" onsubmit="ddCopyLearningAction(event,'+index+')"><strong>Duplicar actividad de aprendizaje</strong><input type="hidden" name="copySource" value="'+safe(action.id??'')+'">'+
+ '<label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(action.name||'')+'"></label>'+ddAudiencePicker(x,scope||{})+
+ behaviors.map(id=>'<input type="hidden" name="behaviorIds" value="'+safe(id)+'">').join('')+'<p class="dd-note" data-dd-pair-hint>'+safe(ddPairHint(x,ddRecordAudienceIds(x,scope||{}),behaviors))+'</p><div class="dd-fields dd-copy-dates"><label>Inicio<input name="start" type="date"></label><label>Fin<input name="end" type="date"></label></div><p class="dd-copy-error" role="status"></p><div class="dd-button-row"><button type="submit" class="primary">Crear copia</button><button type="button" class="secondary" onclick="ddCancelLearningCopy()">Cancelar</button></div></form>';
+}
+function ddOpenLearningCopy(index,topicFilter){
+ const x=current(),a=x?.actions?.[index];if(a?.designOrigin?.kind!=='learning')return;
+ if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ const s=ddState(x,'learning');s.learningCopyKey=ddLearningEditKey(a,index,topicFilter);s.learningEditKey=null;s.openId=ddId(a.designOrigin.id);s.legacyOpen=topicFilter===null&&s.edit!==ddId(a.designOrigin.id);
+ if(topicFilter!==null&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef({id:a.designOrigin.id},topicFilter);
+ render();const editor=document.querySelector?.('.dd-learning-copy-form');editor?.scrollIntoView?.({block:'nearest',behavior:'smooth'});editor?.querySelector('[name="name"]')?.focus({preventScroll:true});
+}
+function ddCancelLearningCopy(){if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;ddState(current(),'learning').learningCopyKey=null;render();}
+function ddCopySameIds(a,b){return JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());}
+function ddPrepareLearningCopy(x,source,fields){
+ const original=source?.designOrigin?.kind==='learning'&&ddRecords(x,'learning').find(r=>ddId(r.id)===ddId(source.designOrigin.id));
+ if(!original)throw Error('El diseño original ya no está disponible.');
+ const behaviorIds=ddBehaviorIds(source).length?ddBehaviorIds(source):ddBehaviorIds(original),groupIds=ddGroupIds(fields),audienceIds=ddRecordAudienceIds(x,fields);
+ const scope={audienceIds,audienceGroupIds:groupIds,behaviorIds};
+ if(!ddScopeValid(x,scope))throw Error('Selecciona una audiencia o grupo disponible para la copia.');
+ const old=source.learningDesign||{},topic=ddClean(old.topic,180),gap=ddClean(old.gap??original.gap,600),guide=ddLearningGuide(x,original,topic);
+ const placement=topic&&typeof lcPlace==='function'&&typeof lcRef==='function'?lcPlace(x,lcRef(original,topic)):{};
+ const moment=topic&&typeof lcNumber==='function'?lcNumber(placement.moment,Math.max(1,ddRows(original.topics).indexOf(topic)+1)):1;
+ const sameScope=r=>ddCopySameIds(ddGroupIds(r),groupIds)&&ddCopySameIds(ddRecordAudienceIds(x,r),audienceIds)&&ddCopySameIds(ddBehaviorIds(r),behaviorIds);
+ const hasTopic=r=>!topic||ddRows(r.topics).includes(topic);
+ const sameMoment=r=>!topic||typeof lcPlace!=='function'||typeof lcNumber!=='function'||lcNumber(lcPlace(x,lcRef(r,topic)).moment,Math.max(1,ddRows(r.topics).indexOf(topic)+1))===moment;
+ const reusable=[original,...ddRecords(x,'learning').filter(r=>r!==original)].find(r=>sameScope(r)&&hasTopic(r)&&sameMoment(r)&&ddClean(r.gap,600)===gap);
+ const record=reusable||ddMakeRecord(x,'learning',{...scope,gap,topics:topic});
+ const action=ddBuildAction(x,'learning',record,{name:fields.name,owner:source.owner,start:fields.start,end:fields.end,learningTopic:topic,format:old.format??guide.method,measurement:source.measurement??guide.evidence,instructionalDesignV1:ddInstructionPlan(old.instructionalDesignV1??guide.instructionalDesignV1??{})});
+ action.learningDesign.gap=gap;
+ if(source.hypothesis)action.hypothesis=source.hypothesis;
+ return {record,action,newRecord:!reusable,topic,moment,separate:!!placement.separate};
+}
+function ddCopyLearningAction(e,index){
+ e.preventDefault();const form=e.target,x=current(),source=x?.actions?.[index],error=form.querySelector('.dd-copy-error');
+ try{
+  if(!source||ddId(source.id)!==form.elements.namedItem('copySource')?.value)throw Error('La acción original cambió. Vuelve a seleccionar la acción.');
+  const copy=ddPrepareLearningCopy(x,source,{name:form.elements.namedItem('name').value,start:form.elements.namedItem('start').value,end:form.elements.namedItem('end').value,audienceIds:ddFormAudiences(form),audienceGroupIds:ddFormGroupIds(form)});
+  if(!ddOtherFormsOK(form))return;
+  if(copy.newRecord){
+   x[DD_CONFIG.learning.key]=[...ddRecords(x,'learning'),copy.record];
+   if(copy.topic&&typeof lcUpdatePlacement==='function')lcUpdatePlacement(x,lcRef(copy.record,copy.topic),{moment:copy.moment,...(copy.separate?{separate:true}:{})});
+  }
+  x.actions=x.actions||[];x.actions.push(copy.action);
+  if(copy.topic&&typeof lcState==='function'&&typeof lcRef==='function'){
+   const ls=lcState(x);if(ls.view==='group'&&!ddGroupIds(copy.record).length)ls.view='audience';
+   Object.assign(ls,{node:lcRef(copy.record,copy.topic),openSourceRef:lcRef(copy.record,copy.topic),route:null,moment:null});
+  }
+  Object.assign(ddState(x,'learning'),{edit:null,editor:false,openId:ddId(copy.record.id),learningEditKey:null,learningCopyKey:null,legacyOpen:!copy.topic,actionNotice:'Copia creada. El diseño instruccional original se conserva.'});
+  save();render();
+ }catch(err){if(error)error.textContent=err.message;else alert(err.message);}
+}
 function ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid){
  const s=ddState(x,'learning');
  return '<div class="dd-actions"><div class="dd-heading"><h3>Acciones en el plan de cambio</h3><span>'+linked.length+' '+(linked.length===1?'acción':'acciones')+'</span></div>'+
- (linked.length?'<ul class="dd-action-list dd-learning-actions">'+linked.map(({action:a,index:i})=>{const editing=s.learningEditKey===ddLearningEditKey(a,i,topicFilter),summary=ddInstructionSummary(a.learningDesign?.instructionalDesignV1);return '<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.status||'Pendiente')+(topicFilter===null?' · '+safe(a.learningDesign?.topic||'Sin tema'):'')+(a.start?' · '+safe(a.start):'')+(summary?' · '+safe(summary):'')+'</small></div><div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenLearningAction('+i+','+safe(JSON.stringify(topicFilter))+')">Editar diseño instruccional</button><button type="button" class="secondary" onclick="ddOpenAction('+i+')">Ver acción ↗</button></div>'+(editing?'<div class="dd-learning-action-editor">'+ddLearningActionForm(x,r,index,topicFilter,defaults,a,i)+'</div>':'')+'</li>';}).join('')+'</ul>':'')+
+ (linked.length?'<ul class="dd-action-list dd-learning-actions">'+linked.map(({action:a,index:i})=>{const key=ddLearningEditKey(a,i,topicFilter),editing=s.learningEditKey===key,copying=s.learningCopyKey===key,summary=ddInstructionSummary(a.learningDesign?.instructionalDesignV1);return '<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.status||'Pendiente')+(topicFilter===null?' · '+safe(a.learningDesign?.topic||'Sin tema'):'')+(a.start?' · '+safe(a.start):'')+(summary?' · '+safe(summary):'')+'</small></div><div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenLearningAction('+i+','+safe(JSON.stringify(topicFilter))+')">Editar diseño instruccional</button><button type="button" class="secondary dd-copy-button" onclick="ddOpenLearningCopy('+i+','+safe(JSON.stringify(topicFilter))+')">Duplicar</button><button type="button" class="secondary" onclick="ddOpenAction('+i+')">Ver acción ↗</button></div>'+(editing?'<div class="dd-learning-action-editor">'+ddLearningActionForm(x,r,index,topicFilter,defaults,a,i)+'</div>':'')+(copying?'<div class="dd-learning-action-editor">'+ddLearningCopyForm(x,a,i)+'</div>':'')+'</li>';}).join('')+'</ul>':'')+
  (valid?'<details class="dd-action-fold" '+(!linked.length?'open':'')+'><summary>＋ Crear actividad de aprendizaje</summary>'+ddLearningActionForm(x,r,index,topicFilter,defaults)+'</details>':'<p class="notice">Actualiza el diseño antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
 }
 function ddActionUI(x,kind,r,index,topicFilter=null,defaults={}){
@@ -286,9 +342,9 @@ function ddDesignPage(x,kind){
 }
 function ddEdit(kind,index){
  const x=current(),r=ddRecords(x,kind)[index];if(!r)return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
- const s=ddState(x,kind);Object.assign(s,{edit:ddId(r.id),editor:true,openId:ddId(r.id),learningEditKey:null});render();document.getElementById('dd-editor')?.scrollIntoView({block:'start',behavior:'smooth'});
+ const s=ddState(x,kind);Object.assign(s,{edit:ddId(r.id),editor:true,openId:ddId(r.id),learningEditKey:null,learningCopyKey:null});render();document.getElementById('dd-editor')?.scrollIntoView({block:'start',behavior:'smooth'});
 }
-function ddCancelEdit(kind){if(ddDraftFor(current(),ddUI.edit)){if(!confirm('¿Cancelar la edición y descartar sus propuestas?'))return;ddDrafts.delete(ddDraftKey(current(),ddUI.edit));}if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;const s=ddState(current(),kind);s.edit=null;s.editor=false;if(kind==='learning')s.learningEditKey=null;render();}
+function ddCancelEdit(kind){if(ddDraftFor(current(),ddUI.edit)){if(!confirm('¿Cancelar la edición y descartar sus propuestas?'))return;ddDrafts.delete(ddDraftKey(current(),ddUI.edit));}if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;const s=ddState(current(),kind);s.edit=null;s.editor=false;if(kind==='learning'){s.learningEditKey=null;s.learningCopyKey=null;}render();}
 function ddClean(v,max){return String(v??'').trim().slice(0,max);}
 function ddMakeRecord(x,kind,values,existing=null){
  const groupIds=ddGroupIds(values),aud=ddRecordAudienceIds(x,values),beh=ddBehaviorIds(values);
@@ -316,7 +372,7 @@ function ddSave(e,kind){
   const record=ddMakeRecord(x,kind,ddFormValues(form),old);if(!ddOtherFormsOK(form))return;
   ddDrafts.delete(ddDraftKey(x,s.edit));
   if(old)Object.assign(old,record);else{x[DD_CONFIG[kind].key]=[...records,record];}
-  Object.assign(s,{edit:null,editor:false,openId:ddId(record.id),actionNotice:'',learningEditKey:null});save();render();
+  Object.assign(s,{edit:null,editor:false,openId:ddId(record.id),actionNotice:'',learningEditKey:null,learningCopyKey:null});save();render();
  }catch(err){alert(err.message)}
 }
 function ddBuildAction(x,kind,r,fields){
@@ -341,7 +397,7 @@ function ddBuildAction(x,kind,r,fields){
 }
 function ddCreateAction(e,kind,index){
  e.preventDefault();const x=current(),r=ddRecords(x,kind)[index];if(!r)return alert('El diseño ya no está disponible.');
- try{const action=ddBuildAction(x,kind,r,kind==='learning'?ddLearningValues(e.target):Object.fromEntries(new FormData(e.target)));if(!ddOtherFormsOK(e.target))return;x.actions=x.actions||[];x.actions.push(action);if(kind==='learning'&&action.learningDesign?.topic&&!e.target.closest?.('.lc-legacy')&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef(r,action.learningDesign.topic);Object.assign(ddState(x,kind),{openId:ddId(r.id),learningEditKey:null,legacyOpen:kind==='learning'&&!!e.target.closest?.('.lc-legacy'),actionNotice:kind==='communication'?'Comunicado incorporado a Entendimiento y disponible en Activación.':'Actividad de aprendizaje agregada.'});save();render();}
+ try{const action=ddBuildAction(x,kind,r,kind==='learning'?ddLearningValues(e.target):Object.fromEntries(new FormData(e.target)));if(!ddOtherFormsOK(e.target))return;x.actions=x.actions||[];x.actions.push(action);if(kind==='learning'&&action.learningDesign?.topic&&!e.target.closest?.('.lc-legacy')&&typeof lcState==='function'&&typeof lcRef==='function')lcState(x).openSourceRef=lcRef(r,action.learningDesign.topic);Object.assign(ddState(x,kind),{openId:ddId(r.id),learningEditKey:null,learningCopyKey:null,legacyOpen:kind==='learning'&&!!e.target.closest?.('.lc-legacy'),actionNotice:kind==='communication'?'Comunicado incorporado a Entendimiento y disponible en Activación.':'Actividad de aprendizaje agregada.'});save();render();}
  catch(err){alert(err.message)}
 }
 function ddOpenAction(index){const x=current();if(x&&x.actions?.[index]&&typeof atOpen==='function')atOpen(ddId(x.id),index);}
