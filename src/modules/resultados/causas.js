@@ -26,7 +26,7 @@ function diagCausesInit(x){
  return x.diagnosisPossibleCauses;
 }
 function diagCausePattern(id){return DIAG_CAUSE_PATTERNS.find(p=>p[0]===id)}
-function diagCauseBehavior(x,id){return (x.behaviors||[]).find((b,i)=>String(b.id||'index:'+i)===String(id))}
+function diagCauseBehavior(x,id){if(id==='__transversal__')return {id,name:'Transversal'};return (x.behaviors||[]).find((b,i)=>String(b.id||'index:'+i)===String(id))}
 function diagCauseOpt(rows,selected){return rows.map(([val,label])=>'<option value="'+diagEsc(val)+'"'+(String(val)===String(selected)?' selected':'')+'>'+diagEsc(label)+'</option>').join('')}
 function diagCauseData(form){let z=Object.fromEntries(new FormData(form));return {behaviorId:String(z.behaviorId||''),factorKey:String(z.factorKey||''),patternId:String(z.patternId||''),relation:String(z.relation||'influir'),findingId:String(z.findingId||''),statement:String(z.statement||'').trim(),status:String(z.status||'Por comprobar'),validationMethod:String(z.validationMethod||''),validationNote:String(z.validationNote||'').trim().slice(0,1800),application:String(z.application||'').trim().slice(0,1200)}}
 function diagCauseSuggested(x,z){
@@ -134,7 +134,7 @@ function diagCausesPanel(x){
  const causes=diagCausesInit(x),editing=causes.find(c=>String(c.id)===String(diagCauseEditId));
  const opened=diagCauseFormOpen,prefill=diagBuilderInit(x);
  const values=editing||{behaviorId:prefill.behaviorId,factorKey:prefill.factorKey,patternId:'',relation:prefill.relation,findingId:'',status:'Por comprobar',application:'',validationMethod:'',validationNote:''};
- const behaviors=(x.behaviors||[]).map((b,i)=>[String(b.id||'index:'+i),b.name||'Comportamiento sin nombre']);
+ const behaviors=(x.behaviors||[]).map((b,i)=>[String(b.id||'index:'+i),b.name||'Comportamiento sin nombre']);if(behaviors.length)behaviors.unshift(['__transversal__','Transversal']);
  const factors=Object.entries(x.behaviorDiagnosis||{}).filter(([key,v])=>v).map(([key,v])=>[key,v.factor+' · '+(v.role||'Por explorar')]);
  const finding=(x.diagnosisFindings||[]).find(f=>String(f.id)===String(values.findingId));
  const bias=diagCausePattern(values.patternId),historic=(x.diagnosisHypotheses||[]).filter(h=>h.kind!=='guided-primary');

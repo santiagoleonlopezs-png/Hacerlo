@@ -90,3 +90,20 @@ assert.match(app,/\{title:'Diseño',step:1,items:\[\['Gestión de audiencias','�
 assert.match(app,/page==='Diseño comunicacional'/);assert.match(app,/page==='Diseño del aprendizaje'/);
 assert.match(html,/disenos-activacion\.js/);assert.match(html,/filtros-intervenciones\.js/);
 console.log('Diseños de activación OK: vínculos, borradores sin envío, fuente única, filtros y agrupaciones.');
+const z={id:42,audiences:[{id:'a1',name:'Equipo'}],behaviors:[],actions:[]};
+const tr='__transversal__';
+assert.match(context.ddBehaviorOptions(z,'a1',tr),/Transversal/);
+const broad=context.ddMakeRecord(z,'communication',{...comm,behaviorId:tr});
+const training=context.ddMakeRecord(z,'learning',{behaviorId:tr,audienceId:'a1',topics:'Cambio'});
+assert.equal(training.behaviorId,tr);
+z.actions.push(context.ddBuildAction(z,'communication',broad,form),{name:'Sin asociación'});
+assert.equal(z.behaviors.length,0);
+z.behaviors.push({id:'new',name:'Nuevo'});
+for(const filter of [tr,'new','__unassigned__']){
+ context.ivState(z).behavior=filter;
+ assert.equal(context.ivRows(z).length,1);
+ assert.equal(context.ivRows(z)[0].index,filter==='__unassigned__'?1:0);
+ assert.equal(context.ivGroup(z,'behavior').flatMap(g=>g.rows).length,1);
+}
+assert.equal(context.ivRows(x).length,4);
+console.log('Transversal OK: comportamientos futuros, sin duplicación, sin vincular e iniciativas separadas.');

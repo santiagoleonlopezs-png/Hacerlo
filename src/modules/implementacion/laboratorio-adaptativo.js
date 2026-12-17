@@ -25,7 +25,7 @@ function renderAdaptiveLabPanel(x){
  if(s.mode==='design'){
   body=`<p class="hla-muted">Crea una situación ficticia para practicar un comportamiento de esta iniciativa.</p>
    ${list.length?'<div class="hla-saved"><h3>Simulaciones guardadas</h3>'+list.map((r,i)=>`<button type="button" class="secondary" onclick="labAdaptiveLoad(${i})" ${disabled}>${safe(r.scenario.title)}</button>`).join('')+'</div>':''}
-   <div class="hla-fields"><label>Comportamiento objetivo<select id="hla-behavior" onchange="labAdaptiveSelection()" ${disabled}>${labAdaptiveOptions(x.behaviors,s.behavior,'Selecciona un comportamiento')}</select></label>
+   <div class="hla-fields"><label>Comportamiento objetivo<select id="hla-behavior" onchange="labAdaptiveSelection()" ${disabled}>${labAdaptiveOptions([{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])],s.behavior,'Selecciona un comportamiento')}</select></label>
    <label>Audiencia<select id="hla-audience" onchange="labAdaptiveSelection()" ${disabled}>${labAdaptiveOptions(x.audiences,s.audience,'Selecciona una audiencia')}</select></label>
    <label>Dificultad<select id="hla-difficulty" onchange="labAdaptiveSelection()" ${disabled}>${['inicial','media','alta'].map(v=>`<option value="${v}" ${s.difficulty===v?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label></div>
    <p class="hla-note">La IA utiliza los datos metodológicos seleccionados y algunos hallazgos generales. Revisa que no contengan datos personales o confidenciales. El caso generado no representa a una persona real.</p>

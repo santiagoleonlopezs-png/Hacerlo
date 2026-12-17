@@ -19,6 +19,9 @@ def rows(value):
 def context_for(state, behavior_id, audience_id):
     behavior = next((b for b in rows(state.get("behaviors")) if str(b.get("id")) == behavior_id), None)
     audience = next((a for a in rows(state.get("audiences")) if str(a.get("id")) == audience_id), None)
+    if behavior_id == "__transversal__":
+        names = [compact(b.get("name") or b.get("behavior"), 140) for b in (state.get("behaviors") or []) if isinstance(b, dict)]
+        behavior = {"name": "Transversal. Movilizar todos los comportamientos de esta iniciativa. " + " / ".join(names)}
     if behavior is None or audience is None:
         raise ValueError("Selecciona un comportamiento y una audiencia de esta iniciativa.")
     factors = state.get("behaviorDiagnosis") or {}
@@ -33,7 +36,7 @@ def context_for(state, behavior_id, audience_id):
         "hallazgos_generales": [compact(f.get("text") or f.get("title"), 240)
                                 for f in rows(state.get("diagnosisFindings"))[:5]],
         "intervenciones": [compact(a.get("name") or a.get("title"), 140)
-                           for a in rows(state.get("actions")) if str(a.get("behaviorId")) == behavior_id or
+                           for a in rows(state.get("actions")) if behavior_id == "__transversal__" or "__transversal__" in (a.get("behaviorIds") or []) or str(a.get("behaviorId")) == behavior_id or
                            behavior_id in [str(i) for i in (a.get("behaviorIds") or [])]][:5],
         "tecnicas_disponibles": TECHNIQUES,
     }

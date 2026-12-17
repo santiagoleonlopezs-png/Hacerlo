@@ -213,7 +213,7 @@ function diagSaveHypothesis(e){e.preventDefault();let x=current();diagInit(x);le
 function diagEsc(v){return safe(v||'')}
 function diagTabButton(key,label,active=diagTab){return `<button type="button" class="secondary ${active===key?'active':''}" ${active===key?'aria-current="page"':''} onclick="diagSwitch('${key}')">${label}</button>`}
 function diagModuleMenu(active=diagTab){return `<section class="panel diag-module-menu"><nav class="diag-tabs hcx-section-tabs" aria-label="Componentes de Diagnóstico"><button type="button" class="secondary ${active==='encuestas'?'active':''}" ${active==='encuestas'?'aria-current="page"':''} onclick="go('Encuestas y experiencias')">📋 Encuestas y experiencias</button>${diagTabButton('conductual','🧠 Diagnóstico conductual',active)}${diagTabButton('hallazgos','🔎 Hallazgos y micronarrativas',active)}${diagTabButton('visual','📊 Tablero integrado',active)}</nav></section>`}
-function diagBehaviorOptions(x,selected=[]){return x.behaviors.length?`<div class="diag-linklist">${x.behaviors.map((b,i)=>`<label><input type="checkbox" name="behavior" value="${i}" ${selected.includes(String(i))?'checked':''}>${diagEsc(b.name)}</label>`).join('')}</div>`:'<p class="diag-hint">Los comportamientos se recuperan de Diseño cuando estén disponibles.</p>'}
+function diagBehaviorOptions(x,selected=[]){return x.behaviors.length?`<div class="diag-linklist"><label><input type="checkbox" name="behavior" value="__transversal__" onchange="behaviorScopeToggle(this)" ${selected.includes("__transversal__")?"checked":""}>Transversal</label>${x.behaviors.map((b,i)=>`<label><input type="checkbox" name="behavior" onchange="behaviorScopeToggle(this)" value="${i}" ${selected.includes(String(i))?'checked':''}>${diagEsc(b.name)}</label>`).join('')}</div>`:'<p class="diag-hint">Los comportamientos se recuperan de Diseño cuando estén disponibles.</p>'}
 function diagFactorOptions(x,selected=[]){let list=Object.entries(x.behaviorDiagnosis).filter(([k,v])=>v);return list.length?`<div class="diag-linklist">${list.map(([k,v])=>`<label><input type="checkbox" name="factorLink" value="${diagEsc(k)}" ${selected.includes(k)?'checked':''}>${diagEsc(v.factor)}</label>`).join('')}</div>`:'<p class="diag-hint">Puedes registrar hallazgos sin seleccionar factores conductuales.</p>'}
 function diagConductual(x){
  if(diagFactorCatalogInitiative!==String(x.id)){diagFactorCatalogInitiative=String(x.id);diagFactorCatalogExpanded=null;diagSelectedFactorsExpanded=false}
@@ -299,7 +299,7 @@ function diagEvidenciasDonut(findings){
 }
 
 let diagBuilderState=null;
-function diagBuilderBehavior(x,ref){return (x.behaviors||[]).find((b,i)=>String(b.id||'index:'+i)===String(ref))}
+function diagBuilderBehavior(x,ref){if(ref==='__transversal__')return {id:ref,name:'todos los comportamientos de la iniciativa'};return (x.behaviors||[]).find((b,i)=>String(b.id||'index:'+i)===String(ref))}
 function diagBuilderDefaultRelation(role){return role==='Barrera'?'dificultar':role==='Facilitador'?'facilitar':'influir'}
 function diagBuilderInit(x){
  if(diagBuilderState&&diagBuilderState.initiativeId===String(x.id))return diagBuilderState;
@@ -375,7 +375,7 @@ function diagBuilderSave(e){
 function diagRelationsCompact(x){
  const findings=x.diagnosisFindings||[],d=diagBuilderInit(x);
  const factors=Object.entries(x.behaviorDiagnosis||{}).filter(([k,v])=>v).map(([key,v])=>({key,name:v.factor,role:v.role,kind:'factor',related:findings.filter(f=>(f.factors||[]).includes(key))}));
- const behaviors=(x.behaviors||[]).map((b,i)=>({key:String(b.id||'index:'+i),name:b.name,role:'',kind:'behavior',related:findings.filter(f=>(f.behaviors||[]).some(ref=>String(ref)===String(i)||String(ref)===String(b.id)))}));
+ const behaviors=(x.behaviors||[]).map((b,i)=>({key:String(b.id||'index:'+i),name:b.name,role:'',kind:'behavior',related:findings.filter(f=>(f.behaviors||[]).some(ref=>ref==='__transversal__'||String(ref)===String(i)||String(ref)===String(b.id)))}));
  const row=item=>{
   const chosen=item.kind==='factor'?d.factorKey===item.key:d.behaviorId===item.key;
   const action=item.kind==='factor'?'factorKey':'behaviorId';
@@ -403,7 +403,7 @@ function diagBuilderPanel(x){
  const preview=d.customText===null?diagBuilderText(x,d):d.customText;
  let html='<section class="panel diag-bld" id="diag-builder"><div class="diag-bld-head"><div><h2>Hipótesis de trabajo</h2><p class="muted">Elige los elementos; HACERLO propone la explicación automáticamente.</p></div><span class="diag-bld-tag">'+(primary?'Guardada':'Por contrastar')+'</span></div>';
  if(factorKeys.length&&behaviors.length){
-  html+='<form onsubmit="diagBuilderSave(event)"><div class="diag-bld-columns"><label>Factor conductual<select onchange="diagBuilderSet(\'factorKey\',this.value)">'+options(factorOptions,d.factorKey)+'</select></label><label>Comportamiento<select onchange="diagBuilderSet(\'behaviorId\',this.value)">'+options(behaviorOptions,d.behaviorId)+'</select></label></div>';
+  html+='<form onsubmit="diagBuilderSave(event)"><div class="diag-bld-columns"><label>Factor conductual<select onchange="diagBuilderSet(\'factorKey\',this.value)">'+options(factorOptions,d.factorKey)+'</select></label><label>Comportamiento<select onchange="diagBuilderSet(\'behaviorId\',this.value)">'+options([['__transversal__','Transversal'],...behaviorOptions],d.behaviorId)+'</select></label></div>';
   html+='<div class="diag-bld-columns"><label>Relación a explorar<select onchange="diagBuilderSet(\'relation\',this.value)">'+options([['dificultar','Podría dificultar'],['facilitar','Podría facilitar'],['influir','Podría influir en']],d.relation)+'</select></label><div class="diag-bld-evidence"><strong>Evidencia (opcional)</strong>'+evidence+'<details><summary>Buscar o cambiar el hallazgo</summary><input type="search" placeholder="Buscar hallazgos de la iniciativa" value="'+diagEsc(d.search)+'" oninput="diagBuilderSearch(this.value)"><div id="diag-bld-results">'+diagBuilderOptions(x,d.search)+'</div></details></div></div>';
   html+='<div class="diag-bld-preview"><div class="diag-bld-preview-head"><strong>Hipótesis propuesta</strong><span>Por contrastar</span></div><textarea id="diag-bld-text" name="text" rows="5" required oninput="diagBuilderInit(current()).customText=this.value">'+diagEsc(preview)+'</textarea><small>La evidencia seleccionada no crea vínculos nuevos ni demuestra causalidad.</small></div><div class="diag-bld-actions"><button class="primary" type="submit">'+(primary?'Actualizar hipótesis principal':'Guardar hipótesis principal')+'</button><button class="secondary" type="button" onclick="diagBuilderRestore()">Restaurar propuesta</button></div></form>';
  }else{

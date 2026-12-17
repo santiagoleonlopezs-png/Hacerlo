@@ -17,7 +17,7 @@ function sysCausesForSelectedBehavior(x,s){
  const selected=String(s.selectedBehavior||'');
  const index=(x.behaviors||[]).findIndex((b,i)=>String(b.id??i)===selected);
  const alternate=index<0?'':'index:'+index;
- return (x.diagnosisPossibleCauses||[]).filter(c=>c.id&&(String(c.behaviorId)===selected||(alternate&&String(c.behaviorId)===alternate)));
+ return (x.diagnosisPossibleCauses||[]).filter(c=>c.id&&(c.behaviorId==='__transversal__'||String(c.behaviorId)===selected||(alternate&&String(c.behaviorId)===alternate)));
 }
 function sysDerivedCauseConditions(x,s){
  return sysCausesForSelectedBehavior(x,s).map(c=>{

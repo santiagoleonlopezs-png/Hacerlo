@@ -45,18 +45,29 @@ function medDashboard(x,b,bi){
  '<div class="med-overview"><div><strong>'+indicators.filter(r=>medNumber(r.value)!==null).length+'/'+indicators.length+'</strong><span>indicadores con medición</span></div><div><strong>'+completed+'/'+actions.length+'</strong><span>intervenciones completadas</span></div><div><strong>'+surveys.length+'</strong><span>encuestas vinculadas</span></div></div>'+
  '<nav class="med-tabs" aria-label="Analítica del comportamiento">'+tabs.map(([id,label])=>'<button type="button" aria-pressed="'+(medView.tab===id)+'" onclick="medSetTab('+medArgs(id)+')">'+safe(label)+'</button>').join('')+'</nav><div class="med-tab-content" aria-live="polite">'+body+'</div>'+medLinkEditor(x,b,bi)+'</section>';
 }
+function medScopedKeys(x,ids){return ids.includes('__transversal__')?['__transversal__',...medArray(x.behaviors).map(medKey)]:ids;}
 function medIndicatorKeys(x,r){
- if(Array.isArray(r.behaviorIds))return r.behaviorIds.map(id=>medBehaviorRef(x,id));
+ if(Array.isArray(r.behaviorIds))return medScopedKeys(x,r.behaviorIds.map(id=>medBehaviorRef(x,id)));
  // r.behavior es la asociación explícita del esquema anterior, no un hallazgo.
  return medArray(x.behaviors).flatMap((b,i)=>r.behavior&&r.behavior===b.name?[medKey(b,i)]:[]);
 }
 function medActionKeys(x,a){
- if(Array.isArray(a.behaviorIds))return a.behaviorIds.map(id=>medBehaviorRef(x,id));
+ if(Array.isArray(a.behaviorIds))return medScopedKeys(x,a.behaviorIds.map(id=>medBehaviorRef(x,id)));
  if(a.behaviorId!=null&&String(a.behaviorId)!=='')return [medBehaviorRef(x,a.behaviorId)];
  const scope=String(a.analysisOrigin?.scope||'');
  return scope.startsWith('behavior:')?[medBehaviorRef(x,scope.slice(9))]:[];
 }
-function medSurveyKeys(x,s){return medArray(x.measurementV1?.surveyLinks?.[String(s.id)]).map(String);}
+function medSurveyKeys(x,s){return medScopedKeys(x,medArray(x.measurementV1?.surveyLinks?.[String(s.id)]).map(String));}
+function medTransversalSurveys(x){
+ const surveys=medArray(x.surveys);if(!surveys.length)return '';
+ return '<details class="med-link-editor"><summary>Encuestas transversales</summary><form onsubmit="medSaveTransversalSurveys(event)">'+surveys.map((s,i)=>'<label><input name="survey" type="checkbox" value="'+i+'"'+(medSurveyKeys(x,s).includes('__transversal__')?' checked':'')+'>'+safe(s.title||s.name||'Encuesta')+'</label>').join('')+'<button class="secondary">Guardar vínculos</button></form></details>';
+}
+function medSaveTransversalSurveys(e){
+ e.preventDefault();const x=current(),chosen=new Set(new FormData(e.target).getAll('survey'));
+ const config=x.measurementV1||={reviews:{}};const links=config.surveyLinks||={};
+ medArray(x.surveys).forEach((s,i)=>{const key=String(s.id),ids=medArray(links[key]).filter(id=>id!=='__transversal__');if(chosen.has(String(i)))ids.push('__transversal__');if(ids.length||links[key])links[key]=ids;});
+ save();render();
+}
 function medIndicators(x,b,i){return medArray(x.indicators).filter(r=>medIndicatorKeys(x,r).includes(medKey(b,i)));}
 function medActions(x,b,i){return medArray(x.actions).filter(a=>medActionKeys(x,a).includes(medKey(b,i)));}
 function medHistory(rows){return medArray(rows).filter(r=>medNumber(r.value)!==null).map((r,i)=>({...r,value:medNumber(r.value),_order:i})).sort((a,b)=>{
@@ -213,7 +224,7 @@ function medAdoption(x,b){
 }
 function medActionList(actions){return actions.length?'<ul class="med-list">'+actions.map(a=>'<li><strong>'+safe(a.name||a.title||'Intervención')+'</strong><span>'+safe(a.status||'Pendiente')+' · '+safe(a.owner||'Sin responsable')+'</span><small>'+safe(a.start||'Inicio sin fecha')+' → '+safe(a.end||'Fin sin fecha')+'</small>'+(a.hypothesis?'<p>Queremos comprobar: '+safe(a.hypothesis)+'</p>':'')+(a.measurement?'<p>Medición prevista: '+safe(a.measurement)+'</p>':'')+'</li>').join('')+'</ul>':medEmpty('No hay intervenciones vinculadas explícitamente a este comportamiento.');}
 function medLinkEditor(x,b,bi){
- const key=medKey(b,bi),chosen=(rows,fn,name)=>rows.map((r,i)=>'<label><input type="checkbox" name="'+name+'" value="'+i+'"'+(fn(r).includes(key)?' checked':'')+'><span>'+safe(r.name||r.title||'Sin nombre')+'</span></label>').join('');
+ const key=medKey(b,bi),chosen=(rows,fn,name)=>rows.map((r,i)=>'<label><input type="checkbox" name="'+name+'" value="'+i+'"'+(fn(r).includes('__transversal__')?' checked disabled':fn(r).includes(key)?' checked':'')+'><span>'+safe(r.name||r.title||'Sin nombre')+(fn(r).includes('__transversal__')?' · Transversal':'')+'</span></label>').join('');
  return '<details class="med-link-editor"><summary>Vincular indicadores, intervenciones y encuestas</summary><form data-initiative="'+safe(String(x.id))+'" onsubmit="medSaveLinks(event,'+bi+')"><p class="med-caption">Asocia fuentes existentes. No se crean copias ni se infieren relaciones por sus nombres.</p><div class="med-link-grid"><fieldset><legend>Indicadores</legend>'+chosen(medArray(x.indicators),r=>medIndicatorKeys(x,r),'indicators')+'</fieldset><fieldset><legend>Intervenciones</legend>'+chosen(medArray(x.actions),r=>medActionKeys(x,r),'actions')+'</fieldset><fieldset><legend>Encuestas</legend>'+chosen(medArray(x.surveys),r=>medSurveyKeys(x,r),'surveys')+'</fieldset></div><button type="submit" class="primary">Guardar vínculos</button></form></details>';
 }
 function medSaveLinks(event,bi){
@@ -226,18 +237,18 @@ function medSaveLinks(event,bi){
  oldKeys.forEach((old,i)=>{const key=String(x.behaviors[i].id);if(old!==key)for(const stored of Object.keys(config.reviews))if(stored===old||stored.startsWith(old+'|audience:')){config.reviews[key+stored.slice(old.length)]=config.reviews[stored];delete config.reviews[stored];}});
  const data=new FormData(f),key=String(b.id);
  const selected=name=>new Set(data.getAll(name).map(String));
- const set=(ids,on)=>[...new Set(migrate(ids).filter(id=>id!==key).concat(on?[key]:[]))];
+ const set=(ids,on)=>ids.includes('__transversal__')?['__transversal__']:[...new Set(migrate(ids).filter(id=>id!==key).concat(on?[key]:[]))];
  const indicators=selected('indicators'),actions=selected('actions'),surveys=selected('surveys');
  medArray(x.indicators).forEach((r,i)=>writeIndicatorBehaviorIds(x,r,set(oldIndicators[i],indicators.has(String(i)))));
  medArray(x.actions).forEach((a,i)=>{a.behaviorIds=set(oldActions[i],actions.has(String(i)));});
- medArray(x.surveys).forEach((s,i)=>{config.surveyLinks[String(s.id)]=set(medSurveyKeys(x,s),surveys.has(String(i)));});
+ medArray(x.surveys).forEach((s,i)=>{if(!medSurveyKeys(x,s).includes('__transversal__'))config.surveyLinks[String(s.id)]=set(medSurveyKeys(x,s),surveys.has(String(i)));});
  if(typeof hcxRememberForm==='function')hcxRememberForm(f);save();render();
 }
 function medHypotheses(x,b,bi){
  const key=medKey(b,bi),s=x.systemV23||{},actions=medActions(x,b,bi);
  const actionIds=new Set(actions.filter(a=>a.id!=null).map(a=>String(a.id)));
- const conditionIds=new Set(medArray(s.conditions).filter(c=>String(c.behaviorId)===key).map(c=>String(c.id)));
- medArray(x.diagnosisPossibleCauses).filter(c=>medBehaviorRef(x,c.behaviorId)===key).forEach(c=>conditionIds.add('cause:'+String(c.id)));
+ const conditionIds=new Set(medArray(s.conditions).filter(c=>c.behaviorId==='__transversal__'||String(c.behaviorId)===key).map(c=>String(c.id)));
+ medArray(x.diagnosisPossibleCauses).filter(c=>c.behaviorId==='__transversal__'||medBehaviorRef(x,c.behaviorId)===key).forEach(c=>conditionIds.add('cause:'+String(c.id)));
  return medArray(s.hypotheses).filter(h=>conditionIds.has(String(h.conditionId))||h.actionId!=null&&actionIds.has(String(h.actionId)));
 }
 function medHypothesisList(x,items){return items.length?items.map(h=>'<article class="med-hypothesis"><strong>'+safe(h.statement||h.title||'Hipótesis')+'</strong><p>'+safe(h.status||'Pendiente')+'</p>'+(h.learning?'<p>Aprendizaje: '+safe(h.learning)+'</p>':'')+
@@ -321,7 +332,7 @@ function renderMeasurementPage(x,embedded=false){
  const identity=String(x._cloudId||x.id);if(medView.key!==identity)medView={key:identity,behavior:'all',audience:'',open:'',tab:'results'};
  const behaviors=medArray(x.behaviors),surveys=medArray(x.surveys),indicators=medArray(x.indicators),actions=medArray(x.actions),s=x.systemV23||{};
  if(medView.audience&&!medArray(x.audiences).some(a=>String(a.id)===medView.audience))medView.audience='';
- if(medView.behavior!=='all'&&!behaviors[Number(medView.behavior)])medView.behavior='all';
+ if(medView.behavior!=='all'&&medView.behavior!=='__transversal__'&&!behaviors[Number(medView.behavior)])medView.behavior='all';
  const selected=medView.behavior==='all'?null:behaviors[Number(medView.behavior)];
  const unlinkedIndicators=indicators.filter(r=>!medIndicatorKeys(x,r).some(id=>behaviors.some((b,i)=>medKey(b,i)===id)));
  const unlinkedSurveys=surveys.filter(r=>!medSurveyKeys(x,r).some(id=>behaviors.some((b,i)=>medKey(b,i)===id)));
@@ -339,8 +350,8 @@ function renderMeasurementPage(x,embedded=false){
   return ['<article class="med-survey"><h4>'+safe(s.title||'Encuestas conectadas')+'</h4><p>'+safe(e.baseline)+' → '+safe(e.latest)+'</p>'+medArray(e.comparisons).filter(m=>medNumber(m.latestValue)!==null).map(m=>'<p>'+safe(m.label)+': '+safe(medValue(m.baselineValue))+' → '+safe(medValue(m.latestValue))+' '+safe(m.unit)+' · diferencia '+safe(medValue(m.delta))+' · n = '+safe(m.baselineN)+' / '+safe(m.latestN)+'</p>').join('')+(e.hasComparison?'':medEmpty('Todavía no hay momentos o medidas comparables suficientes.'))+'<p class="med-caption">Comparación de la iniciativa; no se atribuye automáticamente a un comportamiento o intervención.</p></article>'];
  }).join('');
  return '<div class="med-page">'+(embedded?'':hcxHero('Medición y aprendizaje',x,'Conecta lo que hicimos, lo que observamos y lo que decidimos.','RDAIM · MEDICIÓN','◷'))+
-  '<section class="med-selector"><div><span class="med-eyebrow">EXPLORAR MEDICIÓN</span><h2>'+safe(selected?'Analítica del comportamiento':'Panorama de la iniciativa')+'</h2></div><div class="med-filters"><label for="med-behavior-select">Comportamiento<select id="med-behavior-select" onchange="medSetFilter(\'behavior\',this.value)"><option value="all">Vista general de la iniciativa</option>'+behaviors.map((b,i)=>'<option value="'+i+'"'+(medView.behavior===String(i)?' selected':'')+'>'+safe(b.name)+'</option>').join('')+'</select></label>'+(selected?'<label for="med-audience-select">Audiencia<select id="med-audience-select" onchange="medSetFilter(\'audience\',this.value)"><option value="">Todas las audiencias</option>'+medArray(x.audiences).filter(a=>selected.scope!=='specific'||medArray(selected.audienceIds).map(String).includes(String(a.id))).map(a=>'<option value="'+safe(a.id)+'"'+(medView.audience===String(a.id)?' selected':'')+'>'+safe(a.name)+'</option>').join('')+'</select></label>':'')+'</div></section>'+
-  (selected?medDashboard(x,selected,Number(medView.behavior)):
+  '<section class="med-selector"><div><span class="med-eyebrow">EXPLORAR MEDICIÓN</span><h2>'+safe(selected?'Analítica del comportamiento':'Panorama de la iniciativa')+'</h2></div><div class="med-filters"><label for="med-behavior-select">Comportamiento<select id="med-behavior-select" onchange="medSetFilter(\'behavior\',this.value)"><option value="all">Vista general de la iniciativa</option><option value="__transversal__" '+(medView.behavior==='__transversal__'?'selected':'')+'>Transversal</option>'+behaviors.map((b,i)=>'<option value="'+i+'"'+(medView.behavior===String(i)?' selected':'')+'>'+safe(b.name)+'</option>').join('')+'</select></label>'+(selected?'<label for="med-audience-select">Audiencia<select id="med-audience-select" onchange="medSetFilter(\'audience\',this.value)"><option value="">Todas las audiencias</option>'+medArray(x.audiences).filter(a=>selected.scope!=='specific'||medArray(selected.audienceIds).map(String).includes(String(a.id))).map(a=>'<option value="'+safe(a.id)+'"'+(medView.audience===String(a.id)?' selected':'')+'>'+safe(a.name)+'</option>').join('')+'</select></label>':'')+'</div></section>'+
+  (medView.behavior==='__transversal__'?'<section class="panel"><h2>Intervenciones transversales</h2>'+medActionList(actions.filter(a=>medActionKeys(x,a).includes('__transversal__')))+'<h2>Indicadores transversales</h2><ul>'+indicators.filter(r=>medIndicatorKeys(x,r).includes('__transversal__')).map(r=>'<li>'+safe(r.name||r.title||'Indicador')+' · '+safe(String(r.value??'Sin dato'))+'</li>').join('')+'</ul>'+medTransversalSurveys(x)+'</section>':selected?medDashboard(x,selected,Number(medView.behavior)):
   '<section class="med-headline" aria-label="Indicadores generales de la iniciativa"><div class="med-section-heading"><h2>¿Cómo va la iniciativa?</h2><span>INS y CNPS</span></div>'+(typeof medPeriodControls==='function'?medPeriodControls('initiative',x):'')+'<div class="med-instruments">'+[['INS personas','ins_personas'],['INS proceso','ins_proceso'],['CNPS','cnps']].map(([label,key])=>medCoreCard(x,label,key,typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?medPeriodSummary(x,key,medPeriodView('initiative',x)):null)).join('')+'</div>'+(typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?'<p class="med-caption">Promedio simple de las mediciones fechadas del período, incluidas las encuestas vinculadas compatibles. Cada momento de encuesta cuenta como una medición. Los demás resultados del tablero conservan su propio alcance.</p>':'')+'</section>'+
   medVisualSummary(indicators,actions)+
   '<section class="med-outcome"><div class="med-section-heading"><span class="med-eyebrow">RESULTADO ESPERADO</span>'+medNav('Ver resultado','Resultado global')+'</div><h2>'+safe([r.verb,r.complement].filter(Boolean).join(' ')||x.expected||'Resultado global por definir')+'</h2><details><summary>Meta y seguimiento del resultado</summary><div class="med-values">'+[['Base',r.baseline],['Meta',r.target]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+safe(medValue(value))+'</strong></div>').join('')+'<div><small>Fecha meta</small><strong>'+safe(medDate(r.dueDate))+'</strong></div></div><p class="med-caption">'+safe(r.unit||'Unidad por definir')+' · '+safe(r.measureType||'Método por definir')+'</p>'+medGlobalIndicator(x)+'</details></section>'+

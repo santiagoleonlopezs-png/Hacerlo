@@ -18,7 +18,7 @@ function sysVisualHistory(){
   if(element)element.open=true;
 }
 function sysVisualScope(s,c){
-  return !c.behaviorId||String(c.behaviorId)===String(s.selectedBehavior||'');
+  return !c.behaviorId||c.behaviorId==='__transversal__'||String(c.behaviorId)===String(s.selectedBehavior||'');
 }
 function sysVisualSummary(x,s){
   const conditions=[...(s.conditions||[]).filter(c=>sysVisualScope(s,c)),...sysDerivedCauseConditions(x,s)];
@@ -64,7 +64,7 @@ function sysVisualLinkedCauses(x,s){
 }
 function renderSystemVisualPage(x,s){
   const items=sysVisualSummary(x,s);
-  const behaviors=sysBehaviorList(x),selected=behaviors.find(b=>b.id===s.selectedBehavior);
+  const behaviors=sysBehaviorList(x).concat([{id:'__transversal__',name:'Transversal'}]),selected=behaviors.find(b=>b.id===s.selectedBehavior);
   const moments=['Antes','Durante','Después','Todos'];
   const indicators=[
     ['Condiciones activas',items.visible.length],

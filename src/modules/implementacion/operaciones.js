@@ -97,16 +97,23 @@ function addSystemLink(e){e.preventDefault();let z=Object.fromEntries(new FormDa
 function setNote(v){let x=current();x.notes=x.notes||{};x.notes[phase]=v;save()}function xPhase(){current().phase=phase;save();render()}function setDim(d,v){current().dimensions[d]=Number(v);save();render()}
 function addIndicator(e){e.preventDefault();let z=Object.fromEntries(new FormData(e.target));z.history=z.value!==''?[{date:new Date().toISOString(),value:Number(z.value)}]:[];current().indicators.push(z);save();render()}function updateIndicator(i,v){let z=current().indicators[i];z.value=v;z.history=z.history||[];if(v!=='')z.history.push({date:new Date().toISOString(),value:Number(v)});save();render()}
 // Vínculos opcionales de una acción: solo registros de la iniciativa activa.
+function behaviorScopeToggle(input){
+ if(!input.checked||!['behaviorIds','behavior'].includes(input.name))return;
+ for(const other of input.form.querySelectorAll('input[type="checkbox"][name="'+input.name+'"]')){
+  if(other!==input&&(input.value==='__transversal__'||other.value==='__transversal__'))other.checked=false;
+ }
+}
 function actionLinkRecords(x,key){
  if(key==='behaviorIds')ensureBehaviorIds(x);
- return (key==='audienceIds'?x.audiences||[]:x.behaviors||[]).filter(r=>r.id!=null&&String(r.id)!=='');
+ return (key==='audienceIds'?x.audiences||[]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])]).filter(r=>r.id!=null&&String(r.id)!=='');
 }
 function actionLinkIds(x,key,ids){
+ if(key==='behaviorIds'&&Array.isArray(ids)&&ids.includes('__transversal__'))return ['__transversal__'];
  const valid=new Set(actionLinkRecords(x,key).map(r=>String(r.id)));
  return [...new Set((Array.isArray(ids)?ids:[]).map(String))].filter(id=>valid.has(id));
 }
 function actionLinksEditor(x){
- const group=(key,label,empty)=>'<div><p><strong>'+label+'</strong></p><div class="association-options">'+(actionLinkRecords(x,key).map(r=>'<label><input type="checkbox" name="'+key+'" value="'+safe(r.id)+'" onchange="actionLinksRefresh(this.form)"><span>'+safe(r.name||'Sin nombre')+'</span></label>').join('')||'<p class="muted">'+empty+'</p>')+'</div></div>';
+ const group=(key,label,empty)=>'<div><p><strong>'+label+'</strong></p><div class="association-options">'+(actionLinkRecords(x,key).map(r=>'<label><input type="checkbox" name="'+key+'" value="'+safe(r.id)+'" onchange="behaviorScopeToggle(this);actionLinksRefresh(this.form)"><span>'+safe(r.name||'Sin nombre')+'</span></label>').join('')||'<p class="muted">'+empty+'</p>')+'</div></div>';
  return '<details class="association-picker" data-action-links><summary>Audiencias y comportamientos vinculados (opcional)</summary><div class="grid">'+group('audienceIds','Audiencias','Aún no hay audiencias registradas.')+group('behaviorIds','Comportamientos','Aún no hay comportamientos diseñados.')+'</div><p class="muted">Selecciona uno o varios de cada tipo, o deja ambos sin selección.</p></details>';
 }
 function actionLinksRefresh(form){
@@ -201,9 +208,9 @@ function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader
 // Relaciones múltiples por ID; lectura compatible con asociaciones antiguas por nombre.
 function ensureBehaviorIds(x){(x.behaviors||[]).forEach(b=>{if(!b.id)b.id='beh-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);});}
 function indicatorBehaviorIds(x,r){ensureBehaviorIds(x);return Array.isArray(r.behaviorIds)?r.behaviorIds.map(String):(x.behaviors||[]).filter(b=>r.behavior&&b.name===r.behavior).map(b=>String(b.id));}
-function indicatorHasBehavior(x,r,b){return indicatorBehaviorIds(x,r).includes(String(b.id));}
-function indicatorBehaviorLabel(x,r){const ids=indicatorBehaviorIds(x,r);return (x.behaviors||[]).filter(b=>ids.includes(String(b.id))).map(b=>b.name).join(', ')||(!Array.isArray(r.behaviorIds)?r.behavior||'':'');}
-function writeIndicatorBehaviorIds(x,r,ids){const valid=new Set((x.behaviors||[]).map(b=>String(b.id)));r.behaviorIds=[...new Set(ids.map(String))].filter(id=>valid.has(id));r.behavior=(x.behaviors||[]).find(b=>r.behaviorIds.includes(String(b.id)))?.name||'';}
+function indicatorHasBehavior(x,r,b){return indicatorBehaviorIds(x,r).some(id=>id==='__transversal__'||id===String(b.id));}
+function indicatorBehaviorLabel(x,r){const ids=indicatorBehaviorIds(x,r);if(ids.includes('__transversal__'))return 'Transversal';return (x.behaviors||[]).filter(b=>ids.includes(String(b.id))).map(b=>b.name).join(', ')||(!Array.isArray(r.behaviorIds)?r.behavior||'':'');}
+function writeIndicatorBehaviorIds(x,r,ids){if(ids.includes('__transversal__')){r.behaviorIds=['__transversal__'];r.behavior='Transversal';return;}const valid=new Set((x.behaviors||[]).map(b=>String(b.id)));r.behaviorIds=[...new Set(ids.map(String))].filter(id=>valid.has(id));r.behavior=(x.behaviors||[]).find(b=>r.behaviorIds.includes(String(b.id)))?.name||'';}
 function behaviorIndicatorOptions(items,value){
  const list=[...items];if(value&&!list.includes(value))list.push(value);
  return list.map(item=>'<option value="'+safe(item)+'"'+(String(value||'')===String(item)?' selected':'')+'>'+safe(item)+'</option>').join('');
@@ -292,7 +299,7 @@ function behaviorIndicatorChoices(x,b){
  return '<div data-behavior-indicator-holder><details class="association-picker behavior-indicator-picker"><summary>Seleccionar indicadores · '+selected.length+' seleccionados</summary><div class="association-options behavior-indicator-options">'+
   x.indicators.map((r,i)=>{
    const linked=(x.behaviors||[]).filter(behavior=>indicatorHasBehavior(x,r,behavior)).length;
-   return '<div class="behavior-indicator-option"><div class="behavior-indicator-option-head"><label><input type="checkbox" name="existingIndicators" value="'+i+'"'+(b&&indicatorHasBehavior(x,r,b)?' checked':'')+' onchange="updateAssociationCount(this)"><span><b class="behavior-indicator-option-name">'+safe(r.name)+'</b><small class="muted behavior-indicator-option-meta"> · '+safe(r.type||'Sin tipo')+' · '+safe(r.measureType||'Sin medición')+' · '+safe(r.unit||'Sin unidad')+'</small></span></label><button type="button" class="secondary behavior-indicator-edit-button" onclick="const d=this.closest(\'.behavior-indicator-option\').querySelector(\'.behavior-indicator-edit\');d.hidden=!d.hidden;this.setAttribute(\'aria-expanded\',String(!d.hidden));" aria-expanded="false">Editar indicador</button></div>'+
+   return '<div class="behavior-indicator-option"><div class="behavior-indicator-option-head"><label><input type="checkbox" name="existingIndicators" value="'+i+'"'+(indicatorBehaviorIds(x,r).includes('__transversal__')?' checked disabled':b&&indicatorHasBehavior(x,r,b)?' checked':'')+' onchange="updateAssociationCount(this)"><span><b class="behavior-indicator-option-name">'+safe(r.name)+'</b><small class="muted behavior-indicator-option-meta"> · '+safe(r.type||'Sin tipo')+' · '+safe(r.measureType||'Sin medición')+' · '+safe(r.unit||'Sin unidad')+'</small></span></label><button type="button" class="secondary behavior-indicator-edit-button" onclick="const d=this.closest(\'.behavior-indicator-option\').querySelector(\'.behavior-indicator-edit\');d.hidden=!d.hidden;this.setAttribute(\'aria-expanded\',String(!d.hidden));" aria-expanded="false">Editar indicador</button></div>'+
    '<div class="behavior-indicator-edit" hidden><small class="behavior-indicator-help">'+(linked>1?'Compartido por '+linked+' comportamientos. Los cambios se reflejarán en todos.':'Puedes modificar el indicador sin salir del comportamiento.')+'</small>'+
    behaviorIndicatorFields(r,false)+
    '<div class="behavior-indicator-inline-actions"><button type="button" class="primary" onclick="behaviorSaveInlineIndicator(this,'+i+')">Guardar indicador</button><small data-indicator-status hidden role="status"></small></div></div></div>';
@@ -334,10 +341,10 @@ function behaviorCreateIndicatorForBehavior(button,behaviorIndex){
  panel.appendChild(hint);
 }
 
-function updateAssociationCount(input){const picker=input.closest('.association-picker');picker.querySelector('summary').textContent='Seleccionar '+(input.name==='behaviorIds'?'comportamientos':'indicadores')+' · '+picker.querySelectorAll('input:checked').length+' seleccionados';}
+function updateAssociationCount(input){behaviorScopeToggle(input);const picker=input.closest('.association-picker');picker.querySelector('summary').textContent='Seleccionar '+(input.name==='behaviorIds'?'comportamientos':'indicadores')+' · '+picker.querySelectorAll('input:checked').length+' seleccionados';}
 function linkBehaviorIndicators(x,b,selected){ensureBehaviorIds(x);const indexes=new Set(selected.map(String));x.indicators.forEach((r,i)=>{const ids=indicatorBehaviorIds(x,r).filter(id=>id!==String(b.id));if(indexes.has(String(i)))ids.push(String(b.id));writeIndicatorBehaviorIds(x,r,ids);});}
 function saveBehaviorIndicators(e,i){e.preventDefault();const x=current(),b=x.behaviors[i];if(!b)return;linkBehaviorIndicators(x,b,new FormData(e.target).getAll('existingIndicators'));save();render();}
-function indicatorBehaviorChoices(x,r){ensureBehaviorIds(x);const ids=indicatorBehaviorIds(x,r);return `<details class="association-picker"><summary>Seleccionar comportamientos · ${ids.length} seleccionados</summary><div class="association-options">${(x.behaviors||[]).map(b=>`<label><input type="checkbox" name="behaviorIds" value="${safe(b.id)}"${ids.includes(String(b.id))?' checked':''} onchange="updateAssociationCount(this)"><span>${safe(b.name)}</span></label>`).join('')||'<p class="muted">Aún no hay comportamientos.</p>'}</div><p class="muted">Sin selección: indicador general de la iniciativa.</p></details>`;}
+function indicatorBehaviorChoices(x,r){ensureBehaviorIds(x);const ids=indicatorBehaviorIds(x,r);return `<details class="association-picker"><summary>Seleccionar comportamientos · ${ids.length} seleccionados</summary><div class="association-options">${actionLinkRecords(x,'behaviorIds').map(b=>`<label><input type="checkbox" name="behaviorIds" value="${safe(b.id)}"${ids.includes(String(b.id))?' checked':''} onchange="updateAssociationCount(this)"><span>${safe(b.name)}</span></label>`).join('')||'<p class="muted">Aún no hay comportamientos.</p>'}</div><p class="muted">Transversal incluye todos los comportamientos actuales y futuros. Sin selección: indicador general de la iniciativa.</p></details>`;}
 
 function behaviorEditForm(x,b,i){return `<details id="behavior-edit-${i}" class="behavior-edit"><summary>Editar comportamiento</summary><form onsubmit="saveBehaviorEdit(event,${i})"><label>Comportamiento observable<input name="name" required value="${safe(b.name)}"></label><label>Descripción y contexto<textarea name="description">${safe(b.description||'')}</textarea></label><label class="behavior-observable-review"><input name="observableReviewed" type="checkbox" ${b.observableReviewed===true?'checked':''}><span>Revisé que describe una acción observable y verificable.</span></label><label>Alcance<select name="scope" onchange="this.form.querySelector('[data-edit-audiences]').hidden=this.value!=='specific'"><option value="all"${b.scope!=='specific'?' selected':''}>Todas las audiencias (incluidas las futuras)</option><option value="specific"${b.scope==='specific'?' selected':''}>Audiencias específicas</option></select></label><div data-edit-audiences${b.scope!=='specific'?' hidden':''}>${x.audiences.map(a=>`<label class="behavior-audience-option"><input type="checkbox" name="audienceIds" value="${safe(a.id)}"${(b.audienceIds||[]).includes(a.id)?' checked':''}><span>${safe(a.name)}</span></label>`).join('')||'<p class="muted">Crea primero una audiencia.</p>'}</div><h3>Indicadores asociados</h3>${behaviorIndicatorChoices(x,b)}${behaviorNewIndicatorDetails(i)}<div class="flex"><button class="primary" type="submit">Guardar cambios</button><button class="secondary" type="button" onclick="cancelBehaviorEdit(${i})">Cancelar</button></div></form></details>`;}
 function editBehavior(i){const el=document.getElementById('behavior-edit-'+i);if(!el)return;const card=el.closest('.behavior-registered');if(card)card.open=true;el.open=true;el.querySelector('input[name="name"]').focus();}

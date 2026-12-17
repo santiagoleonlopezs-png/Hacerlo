@@ -19,12 +19,12 @@ function cacSignalModel(x,row){
  if(!x||!row?.action)return null;
  const action=row.action,behaviorIds=[action.behaviorId,...(Array.isArray(action.behaviorIds)?action.behaviorIds:[])]
    .filter(id=>id!==undefined&&id!==null&&String(id).trim()!=='').map(String);
- const selected=new Set(behaviorIds);
+ const selected=new Set(behaviorIds.includes('__transversal__')?(x.behaviors||[]).map(b=>String(b.id)):behaviorIds);
  const behaviors=(x.behaviors||[]).filter(b=>b?.id&&selected.has(String(b.id)));
  const linkNames=new Set(behaviors.map(b=>String(b.name)));
  const indicators=(x.indicators||[]).filter(r=>{
   if(!r)return false;
-  if(Array.isArray(r.behaviorIds))return r.behaviorIds.some(id=>selected.has(String(id)));
+  if(Array.isArray(r.behaviorIds))return r.behaviorIds.some(id=>id==='__transversal__'?selected.size>0:selected.has(String(id)));
   return !!r.behavior&&linkNames.has(String(r.behavior));
  }).map(r=>{
   const current=cacSignalLatest(r),target=cacSignalNumber(r.target),baseline=cacSignalNumber(r.baseline);
@@ -39,7 +39,7 @@ function cacSignalModel(x,row){
  const validStages=new Set(['understands','tries','performs','sustains','unknown']);
  // No contar personas dos veces: la tarjeta adopción muestra solo el primer
  // comportamiento explícitamente vinculado a la intervención.
- const focus=behaviors[0];
+ const focus=behaviorIds.includes('__transversal__')?null:behaviors[0];
  if(focus){
   for(const p of x.audiencePeople||[]){
    if(!p||focus.scope==='specific'&&!(focus.audienceIds||[]).some(id=>audPersonAudienceIds(p).includes(String(id))))continue;
