@@ -2,20 +2,29 @@
 let interventionView=null;
 const ivKinds=['audience','behavior','dimension'];
 const ivId=v=>String(v??'');
-const ivGroupLabels={dimension:'Dimensión',audience:'Audiencia',behavior:'Comportamiento'};
+const ivGroupLabels={dimension:'Dimensión',audience:'Audiencia',groupFilter:'Grupo de audiencia',behavior:'Comportamiento'};
+function ivGroupOptions(x){
+ return (typeof audGroups==='function'?audGroups(x):[]).filter(g=>g?.id!=null&&ivId(g.id)!=='').map(g=>({id:ivId(g.id),name:typeof audGroupLabel==='function'?audGroupLabel(x,g):g.name||'Sin nombre'}));
+}
+function ivGroupKinds(x){return ['dimension','audience',...(ivGroupOptions(x).length?['groupFilter']:[]),'behavior'];}
 function ivKey(x){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id]);}
-function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',groupFilter:'',group:'dimension',filtersOpen:false};return interventionView;}
+function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',groupFilter:'',group:'dimension',filtersOpen:false};if(interventionView.groupFilter&&!ivGroupOptions(x).some(g=>g.id===interventionView.groupFilter))interventionView.groupFilter='';if(interventionView.group==='groupFilter'&&!ivGroupOptions(x).length)interventionView.group='dimension';return interventionView;}
 function ivIds(action,kind){
  const plural=kind==='audience'?'audienceIds':'behaviorIds',single=kind==='audience'?'audienceId':'behaviorId',raw=Array.isArray(action?.[plural])?action[plural]:action?.[single]!=null?[action[single]]:[];
  return [...new Set(raw.filter(v=>v!=null&&ivId(v)!=='').map(ivId))];
 }
 const ivNormalize=v=>String(v||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 function ivOptions(x,kind){
+ if(kind==='groupFilter')return ivGroupOptions(x);
  if(kind==='dimension'){const values=[...(typeof dims!=='undefined'?dims:[]),...(x.actions||[]).map(a=>a.dimension).filter(v=>String(v||'').trim())],map=new Map();values.forEach(v=>{const k=ivNormalize(v);if(k&&!map.has(k))map.set(k,String(v).trim());});return [...map].map(([id,name])=>({id,name}));}
  const records=kind==='audience'?[{id:'__transversal__',name:'Audiencias transversales'},...(x.audiences||[])]:[{id:'__transversal__',name:'Transversal'},...(x.behaviors||[])];
  return records.filter(r=>r?.id!=null&&ivId(r.id)!=='').map(r=>({id:ivId(r.id),name:r.name||'Sin nombre'}));
 }
 function ivActionGroups(x,action,kind){
+ if(kind==='groupFilter'){
+  const ids=new Set((Array.isArray(action?.audienceGroupIds)?action.audienceGroupIds:[]).map(ivId)),found=ivGroupOptions(x).filter(g=>ids.has(g.id));
+  return found.length?found:[{id:'__unassigned__',name:'Sin grupo vinculado'}];
+ }
  if(kind==='dimension'){const id=ivNormalize(action.dimension),match=ivOptions(x,kind).find(r=>r.id===id);return [match||{id:'__unassigned__',name:'Sin dimensión'}];}
  const assigned=new Set(kind==='audience'&&action?.audienceGroupIds?.length?audGroupScope(x,action.audienceGroupIds.map(String)):ivIds(action,kind)),found=ivOptions(x,kind).filter(r=>assigned.has(r.id));return found.length?found:[{id:'__unassigned__',name:kind==='audience'?'Sin audiencia vinculada':'Sin comportamiento vinculado'}];
 }
@@ -35,8 +44,8 @@ function ivFilterSelect(x,kind,label){const state=ivState(x),options=ivOptions(x
  options.map(r=>'<option value="'+safe(r.id)+'"'+(state[kind]===r.id?' selected':'')+'>'+safe(r.name)+'</option>').join('')+
  '<option value="__unassigned__"'+(state[kind]==='__unassigned__'?' selected':'')+'>Sin vincular</option></select></label>';}
 function ivFilterPanel(x){
- const state=ivState(x),groups=typeof audGroups==='function'?audGroups(x):[];
- const groupField=groups.length?'<label>Grupo<select data-iv-filter="groupFilter" onchange="ivSetFilter(this.dataset.ivFilter,this.value)"><option value="">Todos los grupos</option>'+groups.map(g=>'<option value="'+safe(g.id)+'"'+(state.groupFilter===String(g.id)?' selected':'')+'>'+safe(audGroupLabel(x,g))+'</option>').join('')+'</select></label>':'';
+ const state=ivState(x),groups=ivGroupOptions(x);
+ const groupField=groups.length?'<label>Grupo<select data-iv-filter="groupFilter" onchange="ivSetFilter(this.dataset.ivFilter,this.value)"><option value="">Todos los grupos</option>'+groups.map(g=>'<option value="'+safe(g.id)+'"'+(state.groupFilter===String(g.id)?' selected':'')+'>'+safe(g.name)+'</option>').join('')+'</select></label>':'';
  const fields=ivFilterSelect(x,'audience','Audiencia')+groupField+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión');
  return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+(ivKinds.filter(k=>state[k]).length+(state.groupFilter?1:0))+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
 }
@@ -68,10 +77,10 @@ function ivGroup(x,kind,filtered=true){
  const selected=ivState(x)[kind];return [...groups.values()].filter(g=>!filtered||!selected||g.id===selected);
 }
 function ivSetGroup(kind){
- if(!ivKinds.includes(kind))return;const x=current();if(!x)return;ivState(x).group=kind;
+ const x=current();if(!x||!ivGroupKinds(x).includes(kind))return;ivState(x).group=kind;
  const old=document.querySelector('#iv-board .at-change-plan');if(!old)return;old.outerHTML=atChangePlanPanel(x,true);
  const next=document.querySelector('#iv-board .at-change-plan');if(next)next.open=true;
 }
 function ivGroupTabs(x){
- const group=ivState(x).group;return '<div class="at-tabs iv-group-tabs" role="group" aria-label="Agrupar plan por">'+ivKinds.slice().sort((a,b)=>['dimension','audience','behavior'].indexOf(a)-['dimension','audience','behavior'].indexOf(b)).map(k=>'<button type="button" class="'+(group===k?'active':'')+'" aria-pressed="'+(group===k)+'" onclick="ivSetGroup(\''+k+'\')">'+safe(ivGroupLabels[k])+'</button>').join('')+'</div>';
+ const group=ivState(x).group;return '<div class="at-tabs iv-group-tabs" role="group" aria-label="Agrupar plan por">'+ivGroupKinds(x).map(k=>'<button type="button" class="'+(group===k?'active':'')+'" aria-pressed="'+(group===k)+'" onclick="ivSetGroup(\''+k+'\')">'+safe(ivGroupLabels[k])+'</button>').join('')+'</div>';
 }

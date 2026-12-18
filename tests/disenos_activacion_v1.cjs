@@ -223,3 +223,50 @@ assert.equal(manyGroups.audienceGroupIds.join(','),'g1,g2');assert.equal(manyGro
 const wholeAudience=context.ddSessionBuild(gx,{name:'Audiencia completa',macroAudienceIds:['a1','a2'],audienceIds:['a1','a2']});
 assert.equal(wholeAudience.audienceGroupIds.length,0);assert.equal(wholeAudience.audienceIds.join(','),'a1,a2');
 console.log('Aprendizaje: selección macro y grupos independientes, multiselección, alcance efectivo y restauración OK.');
+
+// Vista por grupos de audiencia en el mismo plan: asociaciones explícitas sin duplicar acciones.
+const gp={id:'plan-groups',audiences:gx.audiences,behaviors:gx.behaviors,audienceGroupsV1:[
+ ...gx.audienceGroupsV1,{id:'g3',name:'Grupo sin acciones',audienceId:'a2',personIds:[]}
+],audiencePeople:gx.audiencePeople,actions:[
+ {name:'Acción grupos múltiples',dimension:'Aprendizaje',audienceIds:['a1','a2'],audienceGroupIds:['g1','g2','g1'],behaviorIds:['b2'],status:'Completada'},
+ {name:'Acción interaudiencias',dimension:'Entendimiento',audienceIds:['a1','a2'],audienceGroupIds:['g2'],status:'En ejecución'},
+ {name:'Acción audiencia completa',dimension:'Entendimiento',audienceIds:['a1'],status:'Pendiente'},
+ {name:'Sin asociaciones',dimension:'Aprendizaje'}
+]};
+const groupOriginal=JSON.stringify(gp);
+assert.doesNotMatch(context.ivGroupTabs(x),/Grupo de audiencia/,'No añade un botón innecesario si no hay grupos');
+assert.match(context.ivGroupTabs(gp),/Grupo de audiencia/);
+const groupCurrent=context.current,groupDocument=context.document;
+let replaced='',opened=false;
+context.current=()=>gp;
+context.document={...groupDocument,querySelector:()=>replaced?{set open(v){opened=v}}:{set outerHTML(v){replaced=v}}};
+context.ivSetGroup('groupFilter');
+assert.equal(context.ivState(gp).group,'groupFilter');
+assert.ok(opened,'Cambiar a grupos mantiene abierto el plan');
+assert.match(replaced,/aria-pressed="true" onclick="ivSetGroup\('groupFilter'\)">Grupo de audiencia/);
+assert.match(replaced,/Plan de cambio por grupos de audiencia/);
+assert.match(replaced,/4 acciones únicas/);
+assert.match(replaced,/Abastecimiento · Líderes/);
+assert.match(replaced,/Líderes transversales · Interaudiencias/);
+assert.match(replaced,/Grupo sin acciones · Operaciones/);
+assert.match(replaced,/Sin grupo vinculado/);
+const groupedById=id=>context.atPlanModel(gp,true).groups.find(g=>g.id===id);
+assert.equal(groupedById('g1').rows.map(r=>r.index).join(','),'0','Una acción aparece una vez por grupo seleccionado');
+assert.equal(groupedById('g2').rows.map(r=>r.index).join(','),'0,1');
+assert.equal(groupedById('g3').rows.length,0);
+assert.equal(groupedById('__unassigned__').rows.map(r=>r.index).join(','),'2,3','No presume grupos por audiencia macro');
+assert.equal(groupedById('g2').counts.done,1);
+assert.equal(groupedById('g2').counts.running,1);
+const stateGroups=context.ivState(gp);
+stateGroups.groupFilter='g2';
+assert.equal(context.atPlanModel(gp,true).total,2);
+assert.equal(context.atPlanModel(gp,true).groups.map(g=>g.id).join(','),'g2');
+stateGroups.dimension='entendimiento';
+assert.equal(context.atPlanModel(gp,true).total,1,'Respeta los filtros combinados');
+assert.equal(groupedById('g2').rows[0].index,1);
+stateGroups.dimension='';stateGroups.groupFilter='';
+assert.equal(JSON.stringify(gp),groupOriginal,'Agrupar y filtrar no modifica registros');
+context.current=groupCurrent;context.document=groupDocument;
+gp.audienceGroupsV1=[];
+assert.equal(context.ivState(gp).group,'dimension','Si se eliminan todos los grupos se recupera la vista por dimensión');
+console.log('Plan por grupos de audiencia OK: intra/interaudiencias, múltiples, sin vincular, vacíos y filtros combinados.');

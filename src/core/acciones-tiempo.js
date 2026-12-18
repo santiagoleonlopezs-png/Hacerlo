@@ -78,7 +78,7 @@ function atPlanModel(x,filtered=false){
  const group=filtered&&typeof ivState==='function'?ivState(x).group:'dimension';
  const raw=filtered&&typeof ivGroup==='function'?ivGroup(x,group,true):atChangePlanGroups(x);
  const total=filtered&&typeof ivRows==='function'?ivRows(x).length:(x.actions||[]).length;
- const label=group==='audience'?'audiencias':group==='behavior'?'comportamientos':'dimensiones';
+ const label=group==='audience'?'audiencias':group==='groupFilter'?'grupos de audiencia':group==='behavior'?'comportamientos':'dimensiones';
  const groups=raw.map(g=>{
   const counts={pending:0,running:0,done:0};
   g.rows.forEach(row=>counts[atPlanStatus(row.action)]++);
