@@ -90,7 +90,7 @@ function labLinkedActionsPanel(x){
  const catalog=HACERLO_LAB_RECOMMENDATIONS;
  return '<section class="hcx-lab-recommendations"><header class="hcx-lab-rec-head"><div>'+
   '<span class="hcx-lab-kicker">ACCIONES VINCULADAS</span><h2>Experiencias de la iniciativa</h2>'+
-  '<p class="muted">Asigna la experiencia a una acción creada previamente en Intervenciones.</p></div></header>'+
+  '<p class="muted">Asigna la experiencia a una acción creada previamente en el Plan de cambio.</p></div></header>'+
   (links.length?'<div class="hcx-lab-rec-grid">'+links.map(({action,index})=>{
    const selected=action.learningLabExperience||'';
    return '<article class="hcx-lab-rec-card"><div class="hcx-lab-rec-detail"><h3>'+safe(action.name||'Acción')+
@@ -101,7 +101,7 @@ function labLinkedActionsPanel(x){
     (selected?'<a class="hcx-lab-rec-link" target="_blank" rel="noopener noreferrer" href="'+labExperienceLink(selected)+'">Abrir experiencia ↗</a>':'')+
     '</article>';
   }).join('')+'</div>':
-  '<div class="hcx-lab-note">Aún no hay acciones con el mecanismo Laboratorio. Crea o edita una acción en Intervenciones y marca «Laboratorio»; aparecerá aquí automáticamente. <button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ir a Intervenciones ↗</button></div>')+
+  '<div class="hcx-lab-note">Aún no hay acciones con el mecanismo Laboratorio. Crea o edita una acción en el Plan de cambio y marca «Laboratorio»; aparecerá aquí automáticamente. <button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ir al Plan de cambio ↗</button></div>')+
   '</section>';
 }
 function labAddExperienceToInterventions(id){
@@ -119,7 +119,7 @@ function learningLabRecommendationsSection(x){
   const linked=labAssignableActions(x);
   return '<article class="hcx-lab-rec-card"><div class="hcx-lab-rec-detail"><h3>'+safe(rec.title)+'</h3><p>'+safe(rec.focus)+'</p><small><b>'+safe(rec.basis.name)+':</b> '+safe(rec.basis.text.slice(0,115))+'</small></div>'+
    '<div class="hcx-lab-rec-actions"><a class="hcx-lab-rec-link" href="'+labExperienceLink(rec.id)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir '+safe(rec.title)+' en una nueva pestaña">Explorar experiencia ↗</a>'+
-   (linked.length?'<label class="hcx-lab-recommend-select">Acción<select data-lab-action aria-label="Elegir acción para '+safe(rec.title)+'">'+linked.map(({action,index})=>'<option value="'+index+'">'+safe(action.name||'Acción')+'</option>').join('')+'</select></label><button type="button" class="secondary" onclick="labRecommendAssign(this,\''+rec.id+'\')">Asignar a acción</button>':'<button type="button" class="secondary" onclick="go(\'Intervenciones\')">Crear acción en Intervenciones</button>')+'</div></article>';
+   (linked.length?'<label class="hcx-lab-recommend-select">Acción<select data-lab-action aria-label="Elegir acción para '+safe(rec.title)+'">'+linked.map(({action,index})=>'<option value="'+index+'">'+safe(action.name||'Acción')+'</option>').join('')+'</select></label><button type="button" class="secondary" onclick="labRecommendAssign(this,\''+rec.id+'\')">Asignar a acción</button>':'<button type="button" class="secondary" onclick="go(\'Intervenciones\')">Crear acción en el Plan de cambio</button>')+'</div></article>';
  }).join('');
  return '<section class="hcx-lab-recommendations">'+heading+'<div class="hcx-lab-rec-grid">'+cards+'</div><p class="hcx-lab-rec-disclaimer">Sugerencias orientativas a partir de palabras clave y registros existentes; no son un diagnóstico automático. La experiencia y los resultados del Laboratorio siguen siendo independientes.</p></section>';
 }

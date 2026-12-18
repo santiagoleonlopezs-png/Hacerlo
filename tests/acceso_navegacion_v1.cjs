@@ -46,7 +46,28 @@ context.sb.rpc=async()=>({error:null});
 context.cloudReady=true;context.go('Grafo de adopción');
 context.db.selected=1;context.page='Inicio';context.restoreWorkspacePosition();
 assert.equal(context.db.selected,2,'Restaurar la segunda iniciativa');
+
 assert.equal(context.page,'Grafo de adopción');assert.equal(context.phase,2);
+let presentationOpen=false;
+context.planExecSetPanelOpen=(item,open)=>{assert.equal(item._cloudId,'row-b');presentationOpen=open;};
+context.planExecPanelIsOpen=()=>presentationOpen;
+context.go('Intervenciones');
+assert.equal(context.page,'Intervenciones');
+let implementationNav=elements.nav.innerHTML.match(/<section data-stage="3"[\s\S]*?<\/section>/)[0];
+assert.match(implementationNav,/nav nav-child active" onclick="go\('Intervenciones'\)"[^>]*>[\s\S]*?<span>Plan de cambio<\/span>/);
+assert.doesNotMatch(implementationNav,/onclick="go\('Plan de cambio'\)"|<span>Intervenciones<\/span>/);
+assert.equal((implementationNav.match(/class="nav nav-child/g)||[]).length,3);
+context.go('Plan de cambio'); // Acceso anterior a la presentación.
+assert.equal(context.page,'Intervenciones');assert.equal(presentationOpen,true);
+presentationOpen=false;context.restoreWorkspacePosition();
+assert.equal(context.page,'Intervenciones');assert.equal(presentationOpen,true,'Restaura la nueva pestaña abierta');
+const older=JSON.parse(context.sessionStorage.getItem(context.workspacePositionKey()));
+older.page='Plan de cambio';delete older.planPresentationOpen;
+context.sessionStorage.setItem(context.workspacePositionKey(),JSON.stringify(older));
+presentationOpen=false;context.restoreWorkspacePosition();
+assert.equal(context.page,'Intervenciones');assert.equal(presentationOpen,true,'Migración de la ubicación anterior');
+context.go('Grafo de adopción');
+
 context.db.initiatives.reverse();context.db.initiatives[0].id=22;context.restoreWorkspacePosition();
 assert.equal(context.db.selected,22,'Conservar identidad de la fila en la nube');
 context.cloudUserId='user-b';context.restoreWorkspacePosition();assert.equal(context.page,'Inicio','Separar usuarios');

@@ -91,7 +91,7 @@ function atPlanTrack(g){
 }
 function atPlanActionRow(x,row){
  const {action:a,index}=row,status=String(a.status||'Pendiente'),tone=atPlanStatus(a),name=a.name||'Acción sin nombre';
- return '<li><button type="button" class="at-plan-action" data-at-id="'+safe(x.id)+'" data-at-index="'+index+'" onclick="atOpen(this.dataset.atId,this.dataset.atIndex)" title="'+safe(name+' · '+status)+'" aria-label="'+safe(name+' · '+status+' · Abrir en intervenciones')+'"><i class="at-plan-dot at-plan-'+tone+'" aria-hidden="true"></i><span class="at-plan-name">'+safe(name)+'</span></button></li>';
+ return '<li><button type="button" class="at-plan-action" data-at-id="'+safe(x.id)+'" data-at-index="'+index+'" onclick="atOpen(this.dataset.atId,this.dataset.atIndex)" title="'+safe(name+' · '+status)+'" aria-label="'+safe(name+' · '+status+' · Abrir en el Plan de cambio')+'"><i class="at-plan-dot at-plan-'+tone+'" aria-hidden="true"></i><span class="at-plan-name">'+safe(name)+'</span></button></li>';
 }
 function atPlanColumn(x,g){
  const total=g.rows.length,status=atPlanStatuses.map(s=>s.label+': '+g.counts[s.key]).join(' · ');

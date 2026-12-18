@@ -37,7 +37,7 @@ function medDashboard(x,b,bi){
  const completed=actions.filter(a=>a.status==='Completada').length;
  const tabs=[['results','Resultados'],['actions','Intervenciones · '+actions.length],['surveys','Encuestas · '+surveys.length],['learning','Aprendizaje']];
  let body='';
- if(medView.tab==='actions')body='<h3>¿Qué hicimos para este comportamiento?</h3>'+medActionList(actions)+medNav('Gestionar intervenciones','Intervenciones');
+ if(medView.tab==='actions')body='<h3>¿Qué hicimos para este comportamiento?</h3>'+medActionList(actions)+medNav('Ver plan de cambio','Intervenciones');
  else if(medView.tab==='surveys')body='<h3>¿Qué reportaron las personas?</h3>'+(surveys.length?surveys.map(s=>medSurveyCard(x,s)).join(''):medEmpty('No hay encuestas vinculadas a este comportamiento. Puedes asociar una fuente existente.'));
  else if(medView.tab==='learning')body='<h3>¿Qué aprendimos?</h3>'+medHypothesisList(x,medHypotheses(x,b,bi))+medReview(x,b,bi);
  else body=medVisualSummary(indicators,actions)+'<h3>¿Qué cambió?</h3>'+(indicators.length?'<div class="med-indicators">'+indicators.map(r=>medIndicatorCard(x,r)).join('')+'</div>':medEmpty('Este comportamiento aún no tiene indicadores asociados.'))+medAdoption(x,b);

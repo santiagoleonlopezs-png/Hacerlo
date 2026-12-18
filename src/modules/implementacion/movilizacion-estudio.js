@@ -1,5 +1,5 @@
 /* HACERLO | Estudio de movilización y refuerzo.
-   Las acciones nacen en Intervenciones. Aquí se diseñan piezas de ejecución y se
+   Las acciones nacen en el Plan de cambio. Aquí se diseñan piezas de ejecución y se
    registran entregas declaradas; no se envían mensajes ni reconocimientos automáticamente. */
 const MOB_PATTERNS={
  comunicacion:[
@@ -313,7 +313,7 @@ function mobDeletePiece(index,kind,id){
  const pieces=mobItems(row.action,kind);
  const item=pieces.find(p=>p.id===id);
  if(!item||item.status==='realizada')return;
- if(!confirm('¿Eliminar este borrador? No se eliminará la acción de Intervenciones.'))return;
+ if(!confirm('¿Eliminar este borrador? No se eliminará la acción del Plan de cambio.'))return;
  row.action.mechanismRecords={...(row.action.mechanismRecords||{}),[kind]:pieces.filter(p=>p.id!==id)};
  mobNotice='Borrador eliminado. La acción permanece sin cambios.';
  save();render();
@@ -390,9 +390,9 @@ function renderMovilizacionEstudio(x){
   ['Listas',summary.ready],['Ejecuciones declaradas',summary.completed]];
  const empty=!linked.length?'<section class="mob-empty-start"><div class="mob-empty-icon">◎</div>'+
   '<div><span class="mob-eyebrow">COMIENZA CON UNA ACCIÓN</span><h3>El comportamiento es el punto de partida</h3>'+
-  '<p>En Intervenciones, marca '+(kind==='comunicacion'?'Comunicaciones':'Reconocimiento')+
+  '<p>En el Plan de cambio, marca '+(kind==='comunicacion'?'Comunicaciones':'Reconocimiento')+
   ' al crear o editar una acción. Aquí podrás construir tantas piezas como necesites, sin duplicar la acción.</p>'+
-  '<button type="button" class="primary" onclick="go(\'Intervenciones\')">Abrir Intervenciones ↗</button></div></section>':'';
+  '<button type="button" class="primary" onclick="go(\'Intervenciones\')">Abrir Plan de cambio ↗</button></div></section>':'';
  const content=row?'<section class="mob-workbench"><div class="mob-section-heading"><div><span class="mob-eyebrow">ESTUDIO DE '+(kind==='comunicacion'?'COMUNICACIONES':'RECONOCIMIENTO')+
   '</span><h3>Trabaja sobre una acción</h3></div>'+
   '<label class="mob-action-select">Elegir acción <select onchange="mobSelectAction(this.value)">'+
@@ -405,7 +405,7 @@ function renderMovilizacionEstudio(x){
   'Comunica para activar comportamientos. Reconoce para reforzar prácticas observables.',
   'RDAIM · IMPLEMENTACIÓN','✧')+
   '<section class="mob-overview"><div class="mob-overview-top"><span class="mob-eyebrow">CENTRO DE ACTIVACIÓN CONDUCTUAL</span>'+
-  '<p>Una misma acción puede generar varias comunicaciones y reconocimientos. Su origen y seguimiento permanecen en Intervenciones.</p></div>'+
+  '<p>Una misma acción puede generar varias comunicaciones y reconocimientos. Su origen y seguimiento permanecen en el Plan de cambio.</p></div>'+
   '<div class="mob-kpis">'+summaryCards.map(c=>'<div class="mob-kpi"><strong>'+c[1]+'</strong><span>'+c[0]+'</span></div>').join('')+'</div></section>'+
   '<div class="mob-tabs" role="tablist" aria-label="Explorar movilización y refuerzo">'+
   mobKinds().map(k=>'<button role="tab" type="button" aria-selected="'+(k===kind?'true':'false')+

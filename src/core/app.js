@@ -54,7 +54,7 @@ function rememberWorkspacePosition(){
  if(!cloudReady)return;
  const key=workspacePositionKey();if(!key)return;
  const item=current();
- try{sessionStorage.setItem(key,JSON.stringify({initiative:item?String(item.id):null,cloudId:item?._cloudId?String(item._cloudId):null,page,phase,expandedNavStep,activationView:typeof csIsSimulating==='function'&&csIsSimulating()?'simulation':undefined}));}catch(e){}
+ try{sessionStorage.setItem(key,JSON.stringify({initiative:item?String(item.id):null,cloudId:item?._cloudId?String(item._cloudId):null,page,phase,expandedNavStep,activationView:typeof csIsSimulating==='function'&&csIsSimulating()?'simulation':undefined,planPresentationOpen:page==='Intervenciones'&&typeof planExecPanelIsOpen==='function'?planExecPanelIsOpen(item):undefined}));}catch(e){}
 }
 function restoreWorkspacePosition(){
  const key=workspacePositionKey();let state=null;
@@ -71,6 +71,8 @@ function restoreWorkspacePosition(){
  page=knownPage&&(item||globalPage)?state.page:item?'RDAIM':'Iniciativas';
  if(page==='Simulación con IA'||(page==='Centro de activación'&&state.activationView==='simulation')){page='Centro de activación';if(item&&typeof csResumeSimulation==='function')csResumeSimulation(item);}
  if(page==='Movilización y refuerzo')page='Centro de activación';
+ if(page==='Plan de cambio'){page='Intervenciones';if(item&&typeof planExecSetPanelOpen==='function')planExecSetPanelOpen(item,true);}
+ else if(page==='Intervenciones'&&item&&typeof planExecSetPanelOpen==='function')planExecSetPanelOpen(item,state.planPresentationOpen===true);
  phase=HACERLO_PAGE_PHASE[page]??(validPhase(state.phase)?state.phase:0);
  expandedNavStep=state.expandedNavStep===null?null:validPhase(state.expandedNavStep)?state.expandedNavStep:(page==='RDAIM'||Object.prototype.hasOwnProperty.call(HACERLO_PAGE_PHASE,page)?phase:null);
 }
@@ -234,7 +236,7 @@ const HACERLO_NAV_GROUPS=[
  {title:'Resultados',step:0,items:[['Resultado global','◉'],['Comportamiento objetivo','◎'],['Diagnóstico','◈'],['Indicadores','▤']]},
  {title:'Diseño',step:1,items:[['Gestión de audiencias','♧'],['Diseño de comportamientos','◈'],['Diseño comunicacional','✉'],['Diseño del aprendizaje','◇']]},
  {title:'Análisis',step:2,items:[['Grafo de adopción','◎'],['Pensamiento sistémico','⟲'],['Simulación de agentes','♧'],['Inteligencia integrada','✧']]},
- {title:'Implementación',step:3,items:[['Intervenciones','▥'],['Plan de cambio','▤'],['Centro de activación','✧'],['Laboratorio','◇']]},
+ {title:'Implementación',step:3,items:[['Intervenciones','▥','Plan de cambio'],['Centro de activación','✧'],['Laboratorio','◇']]},
  {title:'Medición',step:4,items:[['Analítica','▥']]}
 ];
 const HACERLO_PAGE_PHASE={'Inicio de Resultados':0,'Resultado global':0,'Comportamiento objetivo':0,'Encuestas y experiencias':0,'Diseño de comportamientos':1,'Gestión de audiencias':1,'Diseño comunicacional':1,'Diseño del aprendizaje':1,'Diagnóstico':0,'Indicadores':0,'Grafo de adopción':2,'Pensamiento sistémico':2,'Simulación de agentes':2,'Inteligencia integrada':2,'Intervenciones':3,'Centro de activación':3,'Movilización y refuerzo':3,'Laboratorio':3,'Simulación con IA':3,'Plan de cambio':3,'Analítica':4};
@@ -279,13 +281,14 @@ function nav(){
   const id=`nav-stage-${group.step}`;
   return `<section data-stage="${group.step}" class="nav-accordion ${opened?'is-open':''} ${active?'has-active':''}">
    <button type="button" class="nav-stage ${active?'is-current':''}" aria-expanded="${opened}" aria-controls="${id}" onclick="toggleNavStep(${group.step})"><span class="nav-stage-mark" style="--stage-color:${phases[group.step][2]}">${phases[group.step][0]}</span><span>${group.title}</span><span class="nav-chevron" aria-hidden="true">${opened?'⌄':'›'}</span></button>
-   <div class="nav-stage-children" id="${id}" ${opened?'':'hidden'}>${group.items.map(([n,icon])=>`<button type="button" ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'aria-current="page" ':''}class="nav nav-child ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${typeof hcxModuleIcon==='function'?hcxModuleIcon(n,icon):icon}</span><span>${n}</span></button>`).join('')}</div>
+   <div class="nav-stage-children" id="${id}" ${opened?'':'hidden'}>${group.items.map(([n,icon,label=n])=>`<button type="button" ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'aria-current="page" ':''}class="nav nav-child ${(page===n||(n==='Diagnóstico'&&page==='Encuestas y experiencias'))?'active':''}" onclick="go('${n}')"><span class="nav-symbol" aria-hidden="true">${typeof hcxModuleIcon==='function'?hcxModuleIcon(label,icon):icon}</span><span>${label}</span></button>`).join('')}</div>
   </section>`;
  }).join('');
 }
 function go(n){
  if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return false;
- const legacySimulation=n==='Simulación con IA';
+ const legacySimulation=n==='Simulación con IA',legacyPresentation=n==='Plan de cambio';
+ if(legacyPresentation)n='Intervenciones';
  if(n==='Movilización y refuerzo'||legacySimulation)n='Centro de activación';
  if(typeof cacPrepareNavigation==='function'&&!cacPrepareNavigation(n))return false;
  if(n==='Centro de activación'&&!legacySimulation&&typeof csActive!=='undefined'&&csActive&&typeof csLeave==='function')csLeave();
@@ -296,10 +299,12 @@ function go(n){
  }
  if(typeof labAdaptiveStopAudio==='function')labAdaptiveStopAudio();
  if(legacySimulation&&typeof csResumeSimulation==='function')csResumeSimulation(current());
+ if(legacyPresentation&&typeof planExecSetPanelOpen==='function')planExecSetPanelOpen(current(),true);
  if(n==='Diseño comunicacional'&&typeof ddResetCommunication==='function')ddResetCommunication();
  page=n;nav();render();
  setMobileNav(false,true);
  if(typeof hcxAfterNavigation==='function')hcxAfterNavigation();
+ if(legacyPresentation)$('plan-presentation-panel')?.scrollIntoView?.({block:'start',behavior:'instant'});
  if((n==='Laboratorio'||n==='Inteligencia integrada')&&typeof labBridgeLoad==='function')void labBridgeLoad(current(),true);
  if(n==='RDAIM'||Object.prototype.hasOwnProperty.call(HACERLO_PAGE_PHASE,n)){
    const stage=n==='RDAIM'?phase:HACERLO_PAGE_PHASE[n];
@@ -356,7 +361,7 @@ if(phase===0)body=resultadosHome(x);
 if(phase===1)body=`<div class="grid">${[['Gestión de audiencias','Caracteriza los grupos a los que necesitas movilizar.'],['Diseño de comportamientos','Define las acciones observables para cada audiencia.'],['Diseño comunicacional','Diseña mensajes clave y las acciones para comunicarlos.'],['Diseño del aprendizaje','Define los temas y actividades para cerrar brechas de aprendizaje.']].map(([title,desc])=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(title):''}<h2>${title}</h2></div><p class="muted">${desc}</p><button class="primary" onclick="go('${title}')">Abrir módulo →</button></section>`).join('')}</div>`;
 if(page==='Diseño de comportamientos')body=behaviorDesignPage(x);
 if(phase===2)body=`<div class="analysis-grid">${[['Grafo de adopción','Relaciones entre personas, equipos y barreras','Grafo de adopción','network'],['Pensamiento sistémico','Variables y relaciones causales hipotéticas','Pensamiento sistémico','workflow'],['Simulación de agentes','Simulación de adopción y análisis científico','Simulación de agentes','users'],['Inteligencia integrada','Modelo organizacional, escenarios y aprendizaje','Inteligencia integrada','brain']].map(v=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(v[0]):''}<h2>${v[0]}</h2></div><p class="muted">${v[1]}</p><button class="primary" onclick="go('${v[2]}')">Abrir módulo →</button></section>`).join('')}</div><section class="panel"><h2>Indicadores para contrastar hipótesis</h2>${indicatorTable(x)}<button class="secondary" onclick="go('Indicadores')">Editar indicadores</button></section>`;
-if(phase===3)body=`<section class="panel"><div class="flex" style="justify-content:space-between"><h2>Intervenciones</h2><button class="primary" onclick="go('Intervenciones')">Gestionar acciones →</button></div></section>`+(typeof atPanel==='function'?atPanel('initiative'):'')+renderLearningLabTile();
+if(phase===3)body=`<section class="panel"><div class="flex" style="justify-content:space-between"><h2>Plan de cambio</h2><button class="primary" onclick="go('Intervenciones')">Gestionar acciones →</button></div></section>`+(typeof atPanel==='function'?atPanel('initiative'):'')+renderLearningLabTile();
 if(phase===4)body=renderMeasurementPage(x,true);
 
 a.innerHTML=head+body;if(phase===4&&page==='RDAIM')void medLoadExternal();return}
@@ -369,8 +374,7 @@ if(page==='Diseño del aprendizaje'){a.innerHTML=ddDesignPage(x,'learning');if(t
 if(page==='Diagnóstico'){a.innerHTML=diagnosisPage(x);return}
 if(page==='Encuestas y experiencias'){a.innerHTML=eePage(x);return}
 if(page==='Indicadores'){a.innerHTML=renderIndicatorsEditor(x,hcxHero('Indicadores',x,'Define cómo sabrás si los resultados están cambiando.','RDAIM · RESULTADOS','◉'));return}
-if(page==='Plan de cambio'){a.innerHTML=planExecPreviewPage(x);return}
-if(page==='Intervenciones'){a.innerHTML=hcxHero('Gestionar intervenciones',x,'Convierte decisiones en acciones y acompaña su avance.','RDAIM · IMPLEMENTACIÓN','✦')+`<details class="hcx-fold hcx-action-create" id="action-editor"><summary><span class="hcx-fold-glyph" aria-hidden="true">＋</span><span class="hcx-fold-titles"><strong>Agregar acción</strong></span><span class="hcx-fold-chevron" aria-hidden="true">⌄</span></summary><div class="hcx-fold-content"><section class="panel"><h3 id="action-form-title">Nueva acción</h3><form id="action-form" onsubmit="addAction(event)"><input type="hidden" name="editIndex" value=""><div class="triple"><label>Acción<input name="name" required placeholder="¿Qué haremos?"></label><label>Dimensión<select name="dimension" onchange="actionLearningRefresh(this.form)">${[...new Set([...dims,...x.actions.map(a=>a.dimension).filter(Boolean)])].map(d=>`<option value="${safe(d)}">${safe(d)}</option>`).join('')}</select></label><label>Responsable<input name="owner" placeholder="Responsable"></label><label>Inicio<input name="start" type="date"></label><label>Fin<input name="end" type="date"></label><label>Origen<select name="source">${[...new Set(['Manual','Inteligencia artificial','Diagnóstico',...x.actions.map(a=>a.source).filter(Boolean)])].map(v=>`<option value="${safe(v)}">${safe(v)}</option>`).join('')}</select></label></div><label>Hipótesis<textarea name="hypothesis" class="action-hypothesis" placeholder="Dado que [situación identificada], esperamos que [acción propuesta] genere [cambio esperado]."></textarea></label>${actionLinksEditor(x)}<div data-action-learning hidden></div>${actionMechanismsEditor()}<div class="flex"><button class="primary" id="action-submit">+ Crear acción</button><button type="button" class="secondary hide" id="action-cancel" onclick="cancelActionEdit()">Cancelar edición</button></div></form></section></div></details>${typeof ivFilterPanel==='function'?ivFilterPanel(x):''}<div id="iv-board">${typeof ivBoard==='function'?ivBoard(x):kanban(x)+(typeof atPanel==='function'?atPanel('initiative'):'')+(typeof atChangePlanPanel==='function'?atChangePlanPanel(x):'')}</div>`;return}
+if(page==='Intervenciones'){a.innerHTML=hcxHero('Plan de cambio',x,'Convierte decisiones en acciones y acompaña su avance.','RDAIM · IMPLEMENTACIÓN','✦')+`<details class="hcx-fold hcx-action-create" id="action-editor"><summary><span class="hcx-fold-glyph" aria-hidden="true">＋</span><span class="hcx-fold-titles"><strong>Agregar acción</strong></span><span class="hcx-fold-chevron" aria-hidden="true">⌄</span></summary><div class="hcx-fold-content"><section class="panel"><h3 id="action-form-title">Nueva acción</h3><form id="action-form" onsubmit="addAction(event)"><input type="hidden" name="editIndex" value=""><div class="triple"><label>Acción<input name="name" required placeholder="¿Qué haremos?"></label><label>Dimensión<select name="dimension" onchange="actionLearningRefresh(this.form)">${[...new Set([...dims,...x.actions.map(a=>a.dimension).filter(Boolean)])].map(d=>`<option value="${safe(d)}">${safe(d)}</option>`).join('')}</select></label><label>Responsable<input name="owner" placeholder="Responsable"></label><label>Inicio<input name="start" type="date"></label><label>Fin<input name="end" type="date"></label><label>Origen<select name="source">${[...new Set(['Manual','Inteligencia artificial','Diagnóstico',...x.actions.map(a=>a.source).filter(Boolean)])].map(v=>`<option value="${safe(v)}">${safe(v)}</option>`).join('')}</select></label></div><label>Hipótesis<textarea name="hypothesis" class="action-hypothesis" placeholder="Dado que [situación identificada], esperamos que [acción propuesta] genere [cambio esperado]."></textarea></label>${actionLinksEditor(x)}<div data-action-learning hidden></div>${actionMechanismsEditor()}<div class="flex"><button class="primary" id="action-submit">+ Crear acción</button><button type="button" class="secondary hide" id="action-cancel" onclick="cancelActionEdit()">Cancelar edición</button></div></form></section></div></details>${typeof ivFilterPanel==='function'?ivFilterPanel(x):''}<div id="iv-board">${typeof ivBoard==='function'?ivBoard(x):kanban(x)+(typeof atPanel==='function'?atPanel('initiative'):'')+(typeof atChangePlanPanel==='function'?atChangePlanPanel(x):'')}</div>`+(typeof planExecPanel==='function'?planExecPanel(x):'');return}
 if(page==='Grafo de adopción'){renderAdoptionGraphPage(a,hcxHero('Grafo de adopción',x,'Explora quién influye, cómo se relacionan los actores y dónde aparecen barreras.','RDAIM · ANÁLISIS','◎'),x);return}
 if(page==='Pensamiento sistémico'){sysHubRender(a,x);return}
 if(page==='Simulación de agentes'){a.innerHTML=renderABMExperiencePage(x);return}

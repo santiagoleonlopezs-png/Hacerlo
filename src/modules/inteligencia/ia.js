@@ -158,7 +158,7 @@ function convertAIIntervention(index){
    source:'Inteligencia HACERLO · hipótesis generativa',createdAt:new Date().toISOString()
  });
  save();
- alert('La opción se agregó a Intervenciones como borrador pendiente. Completa responsable, dimensión y fechas antes de ejecutarla.');
+ alert('La opción se agregó al Plan de cambio como borrador pendiente. Completa responsable, dimensión y fechas antes de ejecutarla.');
  go('Intervenciones');
 }
 

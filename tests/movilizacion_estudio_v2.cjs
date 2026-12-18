@@ -28,7 +28,7 @@ assert.match(page,/Fortalecer la retroalimentación/);
 assert.match(page,/Piezas de ejecución/);
 const empty=ctx.renderMovilizacionEstudio({...x,actions:[]});
 assert.match(empty,/COMIENZA CON UNA ACCIÓN/);
-assert.match(empty,/Abrir Intervenciones/);
+assert.match(empty,/Abrir Plan de cambio/);
 const draft=ctx.mobDraftFromPattern('comunicacion','activar',x,action,
  {elements:{namedItem:k=>({value:k==='audienceId'?'aud-1':'b-1'})}});
 assert.match(draft.body,/Líderes de equipo/);

@@ -769,7 +769,7 @@ function renderCentroActivacion(x){
    '<div class="cac-empty-copy"><span class="cac-eyebrow">EMPIEZA POR UNA INTERVENCIÓN</span>'+
    '<h3>Activa un comportamiento desde una acción existente</h3>'+
    '<p>Primero define una intervención; después podrás comunicar, reconocer o reforzar sin configurar un recorrido obligatorio.</p></div>'+
-   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver intervenciones ↗</button>'+(typeof csSwitch==='function'?'<button class="secondary" type="button" onclick="csSwitch(true)">Aprendizaje ↗</button>':'')+'</section>';
+   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver plan de cambio ↗</button>'+(typeof csSwitch==='function'?'<button class="secondary" type="button" onclick="csSwitch(true)">Aprendizaje ↗</button>':'')+'</section>';
  }else{
   const action=row.action,allSteps=cacSteps(action),drafts=allSteps.filter(s=>s.status==='draft').length;
   const sent=allSteps.filter(s=>['sent','partial','scheduled'].includes(s.status)).length;

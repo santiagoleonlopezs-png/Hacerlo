@@ -607,7 +607,7 @@ function ddCommSave(e){
  }catch(err){if(error)error.textContent=err.message;else alert(err.message);}
 }
 function ddCommDeleteReason(x,a){
- if(a?.designOrigin?.kind!=='communication'||a.dimension!=='Entendimiento'||ddRows(a.mechanisms).some(m=>m!=='comunicacion'&&m!=='ninguno'))return 'Esta acción pertenece también a otro proceso. Gestiona su eliminación en Intervenciones.';
+ if(a?.designOrigin?.kind!=='communication'||a.dimension!=='Entendimiento'||ddRows(a.mechanisms).some(m=>m!=='comunicacion'&&m!=='ninguno'))return 'Esta acción pertenece también a otro proceso. Gestiona su eliminación en el Plan de cambio.';
  if(a.communicationExecutionV1?.date||ddRows(a.contentStudioV1).length||ddRows(a.activationSequence).some(v=>(v.status||'draft')!=='draft'||v.logId||v.pulsePublicationId))return 'La acción tiene ejecución, recursos o historial. No se eliminará desde el diseño.';
  if(ddRows(x.communicationPulseV1?.diagnosticLinks).some(l=>ddId(l.actionId)===ddId(a.id)))return 'La acción tiene encuestas vinculadas.';
  if(typeof cloudReady!=='undefined'&&cloudReady&&x._cloudId){
@@ -685,7 +685,7 @@ function ddCommunicationDetail(x,{action:a,index},external){
  '<details class="dd-session-fold"><summary>Activación e historial</summary>'+(manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+(history||'<p class="dd-note">Todavía no hay versiones de envío.</p>')+'</details>'+
  (typeof cpDetail==='function'?'<details class="dd-session-fold"><summary>Valoración y encuestas</summary><div id="cp-feedback-box" data-action-index="'+index+'">'+cpDetail(x,a,index)+'</div></details>':'')+
  '<details class="dd-session-fold"><summary>Más opciones</summary>'+ddMessagePreview('Contexto de la acción',info)+
- '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en Intervenciones ↗</button></div></details></section>';
+ '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en el Plan de cambio ↗</button></div></details></section>';
 }
 function ddRecordExternal(e,index){
  e.preventDefault();const x=current(),row=ddCommunicationRows(x).find(r=>r.index===index);if(!row)return;

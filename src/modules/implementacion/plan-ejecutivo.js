@@ -201,7 +201,7 @@ function planExecMakeSlides(x){
  const actions=ordered.slice(0,4);
  const actionBody='<div class="plan-exec-stat-strip">'+planExecKpi(activities.length,'Acciones')+planExecKpi(active,'En ejecución')+planExecKpi(completed,'Completadas')+'</div>'+
   (actions.length?'<div class="plan-exec-action-grid">'+actions.map(v=>'<article class="plan-exec-action-card"><div class="plan-exec-action-top"><span class="plan-section-caption">'+planExecEsc(planExecBrief(x.actions[v.index]?.dimension||'Acción',38))+'</span>'+planExecStatus(v.status)+'</div>'+
-  '<strong>'+planExecBriefText(v.name,105)+'</strong><small>'+planExecBriefText(v.owner,65,'Responsable por definir')+'</small></article>').join('')+'</div>':planExecEmpty('Aún no se han registrado acciones en Intervenciones'))+
+  '<strong>'+planExecBriefText(v.name,105)+'</strong><small>'+planExecBriefText(v.owner,65,'Responsable por definir')+'</small></article>').join('')+'</div>':planExecEmpty('Aún no se han registrado acciones en el Plan de cambio'))+
   planExecSelectionNote(activities.length,actions.length,'acciones');
  const prepared=activities.reduce((sum,v)=>sum+v.prepared,0),activated=activities.reduce((sum,v)=>sum+v.declared,0),laboratory=activities.filter(v=>v.lab).length;
  const dated=ordered.filter(v=>v.start||v.end);
@@ -240,13 +240,13 @@ function planExecSlideHTML(slide,index,total,options={}){
   '<div class="plan-slide-body">'+slide.html+'</div>'+
   (slide.mode==='cover'?'':'<footer class="plan-slide-foot"><span>Plan de cambio · '+planExecEsc(slide.label)+'</span></footer>')+'</article>';
 }
-function planExecPreviewPage(x){
+function planExecPreviewPage(x,embedded=false){
  const slides=planExecMakeSlides(x);
  if(!slides.length)return '<section class="panel">Selecciona una iniciativa para construir su plan de cambio.</section>';
  planExecSlideIndex=Math.min(planExecSlideIndex,slides.length-1);
  const ready=[!!planExecResult(x).title,!!planExecObjective(x),(x.diagnosisFindings||[]).length>0||(Object.keys(x.behaviorDiagnosis||{}).length>0),(x.audiences||[]).length>0,(x.actions||[]).length>0,(x.indicators||[]).length>0].filter(Boolean).length;
  return '<div class="plan-exec-page">'+
-  hcxHero('Plan de cambio',x,'Una presentación ejecutiva construida con la información registrada en tu iniciativa.','RDAIM · IMPLEMENTACIÓN','◈')+
+  (embedded?'':hcxHero('Plan de cambio',x,'Una presentación ejecutiva construida con la información registrada en tu iniciativa.','RDAIM · IMPLEMENTACIÓN','◈'))+
   '<section class="plan-exec-intro"><div><span class="plan-overline">PLAN EJECUTIVO · ACTUALIZACIÓN EN TIEMPO REAL</span>'+
   '<h2>Tu estrategia, lista para presentar</h2><p>Del resultado esperado a las intervenciones y las decisiones para líderes. Sin volver a diligenciar información.</p>'+
   '<div class="plan-progress"><span>'+ready+'/6 fuentes principales con información</span>'+
@@ -262,6 +262,22 @@ function planExecPreviewPage(x){
   planExecEsc(index===0?(x.name||slide.title):slide.title)+'</strong><small>'+planExecEsc(slide.label)+'</small></div>'+
   '</button>').join('')+'</div>'+
   '<p class="plan-exec-note">Este plan es una vista de lectura: no modifica resultados, diagnósticos, acciones ni indicadores. Los campos pendientes se señalan sin inventar datos. Las pantallas contienen información organizacional; preséntalas solo ante audiencias autorizadas.</p></div>';
+}
+/* Presentación al final del Plan de cambio: mismo modelo y configuración, sin duplicar acciones.
+   El estado del desplegable es local y separado por usuario, organización e iniciativa. */
+let planExecPanelState=null;
+function planExecPanelKey(x){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id||'']);}
+function planExecPanelIsOpen(x){return !!x&&planExecPanelState?.key===planExecPanelKey(x)&&planExecPanelState.open===true;}
+function planExecSetPanelOpen(x,open){if(x)planExecPanelState={key:planExecPanelKey(x),open:!!open};}
+function planExecPanelToggle(el){
+ if(!el?.isConnected)return;
+ const x=typeof current==='function'?current():null;if(!x)return;
+ planExecSetPanelOpen(x,el.open);
+ if(typeof rememberWorkspacePosition==='function')rememberWorkspacePosition();
+}
+function planExecPanel(x){
+ if(!x)return '';
+ return '<details class="at-panel plan-presentation-panel" id="plan-presentation-panel"'+(planExecPanelIsOpen(x)?' open':'')+' ontoggle="planExecPanelToggle(this)"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Presentación del plan</strong><small>Vista ejecutiva, diapositivas y PDF</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body">'+planExecPreviewPage(x,true)+'</div></details>';
 }
 function planExecEnsureOverlay(){
  let root=document.getElementById('plan-exec-overlay');

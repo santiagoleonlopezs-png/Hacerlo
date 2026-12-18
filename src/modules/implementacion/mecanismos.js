@@ -58,7 +58,7 @@ function mobilizationActionCard(action,index,kind){
   '<label>Evidencia del comportamiento<input name="evidence" maxlength="250" placeholder="¿Qué hecho verificable lo respalda?" value="'+safe(details.evidence||'')+'"></label></div>';
  return '<article class="hcx-mobilization-card"><div class="hcx-mobilization-card-head"><div>'+
   '<h3>'+safe(action.name||'Acción sin nombre')+'</h3><p class="muted">'+safe(action.owner||'Sin responsable')+
-  ' · '+safe(action.status||'Pendiente')+'</p></div><button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ver en Intervenciones ↗</button></div>'+
+  ' · '+safe(action.status||'Pendiente')+'</p></div><button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ver en el Plan de cambio ↗</button></div>'+
   '<details class="hcx-fold"><summary><span class="hcx-fold-titles"><strong>'+(communicator?'Preparar comunicación':'Preparar reconocimiento')+
   '</strong><small>'+((communicator?details.message:details.practice)?'Configuración registrada':'Configurar ejecución')+
   '</small></span><span class="hcx-fold-chevron">⌄</span></summary><div class="hcx-fold-content">'+
@@ -83,13 +83,13 @@ function renderMovilizacionRefuerzo(x){
   return '<section class="hcx-mobilization-section"><div class="hcx-mobilization-title"><h2>'+label+
    '</h2><p class="muted">'+desc+'</p><small>'+actions.length+' acciones vinculadas</small></div>'+
    (actions.length?actions.map(({action,index})=>mobilizationActionCard(action,index,kind)).join(''):
-   '<div class="hcx-lab-note">No hay acciones vinculadas. Selecciona este mecanismo al crear o editar una acción en Intervenciones.</div>')+
+   '<div class="hcx-lab-note">No hay acciones vinculadas. Selecciona este mecanismo al crear o editar una acción en el Plan de cambio.</div>')+
    '</section>';
  };
  return '<div class="hcx-mobilization">'+hcxHero('Movilización y refuerzo',x,
   'Activa y refuerza comportamientos con comunicaciones y reconocimiento vinculados a tus acciones.',
   'RDAIM · IMPLEMENTACIÓN','✧')+
-  '<div class="hcx-mobilization-intro"><span>Una acción, varios mecanismos.</span> La creación y el seguimiento permanecen en Intervenciones.'+
+  '<div class="hcx-mobilization-intro"><span>Una acción, varios mecanismos.</span> La creación y el seguimiento permanecen en el Plan de cambio.'+
   '<button type="button" class="secondary" onclick="go(\'Intervenciones\')">Gestionar acciones ↗</button></div>'+
   section('comunicacion','Comunicaciones','Diseña mensajes y define sus audiencias y canales.')+
   section('reconocimiento','Reconocimiento','Define qué comportamiento observable reconocer y con qué evidencia.')+
