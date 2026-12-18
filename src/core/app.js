@@ -217,6 +217,7 @@ async function logoutHacerlo(){
   if(error)throw error;
   if(typeof ddClearTemporary==='function')ddClearTemporary();
   if(typeof labAdaptiveClear==='function')labAdaptiveClear();
+  if(typeof csClear==='function')csClear();
   clearTimeout(syncTimer);cloudReady=false;cloudOrgId=null;cloudUserId=null;syncPending=false;
    page='Inicio';phase=0;expandedNavStep=null;
   db={initiatives:[],selected:null};

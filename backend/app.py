@@ -50,6 +50,7 @@ def health():
         'adaptive_lab': 'practice-v2',
         'communication_design': 'pilot-v1',
         'learning_design': 'instructional-v3',
+        'content_studio': 'studio-v1',
         'abm_model_version': MODEL_VERSION,
         'mesa': 'pending',
         'pysd': 'pending'
@@ -451,6 +452,7 @@ from adaptive_lab import context_for, decode as lab_decode, scenario as lab_scen
 class AdaptiveLabRequest(BaseModel):
     initiative_id: UUID
     operation: str = Field(pattern=r'^(generate|turn|evaluate)$')
+    free_only: bool = False
     behavior_id: str = Field(min_length=1, max_length=100)
     behavior_ids: Optional[List[str]] = Field(default=None, min_length=1, max_length=500)
     audience_id: Optional[str] = Field(default=None, min_length=1, max_length=100)
@@ -548,7 +550,7 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
     }
     try:
         result = post_json('https://openrouter.ai/api/v1/chat/completions',
-                           {'model': os.getenv('HACERLO_LAB_MODEL') or 'openrouter/free',
+                           {'model': ('openrouter/free' if payload.free_only else (os.getenv('HACERLO_LAB_MODEL') or 'openrouter/free')),
                             'messages': [{'role':'system','content':prefix + prompts[payload.operation]},
                                          {'role':'user','content':raw}],
                             'temperature': 0.2 if payload.operation == 'evaluate' else 0.6,
@@ -575,7 +577,8 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
 
 # Diseño comunicacional: crear mensajes sin crear intervenciones ni activar envíos.
 from communication_design import (communication_context, messages_from_response, learning_context,
-                                  request_learning_topics, instructional_context, request_instructional_design)
+                                  request_learning_topics, instructional_context, request_instructional_design, request_content_studio)
+from content_studio import studio_context
 
 class CommunicationDesignRequest(BaseModel):
     initiative_id: UUID
@@ -594,6 +597,11 @@ class CommunicationDesignRequest(BaseModel):
     instructional_steps: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=60)
     learning_evidence: str = Field(default="", max_length=250)
     learning_group_ids: Optional[List[str]] = Field(default=None, max_length=500)
+    studio_kind: Optional[str] = Field(default=None, max_length=30)
+    studio_action_index: Optional[int] = Field(default=None, ge=0)
+    studio_action_id: str = Field(default="", max_length=100)
+    studio_action_name: str = Field(default="", max_length=600)
+    studio_brief: str = Field(default="", max_length=800)
     bias: Optional[str] = Field(default=None, min_length=1, max_length=50)
     biases: Optional[List[str]] = Field(default=None, min_length=1, max_length=30)
 
@@ -627,8 +635,12 @@ def ai_communication_design(payload: CommunicationDesignRequest, authorization: 
     except Exception:
         raise HTTPException(403, 'Necesitas permiso de edición en esta iniciativa.')
     try:
-        context = learning_context(state,payload.audience_id,payload.behavior_id,payload.topic,payload.audience_ids,payload.behavior_ids,payload.learning_topic,payload.learning_subtopics) if payload.learning else communication_context(state, payload.audience_id, payload.behavior_id, payload.topic, payload.biases if payload.biases is not None else payload.bias,payload.audience_ids,payload.behavior_ids)
-        if payload.learning and payload.instructional_design:
+        if payload.studio_kind:
+            context = studio_context(state, payload.studio_action_index, payload.studio_action_id,
+                                     payload.studio_action_name, payload.studio_kind, payload.studio_brief)
+        else:
+            context = learning_context(state,payload.audience_id,payload.behavior_id,payload.topic,payload.audience_ids,payload.behavior_ids,payload.learning_topic,payload.learning_subtopics) if payload.learning else communication_context(state, payload.audience_id, payload.behavior_id, payload.topic, payload.biases if payload.biases is not None else payload.bias,payload.audience_ids,payload.behavior_ids)
+        if not payload.studio_kind and payload.learning and payload.instructional_design:
             if not (payload.learning_topic.strip() or payload.topic.strip() or payload.learning_subtopics):
                 raise ValueError("Registra el tema, la brecha o los subtemas antes de generar el diseño.")
             context = instructional_context(
@@ -661,6 +673,14 @@ def ai_communication_design(payload: CommunicationDesignRequest, authorization: 
         'el mensaje aplica los mecanismos y qué podría comprobarse"}]}. Hasta tres propuestas; no envíes mensajes.'
     )
     try:
+        if payload.studio_kind:
+            proposal = request_content_studio(
+                context, payload.studio_kind, {'Authorization':'Bearer '+key,'Content-Type':'application/json',
+                                               'HTTP-Referer':'https://app.hacerlofc.com','X-Title':'HACERLO Estudio'},
+                post_interpretation_json, request_started+62,
+                configured_model=os.getenv('HACERLO_ACTIVATION_MODEL') or '',
+            )
+            return {'studioResource': proposal}
         if payload.learning:
             propose = request_instructional_design if payload.instructional_design else request_learning_topics
             proposal = propose(

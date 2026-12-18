@@ -80,6 +80,7 @@ function cacKeepVisibleDraft(){
 function cacPrepareNavigation(target){
  if(typeof page==='undefined')return true;
  if(page==='Centro de activación'&&cacEditorOpen&&!cacKeepVisibleDraft())return false;
+ if(page==='Centro de activación'&&target!=='Centro de activación'&&typeof csLeave==='function'&&typeof csActive!=='undefined'&&csActive)csLeave();
  if(target==='Centro de activación'){cacEditorOpen=false;cacStepId=null;}
  return true;
 }
@@ -750,6 +751,10 @@ function cacFoldToggle(el){
   ?.forEach(d=>{if(d!==el)d.open=false});
 }
 function renderCentroActivacion(x){
+ if(typeof csActive!=='undefined'&&csActive&&typeof csStudio==='function'){
+  const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,'','RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
+  return '<div class="cac-home cac-home-streamlined">'+title+csNavHTML()+csStudio(x)+'</div>';
+ }
  const rows=cacActions(x),row=cacAction(x),
   sequence=row?cacSequenceSteps(row.action):[],direct=row?cacDirectSteps(row.action):[],step=cacStep(row);
  if(x?._cloudId&&cacHistoryFor!==x._cloudId){
@@ -775,9 +780,10 @@ function renderCentroActivacion(x){
     '<select onchange="cacChooseAction(this.value)" aria-label="Intervención de origen">'+
     rows.map(r=>'<option value="'+r.index+'"'+(row.index===r.index?' selected':'')+'>'+cacSafe(r.action.name||'Acción')+'</option>').join('')+
     '</select></label></div>'+
-   (!editing?'<div class="cac-launch-bottom"><div class="cac-launch-actions">'+
+   (!editing?'<div class="cac-launch-bottom cs-launch-bottom"><div class="cac-launch-actions cs-launch-actions">'+
+    (typeof csLaunchActions==='function'?csLaunchActions(row):
     '<button class="primary cac-launch-primary" type="button" onclick="cacStartDirect(\'comunicacion\')">✉ '+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</button>'+
-    '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">✧ Nuevo reconocimiento</button>'+
+    '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">✧ Nuevo reconocimiento</button>')+
     (!sequence.length?'<details class="cac-action-menu"><summary>Más opciones <span aria-hidden="true">⌄</span></summary>'+
      '<div><button type="button" class="secondary" onclick="cacBuildSequence()">＋ Crear secuencia opcional</button></div></details>':'')+
     '</div><div class="cac-launch-counts"><span>'+drafts+' '+(drafts===1?'borrador':'borradores')+'</span>'+
@@ -826,7 +832,7 @@ function renderCentroActivacion(x){
    chooser+directSection+sequenceSection+more;
  }
  const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,
-  'Comunica, reconoce y refuerza comportamientos desde cada intervención.',
+  'Comunica, reconoce y desarrolla comportamientos desde cada intervención.',
   'RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
  const technical='<details class="cac-technical" ontoggle="cacFoldToggle(this)"><summary><span class="cac-fold-mark">◷</span>'+
   '<span class="cac-fold-copy"><strong>Resultados de tu activación</strong>'+
@@ -847,8 +853,8 @@ function renderCentroActivacion(x){
    '<div class="cac-metric-links"><button type="button" class="secondary" onclick="go(\'Indicadores\')">Ver indicadores</button>'+
    '<button type="button" class="secondary" onclick="go(\'Analítica\')">Ir a Analítica</button></div></section>'+
   '</div></details>';
- return '<div class="cac-home cac-home-streamlined">'+title+
+ return '<div class="cac-home cac-home-streamlined">'+title+(typeof csNavHTML==='function'&&!editing?csNavHTML():'')+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
-  (!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+content+technical+
+  content+(!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';
 }
