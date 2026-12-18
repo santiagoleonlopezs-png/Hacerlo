@@ -154,3 +154,8 @@
 .dd-comm-detail .dd-item.dd-preview{margin:9px 0 0}
 .dd-comm-detail .cp-detail{margin-top:8px;border:0;padding:0}
 .dd-comm-detail .dd-version-picker{margin:9px 0}
+
+/* Conserva los tres filtros originales y agrega Grupo como cuarta opción sin estrecharlos. */
+.iv-filter-fields-with-groups{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.iv-filter-fields-with-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.iv-filter-fields-with-groups{grid-template-columns:1fr}}

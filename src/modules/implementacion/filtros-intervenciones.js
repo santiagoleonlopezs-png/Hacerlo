@@ -6,9 +6,9 @@ const ivGroupLabels={dimension:'Dimensión',audience:'Audiencia',groupFilter:'Gr
 function ivGroupOptions(x){
  return (typeof audGroups==='function'?audGroups(x):[]).filter(g=>g?.id!=null&&ivId(g.id)!=='').map(g=>({id:ivId(g.id),name:typeof audGroupLabel==='function'?audGroupLabel(x,g):g.name||'Sin nombre'}));
 }
-function ivGroupKinds(x){return ['dimension','audience',...(ivGroupOptions(x).length?['groupFilter']:[]),'behavior'];}
+function ivGroupKinds(x){return ['dimension','audience','behavior',...(ivGroupOptions(x).length?['groupFilter']:[])];}
 function ivKey(x){return JSON.stringify([typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,x?._cloudId||x?.id]);}
-function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',groupFilter:'',group:'dimension',filtersOpen:false};if(interventionView.groupFilter&&!ivGroupOptions(x).some(g=>g.id===interventionView.groupFilter))interventionView.groupFilter='';if(interventionView.group==='groupFilter'&&!ivGroupOptions(x).length)interventionView.group='dimension';return interventionView;}
+function ivState(x){const key=ivKey(x);if(interventionView?.key!==key)interventionView={key,audience:'',behavior:'',dimension:'',groupFilter:'',group:'dimension',filtersOpen:false,timeOpen:false,planOpen:false};if(interventionView.groupFilter&&!ivGroupOptions(x).some(g=>g.id===interventionView.groupFilter))interventionView.groupFilter='';if(interventionView.group==='groupFilter'&&!ivGroupOptions(x).length)interventionView.group='dimension';return interventionView;}
 function ivIds(action,kind){
  const plural=kind==='audience'?'audienceIds':'behaviorIds',single=kind==='audience'?'audienceId':'behaviorId',raw=Array.isArray(action?.[plural])?action[plural]:action?.[single]!=null?[action[single]]:[];
  return [...new Set(raw.filter(v=>v!=null&&ivId(v)!=='').map(ivId))];
@@ -46,17 +46,18 @@ function ivFilterSelect(x,kind,label){const state=ivState(x),options=ivOptions(x
 function ivFilterPanel(x){
  const state=ivState(x),groups=ivGroupOptions(x);
  const groupField=groups.length?'<label>Grupo<select data-iv-filter="groupFilter" onchange="ivSetFilter(this.dataset.ivFilter,this.value)"><option value="">Todos los grupos</option>'+groups.map(g=>'<option value="'+safe(g.id)+'"'+(state.groupFilter===String(g.id)?' selected':'')+'>'+safe(g.name)+'</option>').join('')+'</select></label>':'';
- const fields=ivFilterSelect(x,'audience','Audiencia')+groupField+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión');
- return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+(ivKinds.filter(k=>state[k]).length+(state.groupFilter?1:0))+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
+ const fields=ivFilterSelect(x,'audience','Audiencia')+ivFilterSelect(x,'behavior','Comportamiento')+ivFilterSelect(x,'dimension','Dimensión')+groupField;
+ return '<details class="panel iv-filters iv-filters-compact" '+(state.filtersOpen?'open':'')+' ontoggle="ivToggleFilters(this)"><summary><span><strong>Explorar y filtrar</strong><small id="iv-filter-active">'+(ivKinds.filter(k=>state[k]).length+(state.groupFilter?1:0))+' filtros activos</small></span><span id="iv-filter-count" class="iv-count" role="status">'+ivRows(x).length+' de '+(x.actions||[]).length+' acciones</span></summary><div class="iv-filter-body"><div class="iv-filter-fields'+(groups.length?' iv-filter-fields-with-groups':'')+'">'+fields+'</div><button class="secondary" type="button" onclick="ivResetFilters()">Limpiar filtros</button></div></details>';
 }
-function ivToggleFilters(el){if(current())ivState(current()).filtersOpen=!!el.open;}
+function ivToggleFilters(el){if(el?.isConnected!==false&&current())ivState(current()).filtersOpen=!!el.open;}
+function ivTogglePanel(el,field){if(el?.isConnected!==false&&current()&&['timeOpen','planOpen'].includes(field))ivState(current())[field]=!!el.open;}
+function ivPanelAttrs(x,field){return (ivState(x)[field]?' open':'')+' ontoggle="ivTogglePanel(this,\''+field+'\')"';}
 function ivBoard(x){return kanban(x,ivRows(x))+(typeof atPanel==='function'?atPanel('initiative',true):'')+(typeof atChangePlanPanel==='function'?atChangePlanPanel(x,true):'');}
 function ivRefresh(){
  const x=current(),root=document.getElementById('iv-board');if(!x||!root)return;
- const openTime=root.querySelector('.at-panel:not(.at-change-plan)')?.open,openPlan=root.querySelector('.at-change-plan')?.open;
+ const time=root.querySelector('.at-panel:not(.at-change-plan)'),plan=root.querySelector('.at-change-plan'),state=ivState(x);
+ if(time)state.timeOpen=!!time.open;if(plan)state.planOpen=!!plan.open;
  root.innerHTML=ivBoard(x);
- if(openTime){const el=root.querySelector('.at-panel:not(.at-change-plan)');if(el)el.open=true;}
- if(openPlan){const el=root.querySelector('.at-change-plan');if(el)el.open=true;}
  const count=document.getElementById('iv-filter-count');if(count)count.textContent=ivRows(x).length+' de '+(x.actions||[]).length+' acciones';const active=document.getElementById('iv-filter-active');if(active)active.textContent=(ivKinds.filter(k=>ivState(x)[k]).length+(ivState(x).groupFilter?1:0))+' filtros activos';
 }
 function ivSetFilter(kind,value){
@@ -77,7 +78,7 @@ function ivGroup(x,kind,filtered=true){
  const selected=ivState(x)[kind];return [...groups.values()].filter(g=>!filtered||!selected||g.id===selected);
 }
 function ivSetGroup(kind){
- const x=current();if(!x||!ivGroupKinds(x).includes(kind))return;ivState(x).group=kind;
+ const x=current();if(!x||!ivGroupKinds(x).includes(kind))return;ivState(x).group=kind;ivState(x).planOpen=true;
  const old=document.querySelector('#iv-board .at-change-plan');if(!old)return;old.outerHTML=atChangePlanPanel(x,true);
  const next=document.querySelector('#iv-board .at-change-plan');if(next)next.open=true;
 }

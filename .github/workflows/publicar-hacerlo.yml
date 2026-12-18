@@ -139,6 +139,7 @@ jobs:
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/comunicacion_integrada_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/estudio_contenidos_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/explorar_acciones_dom.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/plan_cambio_integrado_dom.cjs
           node --check src/modules/analisis/capacidad-adaptativa.js
           node --check src/modules/analisis/capacidad-adaptativa-lectura.js
           node --check src/modules/analisis/capacidad-adaptativa-simulacion-ui.js

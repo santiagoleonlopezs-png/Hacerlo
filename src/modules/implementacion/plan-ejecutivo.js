@@ -273,11 +273,25 @@ function planExecPanelToggle(el){
  if(!el?.isConnected)return;
  const x=typeof current==='function'?current():null;if(!x)return;
  planExecSetPanelOpen(x,el.open);
+ if(el.open)planExecPopulatePanel(el,x);
  if(typeof rememberWorkspacePosition==='function')rememberWorkspacePosition();
+}
+function planExecSafePreview(x){
+ try{return planExecPreviewPage(x,true);}
+ catch(error){return '<p class="at-empty" role="status">No pudimos preparar la presentación. Tu plan de cambio y sus acciones siguen disponibles.</p><button type="button" class="secondary" onclick="planExecRetryPanel()">Reintentar presentación</button>';}
+}
+function planExecPopulatePanel(el,x,force=false){
+ const body=el?.querySelector?.('[data-plan-preview]');if(!body||(!force&&body.dataset.loaded==='true'))return;
+ body.innerHTML=planExecSafePreview(x);body.dataset.loaded='true';
+}
+function planExecRetryPanel(){
+ const x=typeof current==='function'?current():null,el=document.getElementById('plan-presentation-panel');
+ if(x&&el?.open)planExecPopulatePanel(el,x,true);
 }
 function planExecPanel(x){
  if(!x)return '';
- return '<details class="at-panel plan-presentation-panel" id="plan-presentation-panel"'+(planExecPanelIsOpen(x)?' open':'')+' ontoggle="planExecPanelToggle(this)"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Presentación del plan</strong><small>Vista ejecutiva, diapositivas y PDF</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body">'+planExecPreviewPage(x,true)+'</div></details>';
+ const open=planExecPanelIsOpen(x);
+ return '<details class="at-panel plan-presentation-panel" id="plan-presentation-panel"'+(open?' open':'')+' ontoggle="planExecPanelToggle(this)"><summary><span class="at-icon" aria-hidden="true">▤</span><span><strong>Presentación del plan</strong><small>Vista ejecutiva, diapositivas y PDF</small></span><span class="at-chevron" aria-hidden="true">⌄</span></summary><div class="at-body" data-plan-preview data-loaded="'+open+'">'+(open?planExecSafePreview(x):'')+'</div></details>';
 }
 function planExecEnsureOverlay(){
  let root=document.getElementById('plan-exec-overlay');
