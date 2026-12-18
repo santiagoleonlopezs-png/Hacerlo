@@ -2,6 +2,7 @@
 from activation_drafting import compact
 from adaptive_lab import decode, resolve_behaviors, behavior_details
 from interpretation import INTERPRETATION_MODELS, provider_error_details
+from content_studio import studio_prompt, studio_parse
 import json
 import time
 from urllib.error import HTTPError, URLError
@@ -209,16 +210,20 @@ def request_learning_topics(context, headers, send, deadline, configured_model="
     return _request_learning_proposal(context, headers, send, deadline, configured_model, clock)
 
 
+def request_content_studio(context, kind, headers, send, deadline, configured_model="", clock=time.monotonic):
+    return _request_learning_proposal(context, headers, send, deadline, configured_model, clock, studio_kind=kind)
+
+
 def _request_learning_proposal(context, headers, send, deadline, configured_model, clock,
-                               instructional=False):
+                               instructional=False, studio_kind=None):
     """Two bounded attempts on free models; never route this feature to a paid fallback."""
     explicit = configured_model if configured_model.endswith(":free") else ""
     models = list(dict.fromkeys([m for m in (explicit, *INTERPRETATION_MODELS) if m]))[:2]
     body = {
-        "messages": [{"role": "system", "content": INSTRUCTIONAL_PROMPT if instructional else LEARNING_PROMPT},
+        "messages": [{"role": "system", "content": studio_prompt(studio_kind) if studio_kind else INSTRUCTIONAL_PROMPT if instructional else LEARNING_PROMPT},
                      {"role": "user", "content": json.dumps(context, ensure_ascii=False)}],
         "temperature": 0.35,
-        "max_tokens": 2300 if instructional else 1500,
+        "max_tokens": 2600 if studio_kind else 2300 if instructional else 1500,
         "response_format": {"type": "json_object"},
         "provider": {"require_parameters": True},
         "reasoning": {"enabled": False, "exclude": True},
@@ -237,6 +242,8 @@ def _request_learning_proposal(context, headers, send, deadline, configured_mode
             message = choice["message"]
             if choice.get("finish_reason") in ("length", "content_filter") or message.get("refusal"):
                 raise ValueError("incomplete_learning_response")
+            if studio_kind:
+                return studio_parse(message["content"], studio_kind)
             if instructional:
                 return instructional_design_from_response(message["content"])
             topics = learning_topics(message["content"])
