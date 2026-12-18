@@ -146,3 +146,11 @@
 .dd-session-subtopic-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .dd-session-subtopic-tools button{width:auto!important;min-width:0!important;min-height:28px!important;font-size:11.5px!important;padding:5px 9px!important;box-shadow:none!important}
 @media(max-width:720px){.dd-session-subtopic-tools button{min-height:36px!important}}
+/* Las acciones de comunicación siguen la misma ficha compacta del aprendizaje. */
+.dd-comm-accordion{margin-top:10px}
+.dd-comm-accordion .dd-plan-row{width:auto!important;max-width:100%}
+.dd-comm-detail .dd-session-fold{margin-top:8px}
+.dd-comm-detail .dd-session-fold>summary{font-weight:500}
+.dd-comm-detail .dd-item.dd-preview{margin:9px 0 0}
+.dd-comm-detail .cp-detail{margin-top:8px;border:0;padding:0}
+.dd-comm-detail .dd-version-picker{margin:9px 0}

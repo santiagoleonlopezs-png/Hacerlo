@@ -136,10 +136,7 @@ function lcMoveStation(e){
 }
 function lcOpenSimulation(i){
  const x=current(),o=lcSelected(x)?.refs[i];if(!o||!lcOK())return;
- if(typeof labAdaptiveGet==='function'){
-  const v=labAdaptiveGet(x);
-  if(!v.scenario&&!v.busy){Object.assign(v,{mode:'design',behavior:ddBehaviorIds(o.record)[0]||'',behaviorIds:ddBehaviorIds(o.record),audienceIds:ddRecordAudienceIds(x,o.record),training:'learning',topic:o.topic});}else{alert('Ya tienes una simulación en curso. Se conservará; puedes iniciar una nueva desde Simulación con IA.');}
- }
+ if(typeof csOpenSimulationForAction==='function'){csOpenSimulationForAction(o.index);return;}
  go('Simulación con IA');
 }
 function lcMount(root,x){

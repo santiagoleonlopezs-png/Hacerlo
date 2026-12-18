@@ -28,9 +28,11 @@ assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 1');
 submit(q('.dd-action-fold form'));assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 2');
 submit(q('.dd-action-fold form'));assert.equal(x.actions.length,2);assert.ok(x.actions.every(a=>a.dimension==='Entendimiento'&&a.activationSequence.length===1&&a.behaviorIds.slice().sort().join(',')==='b1,b2'));
 q('.dd-tabs button[onclick*="plan"]').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
-q('.dd-plan-row').click();assert.equal(d.querySelectorAll('.dd-single').length,1);assert.equal(q('.dd-plan-row'),null);assert.equal(q('.dd-single form'),null);
-assert.equal(q('.dd-single h2').textContent,'Comunicado 1');q('.dd-single button').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
-d.querySelectorAll('.dd-plan-row')[1].click();assert.equal(q('.dd-single h2').textContent,'Comunicado 2');q('.dd-single button[onclick^="ddOpenActivation"]').click();
+assert.equal(q('.dd-comm-accordion').open,false,'Lista de acciones inicialmente cerrada');
+q('.dd-comm-accordion summary').click();q('.dd-plan-row').click();
+assert.equal(d.querySelectorAll('.dd-single').length,1);assert.equal(d.querySelectorAll('.dd-plan-row').length,2,'El listado permanece al abrir una acción');assert.equal(q('.dd-single form'),null);assert.equal(q('.dd-single details[open]'),null);
+assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 1');q('.dd-single [onclick="ddCommClose()"]').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
+d.querySelectorAll('.dd-plan-row')[1].click();assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 2');q('.dd-single button[onclick^="ddOpenActivation"]').click();
 assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.equal(q('#cac-ai-create'),null);assert.equal(x.actions[0].activationSequence.length,1);
 async function checkDrafts(){
  x._cloudId='fixture';w.cloudReady=true;w.SUPABASE_URL='https://fixture.invalid';w.SUPABASE_PUBLISHABLE_KEY='fixture';w.confirmCloudSave=async()=>({ok:true});w.sb={auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}};
@@ -139,6 +141,15 @@ async function checkDrafts(){
  assert.equal(x.actions.length,4);assert.equal(q('.dd-session-ideas').querySelector('strong').textContent,'Tema antiguo');
  q('.dd-session-idea button').click();session=q('.dd-session-form');assert.equal(session.elements.name.value,'Tema antiguo');assert.ok(session.querySelector('[name="audienceIds"][value="a1"]').checked);submit(session);
  assert.equal(x.actions.length,5);assert.equal(q('.dd-session-ideas'),null);assert.equal(x.learningDesignV1[0].topics[0],'Tema antiguo');
+ // Comunicaciones: acciones directas y editor plegado, sin duplicar ni enviar.
+ w.cloudReady=false;w.page='Diseño comunicacional';w.ddResetCommunication();w.render=()=>{d.querySelector('#app').innerHTML=w.ddDesignPage(x,'communication')};w.render();w.ddSelectTab('plan');
+ const commBefore=x.actions.length;w.ddCommOpen(null,'new');let cf=q('.dd-comm-form');
+ assert.equal(cf.querySelectorAll('[required]').length,1);assert.equal(cf.querySelectorAll('details[open]').length,0);cf.elements.name.value='Acción comunicacional libre';submit(cf);
+ assert.equal(x.actions.length,commBefore+1);const ca=x.actions.at(-1),ci=x.actions.length-1;assert.equal(ca.activationSequence,undefined);
+ w.ddCommOpen(ci,'edit');cf=q('.dd-comm-form');assert.equal(cf.querySelectorAll('details[open]').length,0);cf.elements.message.value='Mensaje de prueba';cf.elements.channel.value='Teams';cf.querySelector('[name="audienceIds"][value="a1"]').click();cf.querySelector('[name="audienceIds"][value="a2"]').click();submit(cf);
+ assert.equal(x.actions.length,commBefore+1);assert.equal(ca.communicationDesign.message,'Mensaje de prueba');assert.equal(ca.audienceIds.slice().sort().join(','),'a1,a2');
+ w.ddCommOpen(ci,'copy');cf=q('.dd-comm-form');assert.equal(cf.elements.message.value,'Mensaje de prueba');cf.elements.name.value='Copia';submit(cf);
+ assert.equal(x.actions.length,commBefore+2);assert.notEqual(x.actions.at(-1).id,ca.id);assert.equal(x.actions.at(-1).activationSequence,undefined);
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});

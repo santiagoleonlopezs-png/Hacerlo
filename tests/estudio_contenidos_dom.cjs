@@ -5,7 +5,7 @@ if(!w.crypto.randomUUID)w.crypto.randomUUID=crypto.randomUUID;
 const x={id:1,actions:[{id:'ac1',name:'Sesión',learningDesign:{topic:'Escucha'},audienceIds:['a'],behaviorIds:['b'],mechanisms:['ninguno']},{id:'ac2',name:'Otro taller',mechanisms:['ninguno']}],audiences:[{id:'a',name:'Equipo'}],behaviors:[{id:'b',name:'Escuchar'}],audiencePeople:[],indicators:[]};
 Object.assign(w,{current:()=>x,safe:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  cloudReady:false,page:'Centro de activación',hcxHero:()=>'<h2>Centro de activación</h2>',save:()=>{},confirm:()=>true,alert:m=>{throw Error(m)}});
-for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js']){
+for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/laboratorio-adaptativo.js']){
  const script=d.createElement('script');script.textContent=fs.readFileSync(path,'utf8');d.body.append(script);
 }
 w.render=()=>{d.querySelector('#app').innerHTML=w.renderCentroActivacion(x)};w.go=n=>{if(!w.cacPrepareNavigation(n))return false;w.page=n;w.render()};
@@ -27,7 +27,10 @@ async function run(){
  q('[onclick="csSave()"]').click();assert.equal(x.actions[0].contentStudioV1.length,1);assert.equal(x.actions[0].contentStudioV1[0].content.title,'Guía IA');
  q('[onclick="csReuse()"]').click();assert.equal(x.actions[1].contentStudioV1.length,1);assert.notEqual(x.actions[0].contentStudioV1[0].id,x.actions[1].contentStudioV1[0].id);
  q('[onclick="csPhase(2)"]').click();assert.match(q('.cs-limits').textContent,/proveedor adicional/);
- q('[onclick="csPhase(3)"]').click();assert.ok(q('[onclick="csSimulation()"]'));
+ q('[onclick="csPhase(3)"]').click();assert.ok(q('[onclick="csSimulation()"]'));assert.equal(all('.cs-phase-icon').length,3);
+ q('[onclick="csSimulation()"]').click();assert.equal(w.page,'Centro de activación');assert.equal(w.labAdaptivePage(),true);assert.ok(q('.cs-simulation .hla'));assert.ok(q('.cs-phases .is-active').textContent.includes('Practicar'));
+ assert.equal(w.labAdaptiveGet(x).topic,'Escucha');assert.equal(w.labAdaptiveGet(x).freeOnly,true);
+ q('[onclick="csCloseSimulation()"]').click();assert.equal(w.labAdaptivePage(),false);assert.ok(q('[onclick="csSimulation()"]'));
  q('[onclick="csNew(\'quiz\')"]').click();input('[data-cs-field="question"]','¿Qué harías?');input('[data-cs-field="options"]','Escuchar\nActuar\nPreguntar');input('[data-cs-field="feedback"]','Escucha primero.');
  q('[onclick="csPreview()"]').click();q('[onclick="csAnswer(0,0)"]').click();assert.match(q('.cs-quiz-score').textContent,/1\/1 correctas/);
  // Return without fetching provider stats in the fixture.

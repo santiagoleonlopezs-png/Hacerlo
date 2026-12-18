@@ -58,16 +58,16 @@ function labAdaptiveCanGenerate(x,s){
  const ids=labAdaptiveBehaviorIds(s),valid=new Set(labAdaptiveList(x?.behaviors).map(b=>String(b.id)));
  return ids.length>0&&(ids[0]===LAB_TRANSVERSAL||ids.every(id=>valid.has(id)))&&labAdaptiveAudienceValid(x,s.audienceIds)&&(s.training!=='learning'||!!s.topic.trim());
 }
-function labAdaptivePage(){return typeof page!=='undefined'&&page==='Simulación con IA';}
+function labAdaptivePage(){return typeof page!=='undefined'&&page==='Centro de activación'&&typeof csIsSimulating==='function'&&csIsSimulating();}
 function labAdaptiveStage(s){
  const state=s.busy?(s.operation==='evaluate'?'Analizando tus respuestas…':s.operation==='turn'?'El personaje está preparando una respuesta…':'Creando el escenario…'):'Listo para conversar';
  return `<aside class="hla-stage"><div class="hla-stage-top"><span class="hla-live-dot"></span> Personaje simulado</div><div class="hla-orbit ${s.busy?'is-active':''}"><div class="hla-avatar"><span class="hla-avatar-head"></span><span class="hla-avatar-body"></span></div></div><h3>${safe(s.scenario.role)}</h3><div class="hla-wave ${s.busy?'is-active':''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p id="hla-live-status" role="status">${safe(state)}</p><details class="hla-context"><summary>Contexto de la práctica</summary><p>${safe(s.scenario.situation)}</p></details></aside>`;
 }
-function renderAdaptiveLabPanel(x){
+function renderAdaptiveLabPanel(x,embedded=false){
  const title='Simulación con IA';
  if(!x)return '<section class="panel hla"><h2>'+title+'</h2><p>Selecciona una iniciativa para diseñar una práctica.</p></section>';
  const s=labAdaptiveGet(x),disabled=s.busy?' disabled':'',locked=s.busy||!!s.scenario,list=labAdaptiveSaved(x),sc=s.scenario;
- const header=typeof hcxHero==='function'?hcxHero(title,x,'Practica conocimientos, habilidades y situaciones de cambio.','RDAIM · IMPLEMENTACIÓN','◉'):'<h2>'+title+'</h2>';
+ const header=embedded?'':typeof hcxHero==='function'?hcxHero(title,x,'Practica conocimientos, habilidades y situaciones de cambio.','RDAIM · IMPLEMENTACIÓN','◉'):'<h2>'+title+'</h2>';
  const steps=['Diseñar','Practicar','Retroalimentación'],active=['design','practice','result'].indexOf(s.mode);
  const progress='<div class="hla-progress" aria-label="Progreso de simulación">'+steps.map((label,i)=>`<span class="${i===active?'is-current':i<active?'is-done':''}" ${i===active?'aria-current="step"':''}><i>${i<active?'✓':i+1}</i>${label}</span>`).join('')+'</div>';
  const status='<p class="hla-status" role="status">'+safe(s.notice||'')+'</p>';

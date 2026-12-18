@@ -496,13 +496,13 @@ function ddSelectTab(tab){
  if(!['messages','narrative','plan'].includes(tab)||typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
  const x=current();if(!x)return;const state=ddState(x,'communication');
  if(tab==='messages'&&!ddDraftFor(x,state.edit)){const d=[...ddDrafts.values()].find(v=>v.scope===state.key);if(d&&(!d.edit||ddRecords(x,'communication').some(r=>ddId(r.id)===d.edit)))state.edit=d.edit;}
- Object.assign(state,{tab,openPlanIndex:null,external:false,actionNotice:''});render();
+ Object.assign(state,{tab,openPlanIndex:null,planMode:null,planRef:null,external:false,actionNotice:''});render();
 }
 function ddGoCommunication(tab='narrative'){
  if(!['messages','narrative','plan'].includes(tab)||!current())return;
  if(typeof page!=='undefined'&&page==='Diseño comunicacional'){ddSelectTab(tab);return;}
  if(go('Diseño comunicacional')===false)return;
- Object.assign(ddState(current(),'communication'),{tab,openPlanIndex:null,external:false});render();
+ Object.assign(ddState(current(),'communication'),{tab,openPlanIndex:null,planMode:null,planRef:null,external:false});render();
 }
 function ddCommunicationSteps(action){return ddRows(action?.activationSequence).filter(s=>s?.kind==='comunicacion');}
 function ddCommunicationRows(x){return ddRows(x?.actions).map((action,index)=>({action,index})).filter(({action:a})=>a?.designOrigin?.kind==='communication'||(typeof actionMechanisms==='function'?actionMechanisms(a):ddRows(a?.mechanisms)).includes('comunicacion')||ddCommunicationSteps(a).length);}
@@ -512,9 +512,9 @@ function ddNextCommunicationName(x){
 function ddDesignForAction(x,a){return ddRecords(x,'communication').find(r=>a?.designOrigin?.kind==='communication'&&ddId(r.id)===ddId(a.designOrigin.id));}
 function ddPlanMessage(x,a){
  const record=ddDesignForAction(x,a);
- return a.communicationDesign?.message||a.mechanismDetails?.comunicacion?.message||record?.message||ddCommunicationSteps(a)[0]?.body||'';
+ return typeof a.communicationDesign?.message==='string'?a.communicationDesign.message:a.mechanismDetails?.comunicacion?.message||record?.message||ddCommunicationSteps(a)[0]?.body||'';
 }
-function ddPlanChannel(a){return a.communicationDesign?.channel||a.mechanismDetails?.comunicacion?.channel||(ddCommunicationSteps(a).length?'Correo':'Por definir');}
+function ddPlanChannel(a){return typeof a.communicationDesign?.channel==='string'?(a.communicationDesign.channel||'Por definir'):a.mechanismDetails?.comunicacion?.channel||(ddCommunicationSteps(a).length?'Correo':'Por definir');}
 function ddPlanStatus(a){
  const steps=ddCommunicationSteps(a);
  if(a.communicationExecutionV1?.date)return 'Registrado fuera de HACERLO';
@@ -524,18 +524,118 @@ function ddPlanStatus(a){
  if(steps.some(s=>s.status==='unknown'))return 'Verificar estado';
  return 'Pendiente de comunicar';
 }
+/* El pulso permanece visible; la acción original se consulta o edita dentro de su tarjeta. */
+function ddCommRef(a,index){return ddSessionRef(a,index);}
+function ddCommRow(x,index){if(index==null)return null;return ddCommunicationRows(x).find(r=>r.index===Number(index));}
+function ddCommReset(s){Object.assign(s,{openPlanIndex:null,planMode:null,planRef:null,external:false});}
+function ddCommAccordion(el){if(el?.isConnected)ddState(current(),'communication').planActionsOpen=!!el.open;}
+function ddCommOpen(index,mode='view'){
+ const x=current(),row=ddCommRow(x,index);if(mode!=='new'&&!row)return;
+ if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ const s=ddState(x,'communication');Object.assign(s,{tab:'plan',openPlanIndex:mode==='new'?null:Number(index),planMode:mode,planRef:row?ddCommRef(row.action,row.index):null,external:mode==='external',planActionsOpen:true,actionNotice:''});
+ render();document.querySelector('.dd-comm-selected,.dd-session-new')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
+}
+function ddCommClose(){
+ if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ ddCommReset(ddState(current(),'communication'));render();
+}
+function ddCommToggle(index){const s=ddState(current(),'communication');if(s.openPlanIndex===index&&(!s.planMode||s.planMode==='view'))ddCommClose();else ddCommOpen(index,'view');}
+function ddCommScope(x,a){
+ const design=ddDesignForAction(x,a),hasAud=Array.isArray(a?.audienceIds)||a?.audienceId!=null||Array.isArray(a?.audienceGroupIds),hasBeh=Array.isArray(a?.behaviorIds)||a?.behaviorId!=null;
+ const scope=hasAud?a:design||{};
+ return {audienceIds:ddRecordAudienceIds(x,scope),audienceGroupIds:ddGroupIds(scope),behaviorIds:ddBehaviorIds(hasBeh?a:design||{})};
+}
+function ddCommForm(x,s,a){
+ const editing=s.planMode==='edit',copy=s.planMode==='copy',scope=ddCommScope(x,a),old=a.communicationDesign||{},design=ddDesignForAction(x,a)||{},channel=ddPlanChannel(a)==='Por definir'?'':ddPlanChannel(a);
+ const macros={...a,learningDesign:{audienceSelectionIds:old.audienceSelectionIds||scope.audienceIds}};
+ const editLabel=editing?'Editar diseño':copy?'Duplicar acción':'Nueva acción';
+ const channels=[...new Set(['','Correo','Teams','WhatsApp','Reunión','Intranet','Otro',channel])];
+ return '<form class="dd-session-form dd-comm-form" onsubmit="ddCommSave(event)" data-comm-mode="'+safe(s.planMode)+'">'+
+ '<div class="dd-session-form-head"><h3>'+editLabel+'</h3><button type="button" class="secondary dd-session-close" onclick="ddCommClose()">Cancelar</button></div>'+
+ '<label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(a.name||'')+'" placeholder="Ej. Conversación de lanzamiento"></label>'+
+ '<details class="dd-session-fold"><summary>Audiencias y comportamientos'+(ddAudienceTarget(x,scope)?'<small>'+safe(ddAudienceTarget(x,scope).name)+'</small>':'')+'</summary><div class="dd-fields dd-session-scope">'+ddSessionAudienceFields(x,macros,scope)+ddBehaviorPicker(x,scope.audienceIds,scope)+'</div></details>'+
+ '<details class="dd-session-fold"><summary>Momento y fechas'+(a.start&&!copy?'<small>'+safe(a.start)+'</small>':'')+'</summary><div class="dd-fields dd-session-dates"><label>Momento (opcional)<input name="moment" type="number" min="1" max="999" value="'+safe(copy?'':a.communicationMomentV1||'')+'" placeholder="Según fecha"></label><label>Inicio<input name="start" type="date" value="'+safe(copy?'':a.start||'')+'"></label><label>Fin<input name="end" type="date" value="'+safe(copy?'':a.end||'')+'"></label></div></details>'+
+ '<details class="dd-session-fold"><summary>Diseño de la comunicación'+(channel?'<small>'+safe(channel)+'</small>':'')+'</summary><label>Tema (opcional)<input name="topic" maxlength="180" value="'+safe(old.topic??design.topic??'')+'"></label><label>Canal<select name="channel">'+channels.map(v=>'<option value="'+safe(v)+'" '+(v===channel?'selected':'')+'>'+safe(v||'Por definir')+'</option>').join('')+'</select></label><label>Mensaje planificado (opcional)<textarea name="message" maxlength="2400" rows="4">'+safe(ddPlanMessage(x,a))+'</textarea></label>'+((old.biases||design.biases)?.length?'<small class="dd-note">Sesgos vinculados: '+safe(ddBiasLabels(old.biases?old:design).join(' · '))+'</small>':'')+'</details>'+
+ '<details class="dd-session-fold"><summary>Responsable</summary><label>Responsable (opcional)<input name="owner" maxlength="120" value="'+safe(a.owner||'')+'"></label></details>'+
+ '<p class="dd-session-error" role="status"></p><div class="dd-button-row"><button class="primary" type="submit">'+(editing?'Guardar cambios':copy?'Crear copia':'Crear acción')+'</button></div></form>';
+}
+function ddCommBuild(x,fields,existing=null,source=null){
+ const name=ddClean(fields.name,180),start=ddClean(fields.start,10),end=ddClean(fields.end,10),topic=ddClean(fields.topic,180),message=ddClean(fields.message,2400),channel=ddClean(fields.channel,120);
+ const moment=fields.moment===''||fields.moment==null?null:Number(fields.moment);
+ if(!name)throw Error('Escribe el nombre de la acción.');
+ if((start&&!atDate(start))||(end&&!atDate(end))||(start&&end&&end<start))throw Error('Revisa las fechas de inicio y fin.');
+ if(moment!==null&&(!Number.isInteger(moment)||moment<1||moment>999))throw Error('Indica un momento entre 1 y 999.');
+ const groupIds=ddGroupIds(fields),audienceIds=ddRecordAudienceIds(x,fields),behaviorIds=ddBehaviorIds(fields),macros=ddAudienceIds(fields.macroAudienceIds||audienceIds);
+ if(groupIds.length&&!audGroupValid(x,groupIds))throw Error('Revisa los grupos seleccionados.');
+ if(audienceIds.length&&!ddAudience(x,audienceIds)||macros.length&&!ddAudience(x,macros))throw Error('Revisa las audiencias seleccionadas.');
+ if(behaviorIds.length&&!ddBehavior(x,behaviorIds))throw Error('Revisa los comportamientos seleccionados.');
+ const previous=existing||source||{},prior=previous.communicationDesign||{},linked=ddDesignForAction(x,previous)||{},id=existing?.id||crypto.randomUUID(),audienceSelectionIds=groupIds.length&&!macros.includes('__transversal__')?[...new Set([...macros,...audienceIds])]:macros;
+ const creation={id,dimension:'Entendimiento',status:'Pendiente',createdAt:new Date().toISOString(),source:'Diseño comunicacional',designOrigin:previous.designOrigin?.kind==='communication'?{...previous.designOrigin}:{kind:'communication',id},mechanisms:['comunicacion']};
+ const result={...(existing||creation),id,name,start,end,owner:ddClean(fields.owner,120),audienceIds,audienceGroupIds:groupIds,behaviorIds,communicationDesign:{...prior,topic,message,channel,biases:ddBiasIds(prior.biases?prior:linked),audienceSelectionIds},mechanismDetails:{...(existing?.mechanismDetails||{}),comunicacion:{...(existing?.mechanismDetails?.comunicacion||{}),message,channel,audience:ddAudienceTarget(x,{audienceIds,audienceGroupIds:groupIds})?.name||''}}};
+ if(moment===null)delete result.communicationMomentV1;else result.communicationMomentV1=moment;
+ if(existing&&'audienceId' in existing)result.audienceId=audienceIds[0]||'';
+ if(existing&&'behaviorId' in existing)result.behaviorId=behaviorIds[0]||'';
+ if(!existing){result.hypothesis=previous.hypothesis||'';result.mechanisms=['comunicacion'];}
+ return result;
+}
+function ddCommDraftUpdates(x,old,next){
+ const oldScope=ddCommScope(x,old),newScope=ddCommScope(x,next),key=scope=>JSON.stringify([scope.audienceIds.slice().sort(),scope.audienceGroupIds.slice().sort()]);
+ const changed=key(oldScope)!==key(newScope),previousMessage=ddPlanMessage(x,old);
+ return ddCommunicationSteps(old).filter(v=>(v.status||'draft')==='draft').map(step=>{
+  const update={};
+  // Only refresh an untouched planned message. Sent versions and manually edited text are never changed.
+  if(step.body===previousMessage)update.body=next.communicationDesign.message;
+  if(step.title===String(old.name||'').slice(0,140))update.title=next.name.slice(0,140);
+  if(changed)Object.assign(update,{audienceGroupIds:newScope.audienceGroupIds.slice(),audienceIds:newScope.audienceGroupIds.length?[]:newScope.audienceIds.includes('__transversal__')?ddRows(x.audiences).map(a=>ddId(a.id)):newScope.audienceIds.slice(),contactIds:[],manualEmail:'',manualName:''});
+  return {step,update,changed};
+ });
+}
+function ddCommSave(e){
+ e.preventDefault();const x=current(),s=ddState(x,'communication'),form=e.target,error=form.querySelector('.dd-session-error');
+ try{
+  const mode=s.planMode,row=mode==='new'?null:ddCommRow(x,s.openPlanIndex);
+  if(form.dataset.commMode!==mode||!['new','edit','copy'].includes(mode)||mode!=='new'&&(!row||ddCommRef(row.action,row.index)!==s.planRef))throw Error('La acción cambió. Vuelve a seleccionarla.');
+  const values={...ddFormValues(form),audienceIds:ddFormAudiences(form),macroAudienceIds:ddSessionMacroIds(form),audienceGroupIds:ddFormGroupIds(form),behaviorIds:ddFormBehaviors(form)};
+  const result=ddCommBuild(x,values,mode==='edit'?row.action:null,mode==='copy'?row.action:null);
+  const updates=mode==='edit'?ddCommDraftUpdates(x,row.action,result):[];
+  if(updates.some(v=>v.changed&&(ddRows(v.step.contactIds).length||v.step.manualEmail))&&!confirm('Al cambiar las audiencias se quitarán los destinatarios individuales de los borradores. Los envíos anteriores se conservan. ¿Continuar?'))return;
+  if(!ddOtherFormsOK(form))return;
+  if(mode==='edit'){Object.assign(row.action,result);if(!result.communicationMomentV1)delete row.action.communicationMomentV1;updates.forEach(v=>Object.assign(v.step,v.update));}
+  else{x.actions=x.actions||[];x.actions.push(result);}
+  if(result.communicationMomentV1&&typeof cpWrite==='function'){const data=cpWrite(x);data.count=Math.max(Number(data.count)||0,result.communicationMomentV1);}
+  ddCommReset(s);s.planActionsOpen=true;s.actionNotice=mode==='edit'?'Acción actualizada.':mode==='copy'?'Acción duplicada sin historial ni envíos.':'Acción creada.';save();render();
+ }catch(err){if(error)error.textContent=err.message;else alert(err.message);}
+}
+function ddCommDeleteReason(x,a){
+ if(a?.designOrigin?.kind!=='communication'||a.dimension!=='Entendimiento'||ddRows(a.mechanisms).some(m=>m!=='comunicacion'&&m!=='ninguno'))return 'Esta acción pertenece también a otro proceso. Gestiona su eliminación en Intervenciones.';
+ if(a.communicationExecutionV1?.date||ddRows(a.contentStudioV1).length||ddRows(a.activationSequence).some(v=>(v.status||'draft')!=='draft'||v.logId||v.pulsePublicationId))return 'La acción tiene ejecución, recursos o historial. No se eliminará desde el diseño.';
+ if(ddRows(x.communicationPulseV1?.diagnosticLinks).some(l=>ddId(l.actionId)===ddId(a.id)))return 'La acción tiene encuestas vinculadas.';
+ if(typeof cloudReady!=='undefined'&&cloudReady&&x._cloudId){
+  if(typeof cpState!=='function'||!cpState(x).loaded)return 'Actualiza el Pulso del cambio para comprobar si tiene valoraciones.';
+  if(cpState(x).pubs.some(p=>p.snapshot?.communicationPulseV1?.actionId===ddId(a.id)))return 'La acción tiene publicaciones de valoración.';
+ }
+ return '';
+}
+function ddCommDelete(index){
+ const x=current(),row=ddCommRow(x,index);if(!row)return;
+ const reason=ddCommDeleteReason(x,row.action);if(reason)return alert(reason);
+ if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ if(!confirm('¿Eliminar «'+row.action.name+'» del plan? No se eliminarán otros diseños ni acciones.'))return;
+ x.actions.splice(index,1);const s=ddState(x,'communication');ddCommReset(s);s.actionNotice='Acción eliminada.';s.planActionsOpen=true;save();render();
+}
+function ddCommCard(x,a,index,s){
+ const selected=s.openPlanIndex===index,mode=s.planMode||'view',context=ddAudienceTarget(x,ddCommScope(x,a))?.name||'Sin audiencia asignada',channel=ddPlanChannel(a);
+ const tools=ddSessionButton('Editar diseño','ddCommOpen('+index+',\'edit\')','Editar diseño de comunicación')+ddSessionButton('Duplicar','ddCommOpen('+index+',\'copy\')','Duplicar acción de comunicación')+(typeof csOpen==='function'?ddSessionButton('Recursos ↗','csOpen('+index+')','Abrir recursos en el Estudio de contenidos'):'')+ddSessionButton('Ver acción ↗','ddOpenAction('+index+')','Ver acción en el plan de cambio')+(!ddCommDeleteReason(x,a)?ddSessionButton('Eliminar','ddCommDelete('+index+')','Eliminar borrador de comunicación','dd-session-delete'):'');
+ return '<article class="dd-session-card'+(selected?' dd-session-selected dd-comm-selected':'')+'"><div class="dd-session-row"><div class="dd-session-main"><button class="dd-session-title dd-plan-row" type="button" onclick="ddCommToggle('+index+')" aria-expanded="'+selected+'">'+safe(a.name||'Comunicación')+'</button><small>'+safe([context,a.start,channel==='Por definir'?'':channel,ddPlanStatus(a)].filter(Boolean).join(' · '))+'</small></div><div class="dd-button-row dd-session-tools">'+tools+'</div></div>'+
+ (selected?['edit','copy'].includes(mode)?ddCommForm(x,s,a):ddCommunicationDetail(x,{action:a,index},mode==='external'||s.external):'')+'</article>';
+}
 function ddCommunicationPlan(x){
- const rows=ddCommunicationRows(x),state=ddState(x,'communication');
- const row=rows.find(r=>r.index===state.openPlanIndex);
- if(row)return ddCommunicationDetail(x,row,state.external);
- const pending=rows.filter(r=>ddPlanStatus(r.action)==='Pendiente de comunicar').length;
- const pulse=typeof cpRender==='function';
- return (pulse?'<div id="cp-board">'+cpRender(x)+'</div><details class="panel cp-legacy"><summary>Lista de acciones ('+rows.length+' · '+pending+' pendientes)</summary>':'<section class="panel dd-plan"><div class="dd-heading"><h2>Acciones de comunicación</h2><span>'+rows.length+' en el plan de cambio · '+pending+' pendientes</span></div>')+
- (rows.length?rows.map(({action:a,index})=>{
-  const aud=ddAudienceTarget(x,a)?.name||'';
-  return '<button type="button" class="dd-plan-row" onclick="ddOpenCommunicationRow('+index+')"><span><strong>'+safe(a.name||'Comunicación')+'</strong><small>'+safe([ddPlanChannel(a),aud,a.start||'Sin fecha'].filter(Boolean).join(' · '))+'</small></span><span>'+safe(ddPlanStatus(a))+' ›</span></button>';
- }).join(''):'<p class="dd-note">Crea un comunicado desde un diseño guardado en Mensajes y sesgos.</p>')+
- '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddSelectTab(\'messages\')">Ir a mensajes y sesgos</button></div>'+(pulse?'</details>':'</section>');
+ const rows=ddCommunicationRows(x),s=ddState(x,'communication'),pulse=typeof cpRender==='function',pending=rows.filter(r=>ddPlanStatus(r.action)==='Pendiente de comunicar').length;
+ const opened=s.planActionsOpen??rows.length===0,expanded=opened||s.openPlanIndex!=null||s.planMode==='new';
+ return (pulse?'<div id="cp-board">'+cpRender(x)+'</div>':'')+
+ '<details class="panel behavior-matrix-panel dd-session-accordion dd-comm-accordion" '+(expanded?'open':'')+' ontoggle="ddCommAccordion(this)"><summary onclick="ddState(current(),\'communication\').planActionsOpen=!this.parentElement.open"><span class="behavior-matrix-glyph dd-session-glyph" aria-hidden="true">☷</span><span class="behavior-matrix-summary-text"><strong>Acciones de comunicación</strong><small>'+rows.length+' '+(rows.length===1?'acción':'acciones')+' · '+pending+' pendientes</small></span><span class="behavior-design-chevron" aria-hidden="true">⌄</span></summary><div class="dd-session-list dd-session-accordion-body"><div class="dd-session-list-top"><button class="secondary dd-session-new-button" type="button" onclick="ddCommOpen(null,\'new\')">＋ Nueva acción</button></div>'+
+ (s.actionNotice?'<p class="dd-notice" role="status">'+safe(s.actionNotice)+'</p>':'')+(s.planMode==='new'?'<div class="dd-session-new">'+ddCommForm(x,s,{})+'</div>':'')+
+ (rows.length?rows.map(({action,index})=>ddCommCard(x,action,index,s)).join(''):'<p class="dd-note">Crea una acción de comunicación o utiliza un diseño de Mensajes y sesgos.</p>')+'</div></details>';
 }
 function ddMessagePreview(label,body){
  if(!body)return '';
@@ -560,7 +660,7 @@ function ddActivationButton(index,i,step){
 function ddCommunicationDetail(x,{action:a,index},external){
  const steps=ddCommunicationSteps(a),design=ddDesignForAction(x,a),channel=ddPlanChannel(a),manual=a.communicationExecutionV1,planned=ddPlanMessage(x,a);
  const aud=ddAudienceTarget(x,a)?.name||'',beh=ddRows(a.behaviorIds).map(id=>ddBehavior(x,id)?.name).filter(Boolean).join(', ');
- const head='<section class="panel dd-plan dd-single"><button type="button" class="secondary" onclick="ddSelectTab(\'plan\')">← Volver a las acciones</button><h2>'+safe(a.name||'Comunicación')+'</h2><p class="dd-note">'+safe([channel,aud,a.start||'Sin fecha',a.owner,steps.length>1&&!manual?.date?'':ddPlanStatus(a)].filter(Boolean).join(' · '))+'</p>'+(!external&&typeof csOpen==='function'?'<div class="dd-session-subtopic-tools"><button type="button" class="secondary" onclick="csOpen('+index+')">Recursos ↗</button></div>':'');
+ const head='<section class="dd-session-form dd-comm-detail dd-single"><div class="dd-session-form-head"><h3>'+(external?'Registro externo':'Detalle de la comunicación')+'</h3><button type="button" class="secondary dd-session-close" onclick="ddCommClose()">Cerrar</button></div>';
  if(external)return head+'<form onsubmit="ddRecordExternal(event,'+index+')"><div class="dd-fields"><label>Fecha de realización<input type="date" name="date" required value="'+safe(manual?.date||'')+'"></label><label>Canal<input name="channel" required maxlength="120" value="'+safe(manual?.channel||channel)+'"></label></div><label>Mensaje que se comunicó<textarea name="message" maxlength="2400" required rows="4">'+safe(manual?.message||planned)+'</textarea></label><div class="dd-button-row"><button type="submit" class="primary">Guardar registro sin enviar</button><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+')">Cancelar</button></div></form></section>';
  const topic=a.communicationDesign?.topic||design?.topic;
  const email=channel==='Correo',versions=steps.map((step,i)=>({step,i})).filter(({step})=>email||step.status!=='draft');
@@ -581,9 +681,10 @@ function ddCommunicationDetail(x,{action:a,index},external){
   const {step,i}=versions[0];
   history=(step.body!==original?ddMessagePreview(step.status==='draft'?'Borrador actual':'Mensaje de la solicitud',step.body):'')+ddActivationButton(index,i,step);
  }else if(email)history='<button type="button" class="secondary" onclick="ddOpenActivation('+index+')">Preparar correo en Activación</button>';
- return head+ddMessagePreview('Mensaje planificado',original)+
- (manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+history+(typeof cpDetail==='function'?'<div id="cp-feedback-box" data-action-index="'+index+'">'+cpDetail(x,a,index)+'</div>':'')+
- '<details class="dd-more-action"><summary>Más opciones</summary>'+ddMessagePreview('Contexto de la acción',info)+
+ return head+'<details class="dd-session-fold"><summary>Mensaje planificado</summary>'+ddMessagePreview('Mensaje planificado',typeof a.communicationDesign?.message==='string'?a.communicationDesign.message:original)+'</details>'+
+ '<details class="dd-session-fold"><summary>Activación e historial</summary>'+(manual?.date?ddMessagePreview('Comunicado por '+manual.channel+' · '+manual.date,manual.message):'')+(history||'<p class="dd-note">Todavía no hay versiones de envío.</p>')+'</details>'+
+ (typeof cpDetail==='function'?'<details class="dd-session-fold"><summary>Valoración y encuestas</summary><div id="cp-feedback-box" data-action-index="'+index+'">'+cpDetail(x,a,index)+'</div></details>':'')+
+ '<details class="dd-session-fold"><summary>Más opciones</summary>'+ddMessagePreview('Contexto de la acción',info)+
  '<div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+index+',true)">'+(manual?'Editar registro externo':'Registrar por otro canal')+'</button><button type="button" class="secondary" onclick="ddOpenAction('+index+')">Ver en Intervenciones ↗</button></div></details></section>';
 }
 function ddRecordExternal(e,index){
@@ -593,9 +694,9 @@ function ddRecordExternal(e,index){
  const today=new Date();const local=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  if(date>local)return alert('La fecha de realización no puede ser futura.');
  if(!ddOtherFormsOK(e.target))return;
- row.action.communicationExecutionV1={date,channel,message,updatedAt:new Date().toISOString()};Object.assign(ddState(x,'communication'),{openPlanIndex:index,external:false});save();render();
+ row.action.communicationExecutionV1={date,channel,message,updatedAt:new Date().toISOString()};Object.assign(ddState(x,'communication'),{openPlanIndex:index,planMode:'view',external:false,planActionsOpen:true});save();render();
 }
-function ddOpenCommunicationRow(index,external=false){if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;const x=current();if(!x)return;Object.assign(ddState(x,'communication'),{tab:'plan',openPlanIndex:index,external});render();document.querySelector?.('.dd-single')?.scrollIntoView?.({block:'nearest'});}
+function ddOpenCommunicationRow(index,external=false){ddCommOpen(index,external?'external':'view');}
 function ddOpenActivation(index,stepIndex=0){
  const x=current(),action=x?.actions?.[index];if(!action||typeof cacChooseAction!=='function')return;
  if(go('Centro de activación')===false)return;

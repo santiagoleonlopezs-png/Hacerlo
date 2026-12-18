@@ -16,7 +16,7 @@ function csToken(a,i){return JSON.stringify(a?.id!=null&&String(a.id)!==''?['id'
 function csRows(x){return csList(x?.actions).map((action,index)=>({action,index,ref:csToken(action,index)})).filter(r=>r.action&&typeof r.action==='object');}
 function csGet(x){
  const key=csKey(x);
- if(!csUI||csUI.key!==key){csStopMedia();csUI={key,ref:null,phase:1,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0};}
+ if(!csUI||csUI.key!==key){csStopMedia();csUI={key,ref:null,phase:1,simulationOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0};}
  const rows=csRows(x);if(!rows.some(r=>r.ref===csUI.ref)){csUI.ref=rows[0]?.ref||null;csUI.kind=null;csUI.draft=null;csUI.id=null;csUI.proposal=null;csUI.dirty=false;csUI.busy=false;}
  return csUI;
 }
@@ -46,7 +46,19 @@ function csStopMedia(){
  if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
  if(csVideoJob){csVideoJob.cancel=true;csVideoJob=null;}
 }
-function csLeave(){csStopMedia();csActive=false;}
+function csIsSimulating(){return !!(csActive&&csUI?.simulationOpen&&csUI.phase===3&&csUI.key===csKey(current()));}
+function csCloseSimulation(refresh=true){
+ if(typeof labAdaptiveStopAudio==='function')labAdaptiveStopAudio();
+ if(csUI)csUI.simulationOpen=false;
+ if(refresh)csRefresh();
+}
+function csResumeSimulation(x){
+ if(!x)return false;
+ const s=csGet(x);csStopMedia();s.phase=3;s.simulationOpen=true;csActive=true;
+ if(typeof labAdaptiveGet==='function')labAdaptiveGet(x).freeOnly=true;
+ return true;
+}
+function csLeave(){if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csActive=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
 function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span></div>':'';}
@@ -70,16 +82,16 @@ function csOpen(index){
  const s=csGet(x);if(s.ref!==row.ref&&!csCanChange(s))return;
  if(go('Centro de activación')===false)return;
  if(s.ref!==row.ref)csResetDraft(s);
- s.ref=row.ref;csActive=true;render();
- document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
+ s.ref=row.ref;csCloseSimulation(false);csActive=true;render();
+ document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});return true;
 }
-function csResetDraft(s){csStopMedia();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0});}
+function csResetDraft(s){csCloseSimulation(false);csStopMedia();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0});}
 function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  if(!csCanChange(s)){csRefresh();return;}
  csResetDraft(s);s.ref=row.ref;csRefresh();
 }
-function csPhase(n){const s=csGet(current());if(s.busy)return;csStopMedia();s.phase=Number(n);csRefresh();}
+function csPhase(n){const s=csGet(current());if(s.busy)return;csCloseSimulation(false);csStopMedia();s.phase=Number(n);csRefresh();}
 function csNew(kind){
  const x=current(),s=csGet(x),row=csRow(x,s);if(!row||!CS_FORMATS[kind]||!csCanChange(s))return;
  csResetDraft(s);s.kind=kind;s.draft=csBlank(kind,csClip(row.action.name,150));s.phase=s.phase===2&&['podcast','video','infographic'].includes(kind)?2:CS_FORMATS[kind].phase;csRefresh();
@@ -210,29 +222,43 @@ function csProduce(kind){
  if(saved)csLoad(saved.id);else csNew(kind);
 }
 function csTile(kind,desc){const f=CS_FORMATS[kind];return '<button type="button" class="cs-tile" onclick="'+(desc?'csProduce':'csNew')+'(\''+kind+'\')"><span class="cs-tile-symbol" aria-hidden="true">'+f.icon+'</span><strong>'+f.label+'</strong><small>'+csEsc(desc||f.desc)+'</small><span class="cs-tile-arrow" aria-hidden="true">↗</span></button>';}
+function csPhasesHTML(s){
+ const phases=[['✎','Crear','Guiones y recursos'],['▷','Producir','Audio, video e infografía'],['◎','Practicar','Evaluaciones y simulaciones']];
+ return '<div class="cs-phases" role="group" aria-label="Fases del estudio">'+phases.map((p,i)=>'<button type="button" class="'+(s.phase===i+1?'is-active':'')+'" aria-pressed="'+(s.phase===i+1)+'" onclick="csPhase('+(i+1)+')" '+(s.busy?'disabled':'')+'><span class="cs-phase-title"><span class="cs-phase-icon" aria-hidden="true">'+p[0]+'</span><strong>'+p[1]+'</strong></span><small>'+p[2]+'</small></button>').join('')+'</div>';
+}
+function csSimulationPanel(x){
+ return '<section class="cs-simulation"><div class="cs-simulation-heading"><button type="button" class="secondary cs-small" onclick="csCloseSimulation()">← Volver a Practicar</button><strong>Simulación con IA</strong></div>'+
+ (typeof renderAdaptiveLabPanel==='function'?renderAdaptiveLabPanel(x,true):'<p class="cs-note">El módulo de simulación no está disponible.</p>')+'</section>';
+}
 function csStudio(x){
- const s=csGet(x),rows=csRows(x),row=csRow(x,s);if(!row)return '<section class="panel cs-studio"><h3>Estudio de contenidos</h3><p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver intervenciones</button></section>';
+ const s=csGet(x),rows=csRows(x),row=csRow(x,s);
+ if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver intervenciones</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';
- const phases=[['Crear','Guiones y recursos'],['Producir','Audio, video e infografía'],['Practicar','Evaluaciones y simulaciones']];
  let tiles=s.phase===1?['podcast','video','infographic','guide','quiz'].map(k=>csTile(k)).join(''):
-  s.phase===2?csTile('podcast','Escuchar guion con voz del navegador')+csTile('video','Exportar escenas como video sin audio')+csTile('infographic','Descargar gráfico PNG'):'<button type="button" class="cs-tile" onclick="csNew(\'quiz\')"><span class="cs-tile-symbol">✓</span><strong>Evaluación interactiva</strong><small>Preguntas y retroalimentación</small><span class="cs-tile-arrow">↗</span></button><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Abre la práctica contextual existente</small><span class="cs-tile-arrow">↗</span></button>';
+  s.phase===2?csTile('podcast','Escuchar guion con voz del navegador')+csTile('video','Exportar escenas como video sin audio')+csTile('infographic','Descargar gráfico PNG'):'<button type="button" class="cs-tile" onclick="csNew(\'quiz\')"><span class="cs-tile-symbol">✓</span><strong>Evaluación interactiva</strong><small>Preguntas y retroalimentación</small><span class="cs-tile-arrow">↗</span></button><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>';
  const limitations=s.phase===2?'<div class="cs-limits"><span>Producción multimedia avanzada</span><small>MP3 exportable, voz de estudio, imágenes y video generativos: requieren un proveedor adicional. No hay integración de pago activa.</small></div>':'';
- return '<section class="cs-studio"><header class="cs-header"><div><h2>Estudio de contenidos</h2><p>Recursos para esta acción de cambio.</p></div><label>Acción de origen<select '+(s.busy?'disabled':'')+' onchange="csSelectAction(this.value)">'+rows.map(r=>'<option value="'+r.index+'" '+(r.ref===s.ref?'selected':'')+'>'+csEsc(r.action.name||'Acción sin nombre')+'</option>').join('')+'</select></label></header>'+
- '<div class="cs-context">'+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+
- '<div class="cs-phases" role="group" aria-label="Fases del estudio">'+phases.map((p,i)=>'<button type="button" class="'+(s.phase===i+1?'is-active':'')+'" aria-pressed="'+(s.phase===i+1)+'" onclick="csPhase('+(i+1)+')" '+(s.busy?'disabled':'')+'><strong>'+p[0]+'</strong><small>'+p[1]+'</small></button>').join('')+'</div>'+
- '<div class="cs-tiles">'+tiles+'</div>'+limitations+
+ const header='<section class="cs-studio"><header class="cs-header"><div><h2>Estudio de contenidos</h2><p>Recursos para esta acción de cambio.</p></div><label>Acción de origen<select '+(s.busy||s.simulationOpen?'disabled':'')+' onchange="csSelectAction(this.value)">'+rows.map(r=>'<option value="'+r.index+'" '+(r.ref===s.ref?'selected':'')+'>'+csEsc(r.action.name||'Acción sin nombre')+'</option>').join('')+'</select></label></header>'+
+ '<div class="cs-context">'+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+csPhasesHTML(s);
+ if(s.simulationOpen)return header+csSimulationPanel(x)+'</section>';
+ return header+'<div class="cs-tiles">'+tiles+'</div>'+limitations+
  '<details class="cs-library" '+(resources.length?'open':'')+'><summary>Recursos de la acción <small>'+resources.length+'</small></summary>'+(resources.length?'<div class="cs-library-list">'+resources.map(r=>'<button type="button" class="secondary cs-resource '+(r.id===s.id?'is-active':'')+'" data-cs-id="'+csEsc(r.id)+'" onclick="csLoad(this.dataset.csId)" '+(s.busy?'disabled':'')+'><span>'+CS_FORMATS[r.kind].icon+'</span><div><strong>'+csEsc(r.content.title)+'</strong><small>'+CS_FORMATS[r.kind].label+'</small></div><span>›</span></button>').join('')+'</div>':'<p class="cs-note">No hay recursos guardados.</p>')+'</details>'+
  '<p data-cs-notice class="cs-notice" role="status">'+csEsc(s.notice)+'</p>'+
  (s.draft?'<div class="cs-workspace">'+csEditor(s)+'<section class="cs-preview" data-cs-preview>'+(s.preview?csPreviewHTML(s.kind,s.draft,s):'<div class="cs-preview-empty"><span aria-hidden="true">◇</span><p>Completa el recurso y abre la vista previa.</p></div>')+'</section></div>':'')+'</section>';
 }
 function csSimulation(){
- const x=current(),s=csGet(x),row=csRow(x,s);if(!row||s.busy)return;
+ const x=current(),s=csGet(x),row=csRow(x,s);if(s.busy)return;
  if(typeof labAdaptiveGet!=='function'){csNotice('El módulo de simulación no está disponible.');return;}
- const a=row.action,scope=typeof ddSessionScope==='function'?ddSessionScope(x,a):a,v=labAdaptiveGet(x);
- if(!v.scenario&&!v.busy){const beh=typeof ddBehaviorIds==='function'?ddBehaviorIds(scope):csList(a.behaviorIds);const aud=typeof ddRecordAudienceIds==='function'?ddRecordAudienceIds(x,scope):csList(a.audienceIds);Object.assign(v,{mode:'design',behavior:beh[0]||'',behaviorIds:beh,audienceIds:aud,training:'learning',topic:csClip(a.learningDesign?.topic||a.name,600)});}
- else if(!confirm('Ya tienes una simulación en curso. ¿Abrirla sin reemplazarla?'))return;
- v.freeOnly=true;go('Simulación con IA');
+ const v=labAdaptiveGet(x),a=row?.action;
+ if(!v.scenario&&!v.busy&&a){const scope=typeof ddSessionScope==='function'?ddSessionScope(x,a):a;const beh=typeof ddBehaviorIds==='function'?ddBehaviorIds(scope):csList(a.behaviorIds);const aud=typeof ddRecordAudienceIds==='function'?ddRecordAudienceIds(x,scope):csList(a.audienceIds);Object.assign(v,{mode:'design',behavior:beh[0]||'',behaviorIds:beh,audienceIds:aud,training:'learning',topic:csClip(a.learningDesign?.topic||a.name,600)});}
+ else if((v.scenario||v.busy)&&!confirm('Ya tienes una simulación en curso. ¿Abrirla sin reemplazarla?'))return;
+ csResumeSimulation(x);csRefresh();
+ document.querySelector('.cs-simulation')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});
 }
+function csOpenSimulationForAction(index){
+ if(csOpen(index)!==true)return false;
+ csSimulation();return true;
+}
+
 function csFilename(d,ext){return (d.title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'recurso-hacerlo')+'.'+ext;}
 function csDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function csHTML(kind,d){
