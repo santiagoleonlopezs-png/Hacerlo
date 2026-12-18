@@ -50,14 +50,21 @@ async function checkDrafts(){
  session.querySelector('[name="audienceIds"][value="a1"]').click();
  session.querySelector('[name="behaviorIds"][value="b1"]').click();
  session.querySelector('[name="behaviorIds"][value="b2"]').click();
- session.elements.topic.value='Escucha activa';session.elements.name.value='Sesión de líderes';session.elements.subtopics.value='Escucha de barreras';
+ session.elements.topic.value='Escucha activa';session.elements.name.value='Sesión de líderes';session.elements.subtopics.value='Escucha de barreras\nPreguntas abiertas';session.elements.gap.value='Escuchar antes de responder';session.elements.format.value='Metodología propia';
  assert.equal(session.querySelectorAll('.dd-bias-picker > summary > small').length,0,'Cada selector solo tiene la flecha de CSS');
  w.fetch=async()=>({ok:false,status:502,json:async()=>({detail:'No se pudieron generar propuestas.'})});
  await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
- assert.match(session.querySelector('[data-session-ai-status]').textContent,/Tu diseño se conserva/);assert.equal(session.elements.subtopics.value,'Escucha de barreras');
- w.fetch=async(url,options)=>{const p=JSON.parse(options.body).payload;assert.equal(p.learning,true);assert.equal(p.learning_topic,'Escucha activa');assert.equal(p.learning_subtopics.join(','),'Escucha de barreras');return {ok:true,json:async()=>({topics:[{message:'Preguntas abiertas',reason:'Simula una conversación'}]})}};
+ assert.match(session.querySelector('[data-session-ai-status]').textContent,/Tu diseño se conserva/);assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
+ assert.equal(session.querySelector('[data-session-ai]').closest('details').querySelector('summary').textContent,'Diseño instruccional');
+ w.fetch=async(url,options)=>{const p=JSON.parse(options.body).payload;assert.equal(p.learning,true);assert.equal(p.instructional_design,true);assert.equal(p.learning_topic,'Escucha activa');assert.equal(p.topic,'Escuchar antes de responder');assert.equal(p.learning_subtopics.join(','),'Escucha de barreras,Preguntas abiertas');assert.equal(p.learning_format,'Metodología propia');return {ok:true,json:async()=>({instructionalDesign:{objective:'Practicar escucha',steps:[{title:'Caso guiado',activity:'Practicar con un caso',minutes:10,resources:'Guía validada'}],measurement:'Demostración'}})}};
  await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
- session.querySelector('[data-session-ai-results] button').click();assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.elements.topic.value,'Escucha activa');assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
+ assert.equal(session.querySelectorAll('[data-dd-step]').length,0,'La propuesta no cambia el diseño antes de revisar');
+ assert.equal(session.elements.instructionObjective.value,'');
+ session.querySelector('[data-session-ai-results] button').click();
+ assert.equal(session.elements.instructionObjective.value,'Practicar escucha');assert.equal(session.elements.measurement.value,'Demostración');assert.equal(session.querySelector('[name="instructionTitle"]').value,'Caso guiado');
+ assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.elements.topic.value,'Escucha activa');assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
+ // Dejar la acción manual vacía para probar la edición de pasos después.
+ session.querySelector('[aria-label="Quitar paso"]').click();session.elements.instructionObjective.value='';session.elements.measurement.value='';
  session.elements.moment.value='2';
  submit(session);assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;
  assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.subtopics.join(','),'Escucha de barreras,Preguntas abiertas');assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
@@ -73,6 +80,13 @@ async function checkDrafts(){
  steps[1].querySelector('[name="instructionTitle"]').value='Introducción';steps[1].querySelector('[name="instructionMinutes"]').value='10';
  steps[1].querySelector('[data-dd-step-extra="resources"] input').value='Guía';steps[1].querySelector('[data-dd-step-up]').click();steps=stepRows();
  steps[2].querySelector('[aria-label="Quitar paso"]').click();assert.equal(stepRows().length,2);
+ w.fetch=async(url,options)=>{const p=JSON.parse(options.body).payload;assert.equal(p.instructional_objective,'Escuchar y practicar');assert.equal(p.instructional_steps.length,2);return {ok:true,json:async()=>({instructionalDesign:{objective:'Objetivo alternativo',steps:[{title:'Introducción',activity:'No repetir',minutes:5},{title:'Retroalimentación',activity:'Reflexionar sobre el caso',minutes:10}],measurement:'Otra evidencia'}})}};
+ await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));session.querySelector('[data-session-ai-results] button').click();
+ assert.equal(session.elements.instructionObjective.value,'Escuchar y practicar');assert.equal(session.elements.measurement.value,'Demostración en pares');
+ assert.equal(stepRows().length,3);assert.equal(stepRows()[0].querySelector('[name="instructionTitle"]').value,'Introducción');
+ assert.equal(stepRows()[2].querySelector('[name="instructionTitle"]').value,'Retroalimentación');
+ stepRows()[2].querySelector('[aria-label="Quitar paso"]').click();
+
  submit(session);assert.equal(x.actions.length,3);assert.equal(action.id,actionId);assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Introducción');assert.equal(action.learningDesign.instructionalDesignV1.steps[1].activity,'Resolver un caso');
  // Implementación edita exactamente el mismo registro.
  const script=d.createElement('script');script.textContent=fs.readFileSync('src/modules/implementacion/operaciones.js','utf8');d.body.append(script);

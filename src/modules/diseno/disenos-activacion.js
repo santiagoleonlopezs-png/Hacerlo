@@ -713,7 +713,7 @@ function ddSessionPriorSubtopics(x,a){
  return ddRows(source?.topics).map(t=>ddClean(t,180)).filter(t=>t&&!known.has(t.toLocaleLowerCase('es')));
 }
 function ddSessionAppendSubtopics(form,items){
- const field=form.elements.namedItem('subtopics'),status=form.querySelector('[data-session-ai-status]');
+ const field=form.elements.namedItem('subtopics'),status=form.querySelector('[data-session-subtopic-status]');
  try{const before=ddSessionNormalizeSubtopics(field.value),next=ddSessionNormalizeSubtopics([...before,...items]);field.value=next.join('\n');field.dispatchEvent(new Event('input',{bubbles:true}));if(status)status.textContent=next.length===before.length?'Los subtemas ya estaban registrados.':'Subtemas agregados. Puedes editarlos antes de guardar.';return next.length>before.length;}
  catch(err){if(status)status.textContent=err.message;return false;}
 }
@@ -724,8 +724,8 @@ function ddSessionForm(x,s,a){
  '<label>Nombre de la acción<input name="name" required maxlength="180" value="'+safe(a.name||'')+'" placeholder="Ej. Práctica con casos reales"></label>'+
  '<details class="dd-session-fold"><summary>Audiencias y comportamientos'+(ddAudienceTarget(x,scope)?'<small>'+safe(ddAudienceTarget(x,scope).name)+'</small>':'')+'</summary><div class="dd-fields dd-session-scope">'+ddSessionAudienceFields(x,a,scope)+ddBehaviorPicker(x,scope.audienceIds,scope)+'</div></details>'+
  '<details class="dd-session-fold"><summary>Momento y fechas<small>Momento '+ddSessionMoment(x,a)+(!copy&&a.start?' · '+safe(a.start):'')+'</small></summary><div class="dd-fields dd-session-dates"><label>Momento<input name="moment" type="number" min="1" max="'+LC_MAX_MOMENT+'" value="'+ddSessionMoment(x,a)+'" oninvalid="this.closest(\'details\').open=true"></label><label>Inicio<input name="start" type="date" value="'+safe(copy?'':a.start||'')+'"></label><label>Fin<input name="end" type="date" value="'+safe(copy?'':a.end||'')+'"></label></div></details>'+
- '<details class="dd-session-fold"><summary>Contexto y tema de aprendizaje'+(old.topic?'<small>'+safe(old.topic)+'</small>':'')+'</summary><label>Tema (opcional)<input name="topic" maxlength="180" value="'+safe(old.topic||'')+'" placeholder="Puedes usar el mismo tema en varias acciones"></label><label>Necesidad o brecha (opcional)<textarea name="gap" maxlength="600" rows="2">'+safe(old.gap??source?.gap??'')+'</textarea></label><label>Subtemas a entrenar (opcional)<textarea name="subtopics" maxlength="3600" rows="3" placeholder="Escribe un subtema por línea.">'+safe(ddSessionSubtopics(a).join('\n'))+'</textarea></label><div class="dd-session-subtopic-tools">'+(priorSubtopics.length?'<button type="button" class="secondary" data-prior-subtopics="'+safe(JSON.stringify(priorSubtopics))+'" onclick="ddSessionRestoreSubtopics(this)">Traer temas anteriores</button>':'')+'<button type="button" data-session-ai class="secondary" onclick="ddSessionSuggest(this)">✦ Sugerir subtemas con IA</button></div><p class="dd-note" data-session-ai-status role="status"></p><div data-session-ai-results></div></details>'+
- '<details class="dd-session-fold dd-learning-action-optional"><summary>Diseño instruccional'+(summary?'<small>'+safe(summary)+'</small>':'')+'</summary><label>Metodología o formato (opcional)<input name="format" maxlength="150" value="'+safe(old.format??guide.method??'')+'"></label>'+ddInstructionFields(plan)+'</details>'+
+ '<details class="dd-session-fold"><summary>Contexto y tema de aprendizaje'+(old.topic?'<small>'+safe(old.topic)+'</small>':'')+'</summary><label>Tema (opcional)<input name="topic" maxlength="180" value="'+safe(old.topic||'')+'" placeholder="Puedes usar el mismo tema en varias acciones"></label><label>Necesidad o brecha (opcional)<textarea name="gap" maxlength="600" rows="2">'+safe(old.gap??source?.gap??'')+'</textarea></label><label>Subtemas a entrenar (opcional)<textarea name="subtopics" maxlength="3600" rows="3" placeholder="Escribe un subtema por línea.">'+safe(ddSessionSubtopics(a).join('\n'))+'</textarea></label><div class="dd-session-subtopic-tools">'+(priorSubtopics.length?'<button type="button" class="secondary" data-prior-subtopics="'+safe(JSON.stringify(priorSubtopics))+'" onclick="ddSessionRestoreSubtopics(this)">Traer temas anteriores</button>':'')+'</div><p class="dd-note" data-session-subtopic-status role="status"></p></details>'+
+ '<details class="dd-session-fold dd-learning-action-optional"><summary>Diseño instruccional'+(summary?'<small>'+safe(summary)+'</small>':'')+'</summary><label>Metodología o formato (opcional)<input name="format" maxlength="150" value="'+safe(old.format??guide.method??'')+'"></label><div class="dd-session-subtopic-tools"><button type="button" data-session-ai class="secondary" onclick="ddSessionSuggest(this)">✦ Sugerir diseño con IA</button></div><p class="dd-note" data-session-ai-status role="status"></p><div data-session-ai-results></div>'+ddInstructionFields(plan)+'</details>'+
  '<details class="dd-session-fold"><summary>Responsable y evidencia</summary><label>Responsable<input name="owner" maxlength="120" value="'+safe(a.owner||'')+'"></label><label>Evidencia de aprendizaje<input name="measurement" maxlength="250" value="'+safe(a.measurement??guide.evidence??'')+'"></label></details>'+
  '<p class="dd-session-error" role="status"></p><div class="dd-button-row"><button type="submit" class="primary">'+(editing?'Guardar cambios':copy?'Crear copia':'Crear acción')+'</button></div></form>';
 }
@@ -800,28 +800,61 @@ function ddLearningPage(x){
  (rows.length?rows.map(({action,index})=>ddSessionCard(x,action,index)).join(''):'<p class="dd-note">Crea una acción para comenzar a construir la malla curricular.</p>')+'</div></details>'+
  (ideas.length?'<details class="panel dd-session-ideas"><summary>Ideas sin acción · '+ideas.length+'</summary><p class="dd-note">Temas guardados anteriormente. Puedes convertir los que necesites en acciones del plan.</p>'+ideas.map(i=>'<div class="dd-session-idea"><div><strong>'+safe(i.topic||'Idea sin nombre')+'</strong><small>'+safe(ddAudienceTarget(x,i.record)?.name||'Sin audiencia asignada')+'</small></div>'+ddSessionButton('Crear acción','ddSessionOpenIdea('+safe(JSON.stringify(i.ref))+')','Crear acción a partir de esta idea')+'</div>').join('')+'</details>':'')+'</div>';
 }
+function ddSessionInstructionPreview(form,proposal){
+ const box=form.querySelector('[data-session-ai-results]'),status=form.querySelector('[data-session-ai-status]');
+ box.replaceChildren();
+ const article=document.createElement('article');article.className='dd-instruction-proposal';
+ const heading=document.createElement('strong');heading.textContent='Propuesta de diseño instruccional';article.append(heading);
+ const objective=document.createElement('p');objective.textContent='Objetivo: '+proposal.objective;article.append(objective);
+ const list=document.createElement('ol');
+ for(const step of proposal.steps){
+  const li=document.createElement('li'),details=document.createElement('details'),title=document.createElement('summary'),activity=document.createElement('p');
+  title.textContent=step.title+(step.minutes?' · '+step.minutes+' min':'');activity.textContent=step.activity;
+  details.append(title,activity);if(step.resources){const resources=document.createElement('small');resources.textContent='Recursos: '+step.resources;details.append(resources);}li.append(details);list.append(li);
+ }
+ article.append(list);
+ const evidence=document.createElement('p');evidence.textContent='Evidencia: '+proposal.measurement;article.append(evidence);
+ const controls=document.createElement('div');controls.className='dd-session-subtopic-tools';
+ const apply=document.createElement('button'),discard=document.createElement('button');apply.type=discard.type='button';apply.className='secondary';discard.className='secondary';
+ apply.textContent='Incorporar propuesta';discard.textContent='Descartar';
+ apply.addEventListener('click',()=>{
+  try{
+   const list=form.querySelector('[data-dd-steps]'),existing=ddInstructionRead(form),known=new Set(existing.steps.map(row=>row.title.toLocaleLowerCase('es')));
+   const additions=proposal.steps.filter(step=>!known.has(step.title.toLocaleLowerCase('es')));
+   if(list.children.length+additions.length>DD_INSTRUCTION_MAX_STEPS)throw Error('No hay espacio para agregar todos los pasos. Elimina algún paso y reintenta.');
+   if(!form.elements.instructionObjective.value.trim())form.elements.instructionObjective.value=proposal.objective;
+   if(!form.elements.measurement.value.trim())form.elements.measurement.value=proposal.measurement;
+   for(const step of additions)list.insertAdjacentHTML('beforeend',ddInstructionStepHTML(step,list.children.length,list.children.length+1));
+   ddInstructionUpdate(form);form.dispatchEvent(new Event('input',{bubbles:true}));
+   box.replaceChildren();status.textContent='Propuesta incorporada al borrador. Guarda los cambios para conservarla.';
+  }catch(err){status.textContent=err.message+' Tu diseño se conserva.';}
+ });
+ discard.addEventListener('click',()=>{box.replaceChildren();status.textContent='Propuesta descartada. Tu diseño se conserva.';});
+ const note=document.createElement('small');note.textContent='Añade pasos nuevos y completa los campos vacíos sin modificar tu diseño existente.';
+ controls.append(apply,discard);article.append(note,controls);box.append(article);
+ status.textContent='Revisa la propuesta antes de incorporarla.';
+}
 async function ddSessionSuggest(button){
- const form=button.form,x=current(),status=form.querySelector('[data-session-ai-status]'),box=form.querySelector('[data-session-ai-results]'),aud=ddFormAudiences(form),beh=ddFormBehaviors(form);
+ const form=button.form,x=current(),status=form.querySelector('[data-session-ai-status]'),box=form.querySelector('[data-session-ai-results]'),aud=ddFormAudiences(form),beh=ddFormBehaviors(form),groups=ddFormGroupIds(form);
  if(button.disabled)return;
- if(!ddPairValid(x,aud,beh)){status.textContent='Selecciona audiencias y comportamientos para recibir propuestas.';return;}
- let subtopics;try{subtopics=ddSessionNormalizeSubtopics(form.elements.subtopics.value);}catch(err){status.textContent=err.message;return;}
- const theme=ddClean(form.elements.topic.value,180)||ddClean(form.elements.name.value,180),gap=ddClean(form.elements.gap.value,600);
- if(!confirm('La IA recibirá las audiencias, los comportamientos, el tema, la necesidad y los subtemas escritos. Evita incluir datos personales o confidenciales. ¿Continuar?'))return;
- button.disabled=true;button.textContent='Generando…';status.textContent='Generando propuestas de subtemas…';let timer;
+ if(!ddPairValid(x,aud,beh)){status.textContent='Selecciona audiencias y comportamientos para orientar el diseño.';return;}
+ let subtopics,existing;try{subtopics=ddSessionNormalizeSubtopics(form.elements.subtopics.value);existing=ddInstructionRead(form);}catch(err){status.textContent=err.message;return;}
+ const theme=ddClean(form.elements.topic.value,180),gap=ddClean(form.elements.gap.value,600),name=ddClean(form.elements.name.value,180);
+ if(!theme&&!gap&&!subtopics.length){status.textContent='Registra el tema, la brecha o los subtemas en Contexto y tema de aprendizaje.';return;}
+ if(!confirm('La IA recibirá las audiencias, los comportamientos, los grupos, el tema, la brecha, los subtemas y el diseño registrado. Evita incluir datos personales o confidenciales. ¿Continuar?'))return;
+ button.disabled=true;button.textContent='Generando…';status.textContent='Generando el diseño instruccional…';box.replaceChildren();let timer;
  try{
   if(!cloudReady||!x._cloudId)throw Error('Inicia sesión y sincroniza tu iniciativa.');
   save();const saved=await confirmCloudSave();if(!saved?.ok)throw Error(saved?.message||'No se pudo sincronizar.');
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic:gap,learning_topic:theme,learning_subtopics:subtopics,learning:true}}),signal:ctrl.signal});
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic:gap,learning_topic:theme,learning_subtopics:subtopics,learning:true,instructional_design:true,learning_name:name,learning_format:ddClean(form.elements.format.value,150),instructional_objective:existing.objective,instructional_steps:existing.steps,learning_evidence:ddClean(form.elements.measurement.value,250),learning_group_ids:groups}}),signal:ctrl.signal});
   const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta (HTTP '+result.status+').');
   if(!form.isConnected||current()!==x)return;
-  const proposals=ddRows(json.topics).filter(m=>typeof m?.message==='string'&&m.message.trim()).slice(0,5);if(!proposals.length)throw Error('No se recibieron propuestas válidas.');
-  box.replaceChildren();
-  for(const p of proposals){
-   const article=document.createElement('article'),label=document.createElement('p'),reason=document.createElement('small'),choose=document.createElement('button');label.textContent=p.message;reason.textContent=p.reason||'';choose.type='button';choose.className='secondary';choose.textContent='Añadir subtema';choose.addEventListener('click',()=>{const added=ddSessionAppendSubtopics(form,[ddClean(p.message,180)]);if(added){choose.textContent='Añadido';choose.disabled=true;}});article.append(label,reason,choose);box.append(article);
-  }
-  status.textContent='Elige los subtemas que quieras entrenar. El nombre y el tema principal no cambian.';
- }catch(err){status.textContent=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Tu diseño se conserva; puedes reintentar o escribir los subtemas.';}
- finally{clearTimeout(timer);button.disabled=false;button.textContent='✦ Sugerir subtemas con IA';}
+  if(!json.instructionalDesign&&Array.isArray(json.topics))throw Error('El motor de diseño instruccional aún no está actualizado.');
+  const proposal=ddInstructionPlan(json.instructionalDesign),measurement=ddClean(json.instructionalDesign?.measurement,250);
+  if(!proposal.objective||!measurement||!proposal.steps.length||proposal.steps.some(step=>!step.title||!step.activity))throw Error('No se recibió un diseño válido.');
+  ddSessionInstructionPreview(form,{...proposal,measurement});
+ }catch(err){status.textContent=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Tu diseño se conserva; puedes reintentar o diseñar la sesión manualmente.';}
+ finally{clearTimeout(timer);button.disabled=false;button.textContent='✦ Sugerir diseño con IA';}
 }
