@@ -57,7 +57,9 @@ function lcLayout(model,orientation='horizontal'){
    let slot=slots.findIndex(occupied=>occupied.every(v=>n.max<v.min||n.min>v.max));
    if(slot<0){slot=slots.length;slots.push([]);}slots[slot].push(n);
    const p=cursor+slot*step+step/2, q=cross+n.center*lane;
-   nodes.push({...n,slot,x:vertical?q:p,y:vertical?p:q,w:vertical?168:172,h:64});
+   // Mantén espacio para los puertos de las líneas, incluso con muchas audiencias.
+   const ports=(n.routes.length-1)*9+14;
+   nodes.push({...n,slot,x:vertical?q:p,y:vertical?p:q,w:vertical?Math.max(168,ports):172,h:vertical?64:Math.max(64,ports)});
   }
   const size=Math.max(slots.length,1)*step;stages.push({number:m,start:cursor,size});cursor+=size;
  }
@@ -66,22 +68,39 @@ function lcLayout(model,orientation='horizontal'){
 }
 function lcPos(x,y,w,h){return 'left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px';}
 function lcShort(v,n=100){const t=String(v||'');return t.length>n?t.slice(0,n-1)+'…':t;}
+function lcTrackPath(a,b,vertical){
+ // Coordenadas de avance (p) y de carril (q), comunes a ambas orientaciones.
+ const p0=vertical?a.y:a.x,p1=vertical?b.y:b.x,q0=vertical?a.x:a.y,q1=vertical?b.x:b.y,mid=(p0+p1)/2;
+ const xy=(p,q)=>vertical?q+' '+p:p+' '+q;
+ if(!a.offset&&!b.offset)return 'M '+xy(p0,q0)+' C '+xy(mid,q0)+' '+xy(mid,q1)+' '+xy(p1,q1);
+ // Desplaza la curva sobre su normal, no solo sobre un eje: las líneas
+ // conservan su separación incluso en tramos diagonales pronunciados.
+ const steps=Math.min(96,Math.max(32,Math.ceil(Math.hypot(p1-p0,q1-q0)/12))),parts=[];
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,u=1-t,off=a.offset*u+b.offset*t;
+  const p=u*u*u*p0+3*u*t*mid+t*t*t*p1,q=q0+(q1-q0)*t*t*(3-2*t);
+  const dp=3*(u*u*(mid-p0)+t*t*(p1-mid)),dq=6*u*t*(q1-q0),length=Math.hypot(dp,dq)||1;
+  parts.push((i?'L ':'M ')+xy(Math.round((p-dq/length*off)*100)/100,Math.round((q+dp/length*off)*100)/100));
+ }
+ return parts.join(' ');
+}
 function lcPath(layout){
  const paths=[];
+ // Cada acción asigna un puerto distinto a cada línea, en el orden de la
+ // leyenda. No se reciclan offsets globales que puedan esconder otra línea.
+ const order=new Map(layout.routes.map((r,i)=>[r.id,i])),ports=new Map(layout.nodes.map(n=>[n.key,new Map([...n.routes].sort((a,b)=>order.get(a)-order.get(b)).map((id,i)=>[id,(i-(n.routes.length-1)/2)*9]))]));
  for(const r of layout.routes){
-  let a=layout.vertical?{x:r.x,y:72}:{x:166,y:r.y};
-  const offset=(r.index%5-2)*2.6;
+  let a=layout.vertical?{x:r.x,y:72,offset:0}:{x:166,y:r.y,offset:0};
   for(const b of r.points){
-   const q=layout.vertical?{x:b.x+offset,y:b.y}:{x:b.x,y:b.y+offset};
-   const d=layout.vertical?'M '+a.x+' '+a.y+' C '+a.x+' '+((a.y+q.y)/2)+' '+q.x+' '+((a.y+q.y)/2)+' '+q.x+' '+q.y:
-     'M '+a.x+' '+a.y+' C '+((a.x+q.x)/2)+' '+a.y+' '+((a.x+q.x)/2)+' '+q.y+' '+q.x+' '+q.y;
+   const q={x:b.x,y:b.y,offset:ports.get(b.key).get(r.id)};
+   const d=lcTrackPath(a,q,layout.vertical);
    paths.push({d,route:r.id,color:r.color});a=q;
   }
  }
  return paths;
 }
 function lcDiagram(x,model,layout,s){
- const path=lcPath(layout).map(p=>'<path d="'+p.d+'" stroke="'+p.color+'" opacity="'+(s.route&&s.route!==p.route?'.13':'.83')+'" stroke-width="3" fill="none" stroke-linecap="round"/>').join('');
+ const path=lcPath(layout).map(p=>'<path d="'+p.d+'" stroke="'+p.color+'" opacity="'+(s.route&&s.route!==p.route?'.13':'.83')+'" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>').join('');
  const stages=layout.stages.map(m=>{
   const name=lcMomentName(x,m.number),top=layout.vertical?lcPos(10,m.start,94,m.size):lcPos(m.start,7,m.size,48);
   return '<div class="lc-stage-rule" style="'+(layout.vertical?'top:'+m.start+'px;left:0;width:100%;height:1px':'left:'+m.start+'px;top:0;width:1px;height:100%')+'"></div><button class="lc-moment'+(s.moment===m.number?' lc-selected':'')+'" style="'+top+'" type="button" data-lc-moment="'+m.number+'" title="'+safe(name||'Nombrar momento '+m.number)+'" onclick="lcChooseMoment('+m.number+')"><span>Momento '+m.number+'</span>'+(name?'<small>'+safe(name)+'</small>':'<small class="lc-moment-empty">＋ Nombre</small>')+'</button>';

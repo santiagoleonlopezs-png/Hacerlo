@@ -30,6 +30,36 @@ for(const view of ['audience','behavior','group'])for(const direction of ['horiz
  for(const n of layout.nodes){assert.ok(n.x-n.w/2>=0&&n.y-n.h/2>=0&&n.x+n.w/2<=layout.width&&n.y+n.h/2<=layout.height);for(const other of layout.nodes.filter(v=>v!==n))assert.ok(Math.abs(n.x-other.x)>=(n.w+other.w)/2||Math.abs(n.y-other.y)>=(n.h+other.h)/2,'Las acciones no deben superponerse');}
  assert.ok(ctx.lcPath(layout).every(p=>!p.d.includes('NaN')));
 }
+// Dos recorridos hacia la misma acción no se deben pintar uno encima del otro.
+// Incluye índices separados por 5 (el offset anterior se repetía) y un tramo
+// diagonal pronunciado desde una acción transversal hasta una específica.
+const sharedFixture={id:'rutas-compartidas',audiences:Array.from({length:12},(_,i)=>({id:'aud'+i,name:i===0?'Miembro de Equipo':i===5?'Invitado':'Audiencia '+i})),behaviors:[],actions:[
+ {id:'intro',name:'Inducción al panel',audienceIds:['__transversal__'],learningDesign:{moment:1}},
+ {id:'nexus',name:'NeXos - Admisiones',audienceIds:['aud0','aud5'],learningDesign:{moment:2}},
+ {id:'end',name:'Cierre general',audienceIds:['__transversal__'],learningDesign:{moment:3}},
+ {id:'follow',name:'Seguimiento general',audienceIds:['__transversal__'],learningDesign:{moment:4}}
+]};
+const rawShared=JSON.stringify(sharedFixture),sharedModel=ctx.lcModel(sharedFixture);
+function pathPoints(d){return Array.from(d.matchAll(/[ML] (-?[\d.]+) (-?[\d.]+)/g),m=>[Number(m[1]),Number(m[2])]);}
+function assertSeparated(a,b){
+ const first=pathPoints(a.d),second=pathPoints(b.d);
+ assert.equal(first.length,second.length);assert.ok(first.length>=32);
+ assert.ok(first.every((p,i)=>Math.hypot(p[0]-second[i][0],p[1]-second[i][1])>=8.95),'Dos trayectos compartidos deben mantener un espacio visible incluso en curvas');
+}
+for(const direction of ['horizontal','vertical']){
+ const layout=ctx.lcLayout(sharedModel,direction),paths=ctx.lcPath(layout),routePaths=id=>paths.filter(p=>p.route===id);
+ const member=routePaths('aud0'),guest=routePaths('aud5');
+ assert.equal(member.length,4);assert.equal(guest.length,4);assert.notEqual(member[1].color,guest[1].color);assertSeparated(member[1],guest[1]);assertSeparated(member[2],guest[2]);
+ for(let i=0;i<11;i++)assertSeparated(routePaths('aud'+i).at(-1),routePaths('aud'+(i+1)).at(-1));
+ const nexus=layout.nodes.find(n=>n.title==='NeXos - Admisiones');assert.equal(nexus.routes.length,2);
+ assert.equal(layout.nodes.length,4,'Una acción compartida sigue siendo una única estación');
+ for(const n of layout.nodes)assert.ok(n.x-n.w/2>=0&&n.y-n.h/2>=0&&n.x+n.w/2<=layout.width&&n.y+n.h/2<=layout.height);
+ const diagram=ctx.lcDiagram(sharedFixture,sharedModel,layout,{moment:null,node:null,route:null});
+ for(const p of [member[1],guest[1]])assert.ok(diagram.includes('d="'+p.d+'" stroke="'+p.color+'" opacity=".83"'),'Se muestran ambos colores en el lienzo');
+ const focused=ctx.lcDiagram(sharedFixture,sharedModel,layout,{moment:null,node:null,route:'aud0'});assert.ok(focused.includes('d="'+member[1].d+'" stroke="'+member[1].color+'" opacity=".83"'));assert.ok(focused.includes('d="'+guest[1].d+'" stroke="'+guest[1].color+'" opacity=".13"'));
+}
+assert.equal(JSON.stringify(sharedFixture),rawShared,'Separar las líneas no edita la iniciativa');
+console.log('Líneas paralelas: NeXos, dos audiencias compartidas, 12 líneas, curvas separadas, horizontal y vertical OK.');
 let markup=ctx.ddDesignPage(x,'learning');assert.match(markup,/Acciones de aprendizaje/);assert.match(markup,/Ideas sin acción/);assert.doesNotMatch(markup,/Gestionar diseños|Temas de entrenamiento|Editar enfoque/);assert.equal((markup.match(/class="dd-session-card"/g)||[]).length,4);
 const state=ctx.ddState(x,'learning');const s=ctx.lcState(x);assert.ok(markup.indexOf('lc-panel')<markup.indexOf('dd-session-accordion'),'La malla se muestra antes de las acciones');assert.doesNotMatch(markup,/dd-session-tabs|ddSessionView/);assert.match(markup,/dd-session-accordion"  ontoggle/);state.actionsOpen=true;s.node=ctx.ddSessionRef(x.actions[0],0);
 markup=ctx.ddDesignPage(x,'learning');for(const label of ['Líneas de aprendizaje','Por audiencia','Por comportamiento','Momento 5','Práctica real','data-lc-node','Practicar con IA','Práctica con casos'])assert.ok(markup.includes(label),label);
