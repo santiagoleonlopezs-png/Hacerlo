@@ -24,6 +24,10 @@ app.add_middleware(
     allow_headers=['*']
 )
 
+# Optional providers: routes refuse paid requests until explicitly enabled.
+from media_providers import router as media_router
+app.include_router(media_router)
+
 class NetworkRequest(BaseModel):
     nodes: List[Dict[str, Any]]
     edges: List[Dict[str, Any]]
@@ -51,6 +55,7 @@ def health():
         'communication_design': 'pilot-v1',
         'learning_design': 'instructional-v3',
         'content_studio': 'studio-v1',
+        'media_integrations': 'optional-v1',
         'abm_model_version': MODEL_VERSION,
         'mesa': 'pending',
         'pysd': 'pending'

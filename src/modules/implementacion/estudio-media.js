@@ -16,7 +16,8 @@ function csProductionNormalize(raw){
  const avatar=csMediaRef('avatars',raw?.avatar),audio=csMediaRef('audio',raw?.audio);
  let voice=['none','file','device','avatar'].includes(raw?.voice)?raw.voice:'none';
  if(voice==='file'&&!audio||voice==='avatar'&&!avatar?.mime.startsWith('video/'))voice='none';
- return {avatar,audio,voice,voiceURI:csClip(raw?.voiceURI,200)};
+ const aiAvatarJob=/^[A-Za-z0-9_-]+\.[a-f0-9]{64}$/.test(String(raw?.aiAvatarJob||''))?csClip(raw.aiAvatarJob,1500):'';
+ return {avatar,audio,voice,voiceURI:csClip(raw?.voiceURI,200),...(aiAvatarJob?{aiAvatarJob}:{})};
 }
 function csProduction(d){return csProductionNormalize(d?.production);}
 function csMediaClient(){const org=csMediaOrg();if(!org||typeof cloudReady==='undefined'||!cloudReady||typeof sb==='undefined'||!sb.storage)throw Error('Inicia sesión y conecta tu empresa para gestionar archivos.');return {org,bucket:sb.storage.from(CS_MEDIA_BUCKET)};}
@@ -80,16 +81,74 @@ function csResolveStudioVoice(p,voices=csStudioVoices()){
  if(p.voiceURI){const v=voices.find(v=>v.voiceURI===p.voiceURI);if(!v)throw Error('La voz seleccionada no está disponible. Elige otra voz.');return v;}
  const local=voices.filter(v=>v.localService);return local.find(csIsColombianVoice)||local[0]||null;
 }
+// Proveedores por API, opcionales. Las credenciales viven exclusivamente en el motor.
+const CS_MEDIA_AI_ENGINE='https://hacerlo-engine.onrender.com/api/media';
+async function csMediaAIRequest(s,route,data={},asBlob=false){
+ const x=current();if(!x?._cloudId||!cloudReady)throw Error('Sincroniza la iniciativa e inicia sesión antes de conectar un proveedor.');
+ const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Tu sesión ha expirado.');
+ if(csUI!==s||s.key!==csKey(current()))throw Error('La iniciativa cambió durante la operación.');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),150000);
+ try{const res=await fetch(CS_MEDIA_AI_ENGINE+'/'+route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,'X-Supabase-Apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({initiative_id:x._cloudId,...data}),signal:controller.signal});
+  if(!res.ok){const problem=await res.json().catch(()=>null);throw Error(typeof problem?.detail==='string'?problem.detail:'La integración no está disponible (HTTP '+res.status+').');}
+  if(csUI!==s||s.key!==csKey(current()))throw Error('La iniciativa cambió durante la operación.');
+  return asBlob?await res.blob():await res.json();
+ }finally{clearTimeout(timer);}
+}
+function csMediaAIButton(label,handler,enabled){return '<button type="button" class="secondary cs-small" onclick="'+handler+'" '+(enabled?'':'disabled')+'>'+label+'</button>';}
+function csMediaAIHeader(s,kind){
+ const ready=kind==='voice'?s.mediaProviders?.voice_ready:s.mediaProviders?.avatar_ready;
+ return '<small class="cs-ai-status">'+(ready?'Proveedor configurado':s.mediaProviders?'Pendiente de activar':'Pendiente de comprobar')+'</small>';
+}
+function csMediaAIVoiceHTML(s,p){
+ const ready=!s.busy&&s.mediaProviders?.voice_ready;
+ return '<details class="cs-ai-fold" '+(s.aiVoiceOpen?'open':'')+' ontoggle="csMediaAIFold(\'voice\',this.open)"><summary>Voz neuronal IA · Colombia '+csMediaAIHeader(s,'voice')+'</summary><div class="cs-media-fields"><label>Voz<select onchange="csSetNeuralVoice(this.value)" '+(s.busy?'disabled':'')+'><option value="es-CO-SalomeNeural" '+(s.aiVoice!=='es-CO-GonzaloNeural'?'selected':'')+'>Salomé · Femenina</option><option value="es-CO-GonzaloNeural" '+(s.aiVoice==='es-CO-GonzaloNeural'?'selected':'')+'>Gonzalo · Masculina</option></select></label><p class="cs-note">Microsoft Azure Speech · genera un archivo WAV con la locución de las escenas y lo guarda en tu biblioteca privada. Consumo según el plan contratado.</p><div class="cs-buttons">'+csMediaAIButton('Comprobar conexión','csCheckMediaProviders()',!s.busy)+csMediaAIButton('Generar voz IA','csGenerateNeuralVoice()',ready)+'</div></div></details>';
+}
+function csMediaAIAvatarHTML(s,p){
+ const valid=!!p.avatar&&['image/png','image/jpeg'].includes(p.avatar.mime)&&p.voice==='file'&&['audio/wav','audio/x-wav'].includes(p.audio?.mime);
+ return '<details class="cs-ai-fold" '+(s.aiAvatarOpen?'open':'')+' ontoggle="csMediaAIFold(\'avatar\',this.open)"><summary>Avatar con movimiento labial IA '+csMediaAIHeader(s,'avatar')+'</summary><div class="cs-media-fields"><p class="cs-note">HeyGen · Avatar 6 Turbo. Selecciona una imagen PNG o JPG y una locución WAV de hasta 2 min. Tarifa de referencia: US$3 por minuto; se confirma antes de generar.</p><div class="cs-buttons">'+csMediaAIButton('Comprobar conexión','csCheckMediaProviders()',!s.busy)+(!p.aiAvatarJob?csMediaAIButton('Generar avatar IA','csStartAvatarAI()',!s.busy&&valid&&s.mediaProviders?.avatar_ready):csMediaAIButton('Consultar estado','csCheckAvatarAI()',!s.busy&&s.mediaProviders?.avatar_ready)+(s.aiAvatarStatus==='completed'?csMediaAIButton('Incorporar video','csImportAvatarAI()',!s.busy&&s.mediaProviders?.avatar_ready):'')+csMediaAIButton('Desvincular solicitud','csDetachAvatarAI()',!s.busy))+'</div>'+(p.aiAvatarJob?'<p class="cs-note">Solicitud '+({completed:'lista para incorporar',failed:'fallida',cancelled:'cancelada',processing:'en procesamiento',pending:'pendiente'}[s.aiAvatarStatus]||'guardada')+'. Guarda el recurso para poder recuperarla al regresar.</p>':'')+'</div></details>';
+}
+function csMediaAIFold(kind,open){const s=csGet(current());if(kind==='voice')s.aiVoiceOpen=open;else s.aiAvatarOpen=open;}
+function csSetNeuralVoice(value){const s=csGet(current());if(!s.busy&&['es-CO-SalomeNeural','es-CO-GonzaloNeural'].includes(value))s.aiVoice=value;}
+async function csMediaAIOperation(s,notice,operation){
+ if(s.busy||s.kind!=='video')return;
+ csStopMedia();s.busy=true;s.notice=notice;csRefresh();
+ try{await operation();}catch(err){if(csUI===s)s.notice=err.message||'No fue posible completar la operación.';}
+ finally{if(csUI===s){s.busy=false;csRefresh();}}
+}
+async function csCheckMediaProviders(){const s=csGet(current());await csMediaAIOperation(s,'Comprobando configuración de los proveedores…',async()=>{s.mediaProviders=await csMediaAIRequest(s,'status');s.notice=s.mediaProviders.voice_ready||s.mediaProviders.avatar_ready?'Estado de integraciones actualizado.':'Integraciones preparadas; faltan las credenciales o autorización de tu empresa. No se generó ningún cargo.';});}
+async function csGenerateNeuralVoice(){
+ const s=csGet(current());if(s.busy||s.kind!=='video'||!s.mediaProviders?.voice_ready)return;
+ const text=s.draft.sections.map(r=>String(r.narration||r.body||'').trim()).filter(Boolean).join('\n\n'),voice=s.aiVoice||'es-CO-SalomeNeural';
+ if(!text||text.length>2200){csNotice('La locución debe tener entre 1 y 2200 caracteres. Divide un guion largo en varios videos.');return;}
+ if(!confirm('Se enviará el guion a Azure Speech ('+text.length+' caracteres). Evita datos personales o confidenciales. Puede consumir tu cuota de voz. El audio previo permanece en la biblioteca. ¿Generar?'))return;
+ await csMediaAIOperation(s,'Generando locución neuronal…',async()=>{const audio=await csMediaAIRequest(s,'speech',{voice_id:voice,text,consent:true},true);if(csUI!==s)return;const file=new File([audio],'Locucion-'+(voice.includes('Gonzalo')?'Gonzalo':'Salome')+'.wav',{type:'audio/wav'});if(await csUploadMedia(s,'audio',file))s.notice='Locución neuronal guardada. Guarda el recurso para conservar el vínculo.';});
+}
+async function csStartAvatarAI(){
+ const s=csGet(current()),p=csProduction(s.draft);if(s.busy||s.kind!=='video'||!s.mediaProviders?.avatar_ready||p.aiAvatarJob||p.voice!=='file'||!['image/png','image/jpeg'].includes(p.avatar?.mime)||!['audio/wav','audio/x-wav'].includes(p.audio?.mime))return;
+ if(!confirm('HeyGen recibirá la imagen y el audio para sincronizar labios. Usa un avatar propio, ficticio o expresamente autorizado. El proveedor puede conservar copias. Tarifa de referencia US$3/min, máx. US$6 por 2 minutos antes de impuestos; consulta tu plan. ¿Autorizas este consumo?'))return;
+ const refs=p.avatar.path+'|'+p.audio.path;if(s.aiAvatarRequest?.refs!==refs)s.aiAvatarRequest={refs,id:crypto.randomUUID()};
+ await csMediaAIOperation(s,'Enviando la solicitud de avatar IA (puede tardar varios minutos)…',async()=>{const result=await csMediaAIRequest(s,'avatar',{image_path:p.avatar.path,audio_path:p.audio.path,request_id:s.aiAvatarRequest.id,consent:true});if(csUI!==s)return;const next=csProduction(s.draft);next.aiAvatarJob=result.token;csMediaDirty(s,next);s.aiAvatarStatus='pending';s.avatarOpen=true;s.notice='Solicitud iniciada. Guarda el recurso y consulta el estado en Avatar con movimiento labial IA.';});
+}
+async function csCheckAvatarAI(){
+ const s=csGet(current()),p=csProduction(s.draft);if(s.busy||!p.aiAvatarJob||!s.mediaProviders?.avatar_ready)return;
+ await csMediaAIOperation(s,'Consultando el estado del avatar IA…',async()=>{const result=await csMediaAIRequest(s,'avatar-status',{token:p.aiAvatarJob});s.aiAvatarStatus=result.status;s.notice=result.status==='completed'?'El video está listo. Pulsa Incorporar video.':['failed','cancelled'].includes(result.status)?'La generación no se completó. Revisa el proveedor antes de crear otra solicitud.':'Tu avatar sigue en procesamiento. Consulta nuevamente más tarde.';});
+}
+function csDetachAvatarAI(){const s=csGet(current()),p=csProduction(s.draft);if(s.busy||!p.aiAvatarJob||!confirm('Desvincular no cancela la generación ni revierte posibles cargos. ¿Continuar?'))return;delete p.aiAvatarJob;s.aiAvatarStatus=null;s.aiAvatarRequest=null;csMediaDirty(s,p);csRefresh();}
+async function csImportAvatarAI(){
+ const s=csGet(current()),p=csProduction(s.draft);if(s.busy||!p.aiAvatarJob||s.aiAvatarStatus!=='completed'||!s.mediaProviders?.avatar_ready)return;
+ if(!confirm('Se reemplazará el avatar vinculado por el video con sincronización labial. La imagen y la locución anteriores permanecen en tu biblioteca. ¿Continuar?'))return;
+ await csMediaAIOperation(s,'Incorporando video a la biblioteca privada…',async()=>{const video=await csMediaAIRequest(s,'avatar-download',{token:p.aiAvatarJob},true);if(csUI!==s)return;const file=new File([video],'Avatar-IA.mp4',{type:'video/mp4'});if(await csUploadMedia(s,'avatars',file)){const next=csProduction(s.draft);next.voice='avatar';delete next.aiAvatarJob;csMediaDirty(s,next);s.aiAvatarStatus=null;s.aiAvatarRequest=null;s.notice='Avatar con voz incorporado. Guarda el recurso para conservar el vínculo.';}});
+}
 function csMediaEditor(s){const p=csProduction(s.draft),disabled=s.busy?'disabled':'',voices=csStudioVoices(),recording=csRecordingJob?.owner===s;
  const avatarName=p.avatar?csEsc(p.avatar.name):'Sin avatar',voiceName=p.voice==='file'?csEsc(p.audio?.name||'Archivo'):p.voice==='avatar'?'Audio del avatar':p.voice==='device'?'Voz del dispositivo':'Sin voz';
  const mediaButton=(name,handler,extra='')=>'<button type="button" class="secondary cs-small '+extra+'" onclick="'+handler+'" '+disabled+'>'+name+'</button>';
  const pick=(kind,accept,label)=>'<label class="cs-file-label">'+label+'<input type="file" accept="'+accept+'" onchange="csPickMedia(\''+kind+'\',this)" '+disabled+'></label>';
  return '<details class="cs-media-fold" '+(s.avatarOpen?'open':'')+' ontoggle="csMediaFold(\'avatars\',this.open)"><summary><span>◉ Avatar o presentador</span><small>'+avatarName+'</small></summary><div class="cs-media-fields">'+
-  pick('avatars','image/png,image/jpeg,image/webp,video/mp4,video/webm','Importar imagen o video')+'<div class="cs-buttons">'+mediaButton('Biblioteca de avatares',"csMediaLibrary('avatars')")+(p.avatar?mediaButton('Sin avatar',"csMediaRemove('avatars')"):'')+'</div>'+csMediaLibraryHTML(s,'avatars')+'<p class="cs-note">PNG, JPG, WebP, MP4 o WebM · máx. 20 MB. La imagen se mueve durante la locución y los clips se reproducen junto a ella. La animación no sincroniza los labios.</p></div></details>'+
+  pick('avatars','image/png,image/jpeg,image/webp,video/mp4,video/webm','Importar imagen o video')+'<div class="cs-buttons">'+mediaButton('Biblioteca de avatares',"csMediaLibrary('avatars')")+(p.avatar?mediaButton('Sin avatar',"csMediaRemove('avatars')"):'')+'</div>'+csMediaLibraryHTML(s,'avatars')+'<p class="cs-note">PNG, JPG, WebP, MP4 o WebM · máx. 20 MB. La imagen se mueve durante la locución y los clips se reproducen junto a ella. La animación no sincroniza los labios.</p>'+csMediaAIAvatarHTML(s,p)+'</div></details>'+
  '<details class="cs-media-fold" '+(s.voiceOpen||recording?'open':'')+' ontoggle="csMediaFold(\'audio\',this.open)"><summary><span>♫ Locución</span><small>'+voiceName+'</small></summary><div class="cs-media-fields">'+
  '<label>Origen de voz<select onchange="csMediaSetVoice(this.value)" '+disabled+'><option value="none" '+(p.voice==='none'?'selected':'')+'>Sin voz</option><option value="device" '+(p.voice==='device'?'selected':'')+'>Voz del dispositivo (vista previa)</option><option value="file" '+(p.voice==='file'?'selected':'')+' '+(!p.audio?'disabled':'')+'>Audio importado o grabado</option><option value="avatar" '+(p.voice==='avatar'?'selected':'')+' '+(!p.avatar?.mime.startsWith('video/')?'disabled':'')+'>Audio original del avatar</option></select></label>'+
  (p.voice==='device'?'<label>Voz en español<select data-cs-voice-select onfocus="csRefreshVoiceOptions(this)" onpointerdown="csRefreshVoiceOptions(this)" onchange="csMediaChooseVoice(this.value)" '+disabled+'>'+csVoiceOptions(p,voices)+'</select></label><p class="cs-note" data-cs-colombia-note '+(voices.some(csIsColombianVoice)?'hidden':'')+'>Para escuchar un acento colombiano, habilita una voz en español (Colombia) en tu dispositivo o prueba otro navegador. También puedes importar audio colombiano.</p><p class="cs-note" data-cs-natural-note>'+csEsc(csNaturalVoiceNote(voices))+'</p><p class="cs-note">Las voces del navegador sirven para escuchar el guion. Las voces en línea requieren tu autorización; para exportar con voz, importa o graba un audio.</p>':'')+
- pick('audio','audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/webm,audio/ogg,audio/aac,.mp3,.wav,.m4a,.ogg,.webm','Importar voz IA o humana')+'<div class="cs-buttons">'+(s.recordingBackup?mediaButton('Descargar grabación pendiente','csDownloadRecording()'):'')+(recording?'<button class="secondary cs-small" type="button" onclick="csRecordStop()" '+(csRecordingJob.recorder?'':'disabled')+'>■ Terminar grabación</button><button class="secondary cs-small" type="button" onclick="csRecordStop(true)">Cancelar</button>':mediaButton('● Grabar mi voz','csRecordStart()')+mediaButton('Biblioteca de audios',"csMediaLibrary('audio')")+(p.audio?mediaButton('Quitar audio',"csMediaRemove('audio')") :''))+'</div>'+csMediaLibraryHTML(s,'audio')+(p.voice==='avatar'?'<p class="cs-note">Se conserva el audio que ya trae el clip, si lo contiene.</p>':'')+'<p class="cs-note">Una pista para todo el video; las escenas se ajustan proporcionalmente a la locución. Máx. 20 MB por archivo, 3 min por grabación.</p></div></details>';
+ pick('audio','audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/webm,audio/ogg,audio/aac,.mp3,.wav,.m4a,.ogg,.webm','Importar voz IA o humana')+'<div class="cs-buttons">'+(s.recordingBackup?mediaButton('Descargar grabación pendiente','csDownloadRecording()'):'')+(recording?'<button class="secondary cs-small" type="button" onclick="csRecordStop()" '+(csRecordingJob.recorder?'':'disabled')+'>■ Terminar grabación</button><button class="secondary cs-small" type="button" onclick="csRecordStop(true)">Cancelar</button>':mediaButton('● Grabar mi voz','csRecordStart()')+mediaButton('Biblioteca de audios',"csMediaLibrary('audio')")+(p.audio?mediaButton('Quitar audio',"csMediaRemove('audio')") :''))+'</div>'+csMediaLibraryHTML(s,'audio')+(p.voice==='avatar'?'<p class="cs-note">Se conserva el audio que ya trae el clip, si lo contiene.</p>':'')+csMediaAIVoiceHTML(s,p)+'<p class="cs-note">Una pista para todo el video; las escenas se ajustan proporcionalmente a la locución. Máx. 20 MB por archivo, 3 min por grabación.</p></div></details>';
 }
 function csMediaPreview(d){const p=csProduction(d);return p.avatar?'<div class="cs-avatar-preview" data-cs-avatar-preview>'+(p.avatar.mime.startsWith('image/')?'<img data-cs-media="avatar" alt="Avatar seleccionado">':'<video data-cs-media="avatar" controls playsinline preload="metadata" '+(p.voice==='avatar'?'':'muted')+' aria-label="Avatar de video"></video>')+'</div>':'';}
 // Anima la imagen durante la voz, o reproduce el clip importado silenciado junto a la pista.

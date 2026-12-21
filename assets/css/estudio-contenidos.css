@@ -123,3 +123,5 @@
 @keyframes cs-avatar-speak{0%{transform:translateY(0) scale(.96)}45%{transform:translateY(-2px) scale(.985)}100%{transform:translateY(1px) scale(.97)}}
 .cs-media-fields [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.cs-avatar-preview.cs-avatar-speaking img{animation:none}}
+
+.cs-ai-fold{border-top:1px solid var(--hp-line,#294853);padding-top:9px}.cs-ai-fold summary{font-size:12px}.cs-ai-status{font-size:10px;color:var(--hp-muted,#a9c0cb);font-weight:400}.cs-ai-fold .cs-media-fields{padding-top:7px}
