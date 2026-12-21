@@ -1,5 +1,5 @@
 import unittest
-from adaptive_lab import context_for, scenario, transcript, evaluation, decode
+from adaptive_lab import context_for, scenario, transcript, evaluation, decode, refine_scenario, LAB_PROMPTS
 
 class AdaptiveLabTests(unittest.TestCase):
     def test_context_uses_selected_behavior_and_group(self):
@@ -39,3 +39,24 @@ class AdaptiveLabTests(unittest.TestCase):
         self.assertEqual(all_groups["numero_audiencias"],2)
         with self.assertRaises(ValueError):context_for(state,"b",audience_ids=["a","otra"])
         with self.assertRaises(ValueError):context_for(state,"b",audience_ids=["a"],training="learning")
+
+
+    def test_refine_preserves_the_learning_task_and_assessment(self):
+        original=scenario({"title":"Crear Nexo","role":"Facilitador de sesión","situation":"Ayudar a crear un Nexo","opening":"Bienvenido, describa el procedimiento.","criteria":["Identifica el primer paso","Explica cómo confirmar"],"techniques":["practice"]})
+        revised=refine_scenario(original,{"role":"Compañero de equipo","opening":"Hola, hoy necesito crear un Nexo. ¿Me ayudas a saber por dónde empezar?","criteria":["No debe reemplazar criterios"],"situation":"Otro escenario","title":"Otro título"})
+        self.assertEqual(revised["opening"],"Hola, hoy necesito crear un Nexo. ¿Me ayudas a saber por dónde empezar?")
+        self.assertEqual(revised["role"],"Compañero de equipo")
+        for field in ("title","situation","criteria","techniques"):
+            self.assertEqual(revised[field],original[field])
+        with self.assertRaises(ValueError):
+            refine_scenario(original,{"role":"Compañero"})
+
+    def test_prompts_use_realistic_first_person_and_follow_up(self):
+        self.assertIn("primera persona",LAB_PROMPTS["generate"])
+        self.assertIn("Adapta siempre el ejemplo",LAB_PROMPTS["generate"])
+        self.assertIn("no introduzcas Nexo si no aparece",LAB_PROMPTS["generate"])
+        self.assertIn("Reacciona específicamente",LAB_PROMPTS["turn"])
+        self.assertIn("una sola pregunta",LAB_PROMPTS["turn"])
+        self.assertIn("No inventes pasos oficiales",LAB_PROMPTS["turn"])
+        self.assertIn("No des calificaciones",LAB_PROMPTS["turn"])
+        self.assertIn("Conserva el objetivo",LAB_PROMPTS["refine"])

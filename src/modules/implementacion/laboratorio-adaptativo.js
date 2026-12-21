@@ -87,6 +87,7 @@ function renderAdaptiveLabPanel(x,embedded=false){
    <label>Personaje (rol ficticio)<input id="hla-role" maxlength="120" value="${safe(sc.role)}" ${disabled}></label>
    <label>Situación<textarea id="hla-situation" maxlength="900" rows="4" ${disabled}>${safe(sc.situation)}</textarea></label>
    <label>Primera frase del personaje<textarea id="hla-opening" maxlength="600" rows="3" ${disabled}>${safe(sc.opening)}</textarea></label>
+   <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveNaturalize()" ${disabled}>${s.busy&&s.operation==='refine'?'Mejorando el inicio…':'✦ Hacer más natural'}</button><small class="hla-muted">Conserva la situación y los criterios.</small></div>
    <label>Criterios observables (2 a 5, uno por línea)<textarea id="hla-criteria" rows="4" maxlength="1010" ${disabled}>${safe(sc.criteria.join('\n'))}</textarea></label>
    <p class="hla-muted">Verifica que los criterios reflejen el conocimiento correcto y la práctica esperada. Técnicas sugeridas: ${safe(sc.techniques.map(k=>labAdaptiveTechniques[k]).filter(Boolean).join(' · ')||'Ensayo conductual')}</p>
    <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button>${embedded?'<button type="button" class="secondary" onclick="labAdaptiveShareScenario()" '+disabled+'>Compartir</button>':''}<button type="button" onclick="labAdaptiveStart(false)" ${disabled}>Practicar por chat</button><button type="button" class="secondary" onclick="labAdaptiveStart(true)" ${disabled}>Practicar con voz</button></div></div>`;
@@ -133,7 +134,7 @@ async function labAdaptiveRequest(x,s,operation){
  if(!session?.access_token)throw Error('Tu sesión ha expirado.');
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),143000);
  try{
-  const res=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'adaptive_lab',payload:{initiative_id:x._cloudId,operation,free_only:s.freeOnly===true,behavior_id:labAdaptiveBehaviorIds(s)[0],behavior_ids:labAdaptiveBehaviorIds(s),audience_id:s.audienceIds[0],audience_ids:s.audienceIds,training:s.training,topic:s.topic.trim(),difficulty:s.difficulty,scenario:operation==='generate'?{}:s.scenario,history:operation==='generate'?[]:s.history}}),signal:controller.signal});
+  const res=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'adaptive_lab',payload:{initiative_id:x._cloudId,operation,free_only:s.freeOnly===true,behavior_id:labAdaptiveBehaviorIds(s)[0],behavior_ids:labAdaptiveBehaviorIds(s),audience_id:s.audienceIds[0],audience_ids:s.audienceIds,training:s.training,topic:s.topic.trim(),difficulty:s.difficulty,scenario:operation==='generate'?{}:s.scenario,history:['generate','refine'].includes(operation)?[]:s.history}}),signal:controller.signal});
   const result=await res.json().catch(()=>({}));
   if(!res.ok)throw Error(typeof result.detail==='string'?result.detail:'No se pudo consultar el motor de IA.');
   return result;
@@ -142,7 +143,7 @@ async function labAdaptiveRequest(x,s,operation){
 async function labAdaptiveRun(operation,apply){
  const x=current(),s=labAdaptiveGet(x);if(!x||s.busy)return;
  s.busy=true;s.operation=operation;s.notice='Consultando el motor de IA…';labAdaptiveRefresh(s);
- try{const r=await labAdaptiveRequest(x,s,operation);if(labAdaptiveState!==s||labAdaptiveKey(current())!==s.key)return;apply(r,s);s.notice='';}
+ try{const r=await labAdaptiveRequest(x,s,operation);if(labAdaptiveState!==s||labAdaptiveKey(current())!==s.key)return;apply(r,s);s.notice=operation==='refine'?'Inicio actualizado. Puedes editarlo o guardar la simulación.':'';}
  catch(e){s.notice=e.name==='AbortError'?'La IA tardó demasiado. Puedes reintentar.':String(e.message||e)}
  finally{s.busy=false;s.operation='';labAdaptiveRefresh(s)}
 }
@@ -150,6 +151,11 @@ function labAdaptiveGenerate(){
  const x=current(),s=labAdaptiveGet(x);if(!labAdaptiveCanGenerate(x,s)||s.busy)return;
  if(!confirm('Se enviará un resumen metodológico de esta iniciativa al proveedor de IA. Confirma que no contiene nombres, datos confidenciales ni información personal.'))return;
  void labAdaptiveRun('generate',(r,s)=>{if(!r.scenario||!Array.isArray(r.scenario.criteria))throw Error('Propuesta incompleta.');s.scenario=r.scenario;s.savedIndex=-1});
+}
+function labAdaptiveNaturalize(){
+ const x=current(),s=labAdaptiveGet(x);if(s.busy||!s.scenario||!labAdaptiveCanGenerate(x,s)||!labAdaptiveRead(s))return;
+ if(!confirm('Se enviará el escenario ficticio al proveedor de IA para mejorar el diálogo. Revisa que no contenga datos personales ni confidenciales. ¿Continuar?'))return;
+ return labAdaptiveRun('refine',(r,s)=>{const sc=r.scenario;if(!sc||typeof sc.role!=='string'||!sc.role.trim()||typeof sc.opening!=='string'||!sc.opening.trim())throw Error('No se pudo mejorar el inicio. Conservas tu propuesta anterior.');s.scenario={...s.scenario,role:sc.role.trim().slice(0,120),opening:sc.opening.trim().slice(0,600)};});
 }
 function labAdaptiveRead(s){
  const value=id=>document.getElementById('hla-'+id)?.value.trim()||'';

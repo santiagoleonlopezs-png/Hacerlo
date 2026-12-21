@@ -33,3 +33,12 @@ assert.equal(multi.behaviorIds.join(','),'b,b2');multi.audienceIds=['c'];multi.t
 box.labAdaptiveBehaviorPick({dataset:{id:'__transversal__'},checked:true});assert.equal(multi.behaviorIds.join(','),'__transversal__');
 box.labAdaptiveBehaviorPick({dataset:{id:'b2'},checked:true});assert.equal(multi.behaviorIds.join(','),'b2');
 console.log('Simulación: múltiples comportamientos, alcance transversal y validación OK.');
+
+// Actualizar la apertura de una simulación existente conserva el contenido pedagógico.
+multi.training='learning';multi.topic='Crear un Nexo';multi.scenario={title:'Ejemplo Nexo',role:'Facilitador de sesión',situation:'Ayudar a crear un Nexo',opening:'Bienvenido, describa el proceso.',criteria:['Identifica el primer paso','Explica cómo confirmar'],techniques:['practice']};
+const first=JSON.stringify(multi.scenario);multi.mode='design';assert.match(box.renderAdaptiveLabPanel(x),/Hacer más natural/);
+const raw={title:multi.scenario.title,role:multi.scenario.role,situation:multi.scenario.situation,opening:multi.scenario.opening,criteria:multi.scenario.criteria.join('\n')};
+box.document={getElementById:id=>({value:raw[id.replace('hla-','')]||''})};box.confirm=()=>true;box.alert=()=>{throw Error('No debería alertar')};
+let operation;box.labAdaptiveRun=(op,apply)=>{operation=op;apply({scenario:{role:'Compañero de equipo',opening:'Hola, hoy necesito crear un Nexo. ¿Me ayudas a empezar?',title:'No debe cambiar',criteria:['No debe cambiar']}},multi)};
+box.labAdaptiveNaturalize();assert.equal(operation,'refine');assert.equal(multi.scenario.role,'Compañero de equipo');assert.match(multi.scenario.opening,/¿Me ayudas/);assert.equal(multi.scenario.title,JSON.parse(first).title);assert.equal(multi.scenario.situation,JSON.parse(first).situation);assert.equal(JSON.stringify(multi.scenario.criteria),JSON.stringify(JSON.parse(first).criteria));assert.equal(x.adaptiveLabV1,undefined,'Sin guardado automático');
+console.log('Apertura conversacional: mejora solo rol e inicio, mantiene criterios y contexto.');
