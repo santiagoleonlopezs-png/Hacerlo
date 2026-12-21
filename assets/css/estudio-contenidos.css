@@ -116,3 +116,10 @@
 @media(max-width:520px){.cs-slide.cs-slide-avatar{padding:12px;gap:8px}.cs-slide-copy{gap:6px}.cs-slide-copy p{font-size:11px}}
 
 .cs-media-fold summary::-webkit-details-marker{display:none}
+
+/* El presentador acompaña la locución; los archivos originales no se alteran. */
+.cs-avatar-preview[data-cs-avatar-preview] img{transform:scale(.96);transform-origin:center center}
+.cs-avatar-preview.cs-avatar-speaking img{animation:cs-avatar-speak .85s ease-in-out infinite alternate}
+@keyframes cs-avatar-speak{0%{transform:translateY(0) scale(.96)}45%{transform:translateY(-2px) scale(.985)}100%{transform:translateY(1px) scale(.97)}}
+.cs-media-fields [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.cs-avatar-preview.cs-avatar-speaking img{animation:none}}
