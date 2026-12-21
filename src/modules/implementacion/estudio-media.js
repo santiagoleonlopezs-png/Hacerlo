@@ -219,14 +219,14 @@ function csVideoFrame(c,d,i,avatar,level=0,elapsed=0){const ctx=c.getContext('2d
 }
 function csVideoHasAudio(p){return p.voice==='file'&&!!p.audio||p.voice==='avatar'&&!!p.avatar?.mime.startsWith('video/');}
 function csVideoExportLabel(d){return csVideoHasAudio(csProduction(d))?'Exportar video con audio':'Exportar video sin audio';}
-function csVideoButtons(job){if(!document.querySelectorAll)return;document.querySelectorAll('[data-cs-export-video]').forEach(el=>{el.disabled=!!job;});document.querySelectorAll('[data-cs-cancel-video]').forEach(el=>{el.hidden=!job;});}
+function csVideoButtons(job){if(!document.querySelectorAll)return;document.querySelectorAll('[data-cs-export-video],[data-cs-share-video]').forEach(el=>{el.disabled=!!job;});document.querySelectorAll('[data-cs-cancel-video]').forEach(el=>{el.hidden=!job;});}
 function csCancelVideo(){if(csVideoJob){csVideoJob.cancel=true;csNotice('Cancelando exportación…');}}
-async function csExportVideo(){
+async function csExportVideo({share=false}={}){
  let job=null,avatar=null,ctx=null,stream=null,recorder=null,source=null,canvasStream=null,destination=null,analyser=null,samples=null;
  try{const {s,d}=csCurrentContent();if(s.kind!=='video'||s.busy||csVideoJob)return;const p=csProduction(d),withAudio=csVideoHasAudio(p),canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;
   if(!canvas.captureStream||typeof MediaRecorder==='undefined')throw Error('Este navegador no admite exportar video. Prueba en Chrome o Edge de escritorio.');
   const mimes=withAudio?['video/mp4','video/webm;codecs=vp8,opus','video/webm']:['video/mp4','video/webm;codecs=vp8','video/webm'];const mime=mimes.find(t=>MediaRecorder.isTypeSupported(t));if(!mime)throw Error('No hay un formato de grabación compatible.');
-  csStopMedia();job={cancel:false,owner:s};csVideoJob=job;csVideoButtons(job);csNotice('Preparando video. Mantén esta pantalla abierta.');
+  csStopMedia();job={cancel:false,owner:s,ref:s.ref,key:s.key};csVideoJob=job;csVideoButtons(job);csNotice(share?'Generando el archivo para compartir. Mantén esta pantalla abierta.':'Preparando video. Mantén esta pantalla abierta.');
   // Resume el contexto durante el gesto del usuario, antes de descargar archivos.
   if(withAudio){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Este navegador no permite incorporar audio.');ctx=new Audio();await ctx.resume();destination=ctx.createMediaStreamDestination();}
   avatar=await csLoadAvatar(p.avatar);if(job.cancel)return;let duration=null;
@@ -243,7 +243,8 @@ async function csExportVideo(){
   const start=performance.now();if(p.voice==='file'&&source)source.start();if(avatar?.tagName==='VIDEO')await avatar.play();
   let last=-1;while(!job.cancel&&recorder.state!=='inactive'){const elapsed=(performance.now()-start)/1000;if(elapsed>=total)break;const index=Math.max(0,ends.findIndex(end=>elapsed<end));csVideoFrame(canvas,d,index,avatar,csVoiceMotionLevel(analyser,samples),elapsed);if(index!==last){last=index;csNotice('Exportando '+(index+1)+' / '+d.sections.length+(withAudio?' · con audio':' · sin audio'));}await new Promise(r=>setTimeout(r,42));}
   if(recorder.state!=='inactive')recorder.stop();await complete;
-  if(!job.cancel&&chunks.length){const actual=recorder.mimeType||mime;const blob=new Blob(chunks,{type:actual}),name=csFilename(d,actual.includes('mp4')?'mp4':'webm');csRememberExport(s,d,blob,name);csDownload(blob,name);csNotice(withAudio?'Video con audio listo para descargar.':'Video sin audio listo para descargar.');}
+  if(!job.cancel&&chunks.length){const actual=recorder.mimeType||mime;const blob=new Blob(chunks,{type:actual}),name=csFilename(d,actual.includes('mp4')?'mp4':'webm');if(share&&(csUI!==s||s.key!==csKey(current())||s.ref!==job.ref||s.kind!=='video'||JSON.stringify(csNormalize(s.kind,s.draft))!==JSON.stringify(d)))throw Error('El recurso cambió mientras se generaba el video. Vuelve a pulsar Compartir video.');
+  csRememberExport(s,d,blob,name);if(share){csOpenVideoShare(s,d);csNotice('Video listo. Elige cómo compartir el archivo.');}else{csDownload(blob,name);csNotice(withAudio?'Video con audio listo para descargar.':'Video sin audio listo para descargar.');}}
   else if(!job.cancel)throw Error('No se generó ningún cuadro de video.');
  }catch(err){if(!job?.cancel)csNotice(err.message+' El recurso sigue guardado.');}
  finally{if(recorder&&recorder.state!=='inactive')try{recorder.stop();}catch(_){}if(avatar?.tagName==='VIDEO')avatar.pause();if(source&&typeof source.stop==='function')try{source.stop();}catch(_){}stream?.getTracks().forEach(t=>t.stop());canvasStream?.getTracks().forEach(t=>t.stop());destination?.stream.getTracks().forEach(t=>t.stop());if(ctx)try{await ctx.close();}catch(_){}if(csVideoJob===job){csVideoJob=null;csVideoButtons(null);}if(job?.cancel&&csActive&&csUI===job.owner)csNotice('Exportación cancelada.');}

@@ -5,7 +5,7 @@ if(!w.crypto.randomUUID)w.crypto.randomUUID=crypto.randomUUID;
 const x={id:1,actions:[{id:'ac1',name:'Sesión',learningDesign:{topic:'Escucha'},audienceIds:['a'],behaviorIds:['b'],mechanisms:['ninguno']},{id:'ac2',name:'Otro taller',mechanisms:['ninguno']}],audiences:[{id:'a',name:'Equipo'}],behaviors:[{id:'b',name:'Escuchar'}],audiencePeople:[],indicators:[]};
 Object.assign(w,{current:()=>x,safe:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  cloudReady:false,page:'Centro de activación',hcxHero:()=>'<h2>Centro de activación</h2>',save:()=>{},confirm:()=>true,alert:m=>{throw Error(m)}});
-for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/laboratorio-adaptativo.js']){
+for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/compartir-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/laboratorio-adaptativo.js']){
  const script=d.createElement('script');script.textContent=fs.readFileSync(path,'utf8');d.body.append(script);
 }
 w.render=()=>{d.querySelector('#app').innerHTML=w.renderCentroActivacion(x)};w.go=n=>{if(!w.cacPrepareNavigation(n))return false;w.page=n;w.render()};
@@ -34,8 +34,22 @@ async function run(){
  q('[onclick="csNew(\'quiz\')"]').click();input('[data-cs-field="question"]','¿Qué harías?');input('[data-cs-field="options"]','Escuchar\nActuar\nPreguntar');input('[data-cs-field="feedback"]','Escucha primero.');
  q('[onclick="csPreview()"]').click();q('[onclick="csAnswer(0,0)"]').click();assert.match(q('.cs-quiz-score').textContent,/1\/1 correctas/);
  q('[onclick="csPhase(1)"]').click();q('.cs-tile[onclick="csNew(\'video\')"]').click();input('[data-cs-field="heading"]','Escucha');input('[data-cs-field="body"]','Conversa con tu equipo');q('[onclick="csPreview()"]').click();assert.equal(all('.cs-media-fold').length,2);assert.match(q('.cs-editor').textContent,/Importar imagen o video/);assert.match(q('.cs-editor').textContent,/Grabar mi voz/);assert.equal(q('[data-cs-export-video]').textContent,'Exportar video sin audio');
+ // The share dialog receives a real video, not a script; web channels require attachment.
+ assert.equal(q('[data-cs-share-video]').textContent,'Compartir video');
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+ const links=[],nativeShares=[];w.URL.createObjectURL=()=> 'blob:video-fixture';w.URL.revokeObjectURL=()=>{};
+ w.HTMLAnchorElement.prototype.click=function(){links.push({href:this.href,download:this.download});};
+ Object.defineProperty(w.navigator,'canShare',{value:({files})=>files[0].type==='video/mp4',configurable:true});
+ Object.defineProperty(w.navigator,'share',{value:async data=>nativeShares.push(data),configurable:true});
+ const file=new w.File(['fixture'],'recurso.mp4',{type:'video/mp4'});
+ w.acShareOpen({title:'Recurso',body:'',file,mode:'video'});assert.equal(q('#ac-share-heading').textContent,'Compartir video');assert.equal(q('[data-body]').value,'');assert.equal(q('[data-copy]').hidden,true);assert.equal(q('[data-native]').hidden,false);
+ q('[data-channel="whatsapp"]').click();assert.equal(links.length,0,'Sin autorización no se abre el canal ni se descarga');
+ q('[data-consent]').checked=true;q('[data-phone]').value='3001234567';q('[data-channel="whatsapp"]').click();assert.equal(links.length,2);assert.equal(new URL(links[0].href).pathname,'/573001234567');assert.equal(new URL(links[0].href).searchParams.get('text'),'');assert.equal(links[1].download,'recurso.mp4');assert.match(q('[data-status]').textContent,/Adjunta el archivo/);
+ q('[data-channel="gmail"]').click();assert.equal(links.length,3,'No duplicar la descarga al elegir otro canal');assert.equal(new URL(links[2].href).searchParams.get('su'),'Recurso');
+ await q('[data-native]').onclick();assert.equal(nativeShares.length,1);assert.equal(nativeShares[0].files[0],file);assert.equal(nativeShares[0].text,undefined);
+ q('[data-close]').click();assert.equal(q('#ac-share-dialog'),null);
  // Return without fetching provider stats in the fixture.
  w.cloudReady=false;delete x._cloudId;w.csClear();w.render();assert.ok(q('.cs-learning'));assert.equal(errors.length,0);
- console.log('Estudio de contenidos DOM: navegación, propuesta editable, error sin pérdida, guardar, reutilizar, fases y quiz local OK');
+ w.close();console.log('Estudio de contenidos DOM: navegación, propuesta editable, error sin pérdida, guardar, reutilizar, fases y quiz local OK');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

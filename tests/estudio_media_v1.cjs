@@ -12,6 +12,7 @@ const ctx={console,Blob,Date,crypto,Math,MediaRecorder:Recorder,MediaStream:Stre
  sb:{storage:{from(bucket){assert.equal(bucket,'hacerlo-studio-media');return {async upload(path,blob,opts){assert.equal(opts.upsert,false);assert.ok(path.startsWith(org+'/'));files.set(path,blob);return {data:{path}}},async download(path){assert.ok(path.startsWith(org+'/'));return files.has(path)?{data:files.get(path)}:{error:{message:'Archivo no encontrado'}}},async list(prefix){assert.ok(prefix.startsWith(org+'/'));return {data:[...files].filter(([path])=>path.startsWith(prefix+'/')).map(([path,blob])=>({name:path.split('/').pop(),metadata:{mimetype:blob.type}}))}}}}}}};
 vm.createContext(ctx);for(const p of ['src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js'])vm.runInContext(fs.readFileSync(p,'utf8'),ctx);
 ctx.csDownload=(blob,name)=>downloads.push({blob,name});
+const shares=[];ctx.File=class extends Blob{constructor(parts,name,opts){super(parts,opts);this.name=name;}};ctx.acShareOpen=opts=>shares.push(opts);
 const make=(name,type,size=5)=>Object.assign(new Blob([new Uint8Array(size)],{type}),{name});
 const state=()=>vm.runInContext('csUI',ctx);
 async function run(){
@@ -45,6 +46,13 @@ async function run(){
  assert.match(ctx.csStudio(x),/Importar avatar con voz/);assert.match(ctx.csStudio(x),/https:\/\/www\.heygen\.com\//);assert.match(ctx.csStudio(x),/API de pago/);
  state().draft.sections[0].narration='Guion de prueba desde HACERLO';let copied='';ctx.navigator.clipboard={writeText:async t=>copied=t};await ctx.csCopyAvatarScript();assert.ok(copied.trim());
  const beforeFiles=files.size;await ctx.csPickMedia('avatars',{files:[make('No-es-video.png','image/png')],value:'x'},true);assert.equal(files.size,beforeFiles);assert.match(notice,/MP4 o WebM/);
- await ctx.csPickMedia('avatars',{files:[make('Avatar-con-voz.mp4','video/mp4')],value:'x'},true);assert.equal(state().draft.production.voice,'avatar');assert.match(ctx.csStudio(x),/Exportar video con audio/);assert.match(ctx.csStudio(x),/sincronización que trae el clip/);Object.assign(state().draft.sections[0],{heading:'Avatar',body:'Audio original'});await ctx.csExportVideo();assert.equal(downloads.length,2);assert.ok(recorders.at(-1).stream.getAudioTracks().length);assert.ok(tracks.every(t=>t.stopped));ctx.csClear();assert.equal(urls.size,0);console.log('Estudio audiovisual: validación, aislamiento, biblioteca, guardado de referencias, micrófono, video con pista de audio y limpieza de medios OK (APIs de navegador simuladas).');
+ await ctx.csPickMedia('avatars',{files:[make('Avatar-con-voz.mp4','video/mp4')],value:'x'},true);assert.equal(state().draft.production.voice,'avatar');assert.match(ctx.csStudio(x),/Exportar video con audio/);assert.match(ctx.csStudio(x),/sincronización que trae el clip/);Object.assign(state().draft.sections[0],{heading:'Avatar',body:'Audio original'});await ctx.csExportVideo();assert.equal(downloads.length,2);assert.ok(recorders.at(-1).stream.getAudioTracks().length);assert.ok(tracks.every(t=>t.stopped));
+ // Sharing an exported video uses the real file without leaking the scene text.
+ const cachedRecorders=recorders.length;await ctx.csShareResource();assert.equal(recorders.length,cachedRecorders);assert.equal(shares.length,1);assert.equal(shares[0].mode,'video');assert.equal(shares[0].body,'');assert.equal(shares[0].file.type,'video/mp4');assert.ok(shares[0].file.size>0);
+ // Changed text invalidates the cached export; Share generates the new video before opening channels.
+ state().draft.sections[0].body='Guion privado actualizado';await ctx.csShareResource();assert.equal(recorders.length,cachedRecorders+1);assert.equal(shares.length,2);assert.equal(shares[1].body,'');assert.equal(shares[1].file.type,'video/mp4');assert.equal(downloads.length,2,'Compartir no descarga hasta que el usuario elige');assert.ok(recorders.at(-1).stream.getAudioTracks().length);
+ // Preview-only voice needs an explicit confirmation instead of silently sharing missing audio.
+ ctx.csMediaSetVoice('device');ctx.confirm=()=>false;await ctx.csShareResource();assert.equal(shares.length,2);assert.equal(recorders.length,cachedRecorders+1);ctx.confirm=()=>true;
+ ctx.csClear();assert.equal(urls.size,0);console.log('Estudio audiovisual: validación, aislamiento, biblioteca, guardado de referencias, micrófono, video con pista de audio y limpieza de medios OK (APIs de navegador simuladas).');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

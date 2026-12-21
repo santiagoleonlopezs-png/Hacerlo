@@ -209,7 +209,7 @@ function csPreviewHTML(kind,d,s){
  }else{
   body=d.sections.map(r=>'<article class="cs-reading"><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></article>').join('');
  }
- const tools='<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csShareResource()">Compartir</button><button type="button" class="secondary cs-small" onclick="csDownloadHTML()">Descargar HTML</button>'+
+ const tools='<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csShareResource()" '+(kind==='video'?'data-cs-share-video '+(csVideoJob?'disabled':''):'')+'>'+(kind==='video'?'Compartir video':'Compartir')+'</button><button type="button" class="secondary cs-small" onclick="csDownloadHTML()">Descargar HTML</button>'+
  (kind==='podcast'?'<button type="button" class="secondary cs-small" onclick="csListen()">▷ Escuchar</button><button type="button" class="secondary cs-small" onclick="csStopMedia()">■ Detener</button>':'')+
  (kind==='infographic'?'<button type="button" class="secondary cs-small" onclick="csDownloadPNG()">Descargar PNG</button>':'')+
  (kind==='video'?'<button type="button" class="secondary cs-small" data-cs-export-video onclick="csExportVideo()" '+(csVideoJob?'disabled':'')+'>'+csVideoExportLabel(d)+'</button><button type="button" class="secondary cs-small" data-cs-cancel-video onclick="csCancelVideo()" '+(!csVideoJob?'hidden':'')+'>Cancelar exportación</button>':'')+'</div>';
@@ -270,14 +270,25 @@ function csCurrentContent(){const s=csGet(current());return {s,d:csNormalize(s.k
 function csRememberExport(s,d,blob,name){
  if(csUI===s)s.sharedExport={ref:s.ref,kind:s.kind,content:JSON.stringify(d),blob,name};
 }
+function csMatchingExport(s,d){const last=s.sharedExport;return last&&last.ref===s.ref&&last.kind===s.kind&&last.content===JSON.stringify(d)?last:null;}
+function csOpenVideoShare(s,d){
+ const last=csMatchingExport(s,d);if(!last||!last.blob?.size||!/^video\//.test(last.blob.type))throw Error('Primero genera el archivo de video.');
+ const file=new File([last.blob],last.name,{type:last.blob.type});
+ acShareOpen({title:d.title,body:'',file,mode:'video',note:csVideoHasAudio(csProduction(d))?'Video generado con la pista de audio seleccionada.':'Video generado sin audio.'});
+}
 function csShareResource(){
  try{
   const {s,d}=csCurrentContent(),kind=s.kind;
+  if(kind==='video'){
+   if(s.busy||csVideoJob)return;
+   if(csProduction(d).voice==='device'&&!confirm('La voz del dispositivo solo se puede escuchar en la vista previa. Este video se compartirá sin audio. ¿Continuar?'))return;
+   if(csMatchingExport(s,d)){csOpenVideoShare(s,d);return;}
+   return csExportVideo({share:true});
+  }
   const body=[d.summary,...(kind==='quiz'?d.questions.map(q=>q.question+'\n'+q.options.map((o,i)=>(i+1)+'. '+o).join('\n')):d.sections.map(r=>[r.heading,r.body].join('\n')))].filter(Boolean).join('\n\n');
-  const last=s.sharedExport,match=last&&last.ref===s.ref&&last.kind===kind&&last.content===JSON.stringify(d);
+  const last=csMatchingExport(s,d);
   let file=null,note='';
-  if(match)file=new File([last.blob],last.name,{type:last.blob.type});
-  else if(kind==='video')note='Para compartir el video con avatar y audio, exporta primero el video y vuelve a abrir Compartir. Por ahora solo se comparte el texto.';
+  if(last)file=new File([last.blob],last.name,{type:last.blob.type});
   else if(kind==='infographic')note='Para compartir la imagen, descarga el PNG y vuelve a abrir Compartir.';
   else if(kind==='quiz')note='Comparte las preguntas y opciones sin revelar respuestas. Para una práctica interactiva local puedes descargar el HTML por separado.';
   else{file=new File([csHTML(kind,d)],csFilename(d,'html'),{type:'text/html'});if(kind==='podcast')note='Se comparte el guion; la voz local no constituye un archivo de audio exportable.';}
