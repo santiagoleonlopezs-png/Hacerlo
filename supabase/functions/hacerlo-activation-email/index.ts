@@ -292,14 +292,13 @@ Deno.serve(async(request:Request)=>{
  const contentFor=(name:string)=>{
   const individualSubject=personalize(subject,name),individualMessage=personalize(message,name),individualCta=personalize(cta,name);
   const textBody=individualMessage+(individualCta?'\n\nAcción esperada: '+individualCta:'')+
-   (pulseUrl?'\n\nTu opinión cuenta. ¿Cómo te sentiste con esta comunicación? Valórala de forma voluntaria: '+pulseUrl:'');
+   (pulseUrl?'\n\nTu opinión cuenta. ¿Cómo te sentiste con esta comunicación? Valórala de forma voluntaria: '+pulseUrl:'')+'\n\n✣ HACERLO';
   const html='<div style="font:16px/1.65 Arial,sans-serif;max-width:640px;margin:auto;color:#193047">'+
-   '<div style="font-weight:bold;font-size:13px;letter-spacing:1px;color:#176d68">HACERLO · ACTIVACIÓN CONDUCTUAL</div>'+
-   '<h1 style="font-size:22px;line-height:1.3">'+escapeHtml(individualSubject)+'</h1>'+
+   '<h1 style="font-size:22px;line-height:1.3;margin:0 0 16px">'+escapeHtml(individualSubject)+'</h1>'+
    '<div style="white-space:pre-line">'+escapeHtml(individualMessage)+'</div>'+
    (individualCta?'<p style="padding:14px 16px;background:#f0f7f5;border-radius:10px"><strong>Acción esperada</strong><br>'+escapeHtml(individualCta)+'</p>':'')+
    (pulseUrl?'<div style="margin-top:22px;padding:16px;background:#eef8f6;border-radius:10px"><strong>Tu opinión cuenta</strong><p style="margin:6px 0 12px">¿Cómo te sentiste con esta comunicación? Tu respuesta es voluntaria y no solicita nombre ni correo.</p><a href="'+escapeHtml(pulseUrl)+'" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#176d68;color:#ffffff;text-decoration:none;font-weight:bold">Valorar comunicación</a></div>':'')+
-   '<p style="font-size:12px;color:#687781">Enviado desde HACERLO · Fábrica del Comportamiento</p></div>';
+   '<div style="font-size:11px;font-weight:500;line-height:1.4;letter-spacing:.35px;color:#60777b;text-align:right;border-top:1px solid #e1ebeb;padding-top:12px;margin:24px 0 0">✣ HACERLO</div></div>';
   return {subject:individualSubject,html,text:textBody};
  };
  let accepted=0,failed=0,lastError='';

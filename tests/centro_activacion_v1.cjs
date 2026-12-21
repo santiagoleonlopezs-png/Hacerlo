@@ -36,6 +36,19 @@ assert.equal(action.activationSequence[0].standalone,true,'Mensaje independiente
 assert.equal(ctx.cacSequenceSteps(action).length,0,'La secuencia sigue siendo opcional');
 const editor=ctx.renderCentroActivacion(x);
 assert.match(editor,/id="cac-editor"/);
+// El cuerpo del correo empieza por el asunto; la marca solo se muestra al pie.
+const initialPaper=editor.split('id="cac-preview">')[1].split('<button type="button"')[0];
+assert.ok(initialPaper.startsWith('<h3>'));assert.equal((initialPaper.match(/✣ HACERLO/g)||[]).length,1);assert.ok(initialPaper.indexOf('cac-preview-brand')>initialPaper.indexOf('cac-preview-message'));assert.doesNotMatch(initialPaper,/ACTIVACIÓN CONDUCTUAL/);
+const draftFields={subject:'Una acción',message:'Ponla en práctica',cta:'Haz un paso'};
+const display={innerHTML:''},formPreview={elements:{namedItem:n=>({value:draftFields[n]||''})},querySelector:sel=>sel.includes('pulseFeedback')?{checked:true}:null};
+ctx.document.getElementById=id=>id==='cac-preview'?display:id==='cac-form'?formPreview:null;
+ctx.cacPreview();assert.ok(display.innerHTML.startsWith('<h3>'));assert.ok(display.innerHTML.indexOf('cac-preview-brand')>display.innerHTML.indexOf('Tu opinión cuenta'));assert.equal((display.innerHTML.match(/✣ HACERLO/g)||[]).length,1);
+let manual;ctx.acShareOpen=v=>manual=v;ctx.cacShareDraft();assert.equal(manual.body,'Ponla en práctica\n\nHaz un paso\n\n✣ HACERLO');ctx.document.getElementById=()=>null;
+const emailCode=read('supabase/functions/hacerlo-activation-email/index.ts');
+const mailTemplate=emailCode.slice(emailCode.indexOf(' const contentFor='),emailCode.indexOf(' let accepted=')).replace('(name:string)','(name)');
+const sent=vm.runInNewContext(mailTemplate+'\ncontentFor("Andrea")',{subject:'Asunto',message:'Cuerpo <seguro>',cta:'Actuar',pulseUrl:'https://example.invalid/valoracion',personalize:v=>v,escapeHtml:ctx.safe});
+assert.ok(sent.html.indexOf('<h1')<sent.html.indexOf('✣ HACERLO'));assert.ok(sent.html.indexOf('Valorar comunicación')<sent.html.indexOf('✣ HACERLO'));assert.equal((sent.html.match(/✣ HACERLO/g)||[]).length,1);assert.match(sent.html,/Cuerpo &lt;seguro&gt;/);assert.doesNotMatch(sent.html,/ACTIVACIÓN CONDUCTUAL/);assert.ok(sent.text.endsWith('✣ HACERLO'));
+
 assert.match(editor,/class="cac-compose-guide"/,'El editor explica el recorrido en 3 pasos');
 assert.match(editor,/class="cac-form-block cac-message-block"/,'El mensaje es la primera tarea');
 assert.match(editor,/class="cac-form-block cac-recipients-block"/,'Los destinatarios son la segunda tarea');

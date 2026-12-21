@@ -173,6 +173,7 @@ function cacFillTemplate(){
  form.elements.namedItem('cta').value=draft.cta;
  cacPreview();
 }
+function cacPreviewBrand(){return '<div class="cac-preview-brand">✣ HACERLO</div>';}
 function cacPreview(){
  const form=document.getElementById('cac-form'),display=document.getElementById('cac-preview');if(!form||!display)return;
  const val=k=>String(form.elements.namedItem(k)?.value||'');
@@ -182,12 +183,11 @@ function cacPreview(){
  const actionName=cacAction(current())?.action?.name||'';
  const personalize=s=>s.replace(/\{\{nombre\}\}/g,sampleName).replace(/\{\{intervencion\}\}/g,actionName);
  const esc=cacSafe;
- display.innerHTML='<div class="cac-preview-brand">✣ HACERLO <span>· ACTIVACIÓN CONDUCTUAL</span></div>'+
-  '<h3>'+esc(personalize(val('subject')||'Asunto del correo'))+'</h3>'+
+ display.innerHTML='<h3>'+esc(personalize(val('subject')||'Asunto del correo'))+'</h3>'+
   '<div class="cac-preview-message">'+esc(personalize(val('message')||'Aquí aparecerá el contenido que recibirá el destinatario.')).replace(/\n/g,'<br>')+'</div>'+
   (val('cta')?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+esc(personalize(val('cta')))+'</p>':'')+
   (form.querySelector('input[name="pulseFeedback"]')?.checked?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+
-  '<small>La vista previa no envía mensajes.</small>';
+  cacPreviewBrand();
 }
 // Copiloto opcional: propone asunto, mensaje y acción. Nunca activa un envío.
 function cacAiSuggestionHtml(step){
@@ -303,7 +303,7 @@ function cacAiDismiss(){
 function cacShareDraft(){
  const form=document.getElementById('cac-form');if(!form)return;
  const get=n=>String(form.elements.namedItem(n)?.value||'').trim();
- const title=get('subject'),body=[get('message'),get('cta')].filter(Boolean).join('\n\n');
+ const title=get('subject'),body=[get('message'),get('cta'),'✣ HACERLO'].filter(Boolean).join('\n\n');
  if(!title||!get('message'))return alert('Completa el asunto y el mensaje antes de compartir.');
  acShareOpen({title,body,note:'El compartido manual no incluye la personalización automática ni el enlace de valoración que genera el envío integrado.'});
 }
@@ -742,10 +742,10 @@ function cacStepEditor(x,row,step){
     '<p id="cac-action-feedback" class="cac-action-feedback" role="status" aria-live="polite" hidden></p></div>')+
    '<p class="cac-inline-help" id="cac-recipient-check">La verificación de destinatarios se realiza al activar.</p>'+
    '</form><aside class="cac-preview-panel"><div class="cac-preview-top">VISTA PREVIA · ASÍ RECIBIRÁN EL CORREO</div>'+
-   '<div class="cac-preview-paper" id="cac-preview"><div class="cac-preview-brand">✣ HACERLO <span>· ACTIVACIÓN CONDUCTUAL</span></div>'+
+   '<div class="cac-preview-paper" id="cac-preview">'+
     '<h3>'+cacSafe(step.title||'Asunto del correo')+'</h3>'+
     '<div class="cac-preview-message">'+cacSafe(step.body||'Aquí aparecerá el mensaje.').replace(/\n/g,'<br>')+'</div>'+
-    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+'</div>'+
+    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+cacPreviewBrand()+'</div>'+
    '<button type="button" class="secondary" onclick="cacShareDraft()">Compartir</button>'+
     '<div class="cac-preview-check"><b>Chequeo conductual</b><p>¿Queda claro qué hacer, cuándo y por qué importa?</p></div>'+
    '</aside></div></section>';
