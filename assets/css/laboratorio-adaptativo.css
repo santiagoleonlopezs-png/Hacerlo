@@ -24,3 +24,13 @@
 @media(max-width:850px){.hla .hla-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.hla-topic{grid-column:span 1}.hla-practice{grid-template-columns:minmax(170px,.75fr) minmax(0,1.25fr);gap:12px}}
 @media(max-width:600px){.hla .hla-fields,.hla-practice{grid-template-columns:minmax(0,1fr)}.hla-stage{padding:15px}.hla-orbit{width:92px;margin:14px auto 8px}.hla-stage>p{min-height:0;margin:4px 0 8px}.hla-progress{gap:7px}.hla-progress span{font-size:11px;gap:4px}.hla-progress i{width:22px;height:22px}.hla .hla-chat{min-height:170px;max-height:300px}}
 @media(prefers-reduced-motion:reduce){.hla-wave.is-active i,.hla-orbit.is-active,.hla-typing i{animation:none}.hla-wave.is-active i{height:19px}}
+/* Llamada dedicada: sin transcripción ni campo de chat durante la práctica de voz. */
+.hla-call{width:min(100%,580px);margin:20px auto 8px;padding:22px;box-sizing:border-box;text-align:center;border:1px solid var(--hla-line);border-radius:24px;background:radial-gradient(ellipse at 50% 36%,#23616b30,var(--hla-surface) 65%);box-shadow:0 12px 32px #0002}
+.hla-call-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--hp-muted,#a9c0cb)}
+.hla-call-top>span:first-child{display:flex;align-items:center;gap:6px}.hla-call .hla-stage{border:0;background:transparent;padding:24px 8px 9px}.hla-call .hla-stage-top{display:none}
+.hla-call .hla-orbit{width:clamp(132px,24vw,190px);margin:20px auto 18px}.hla-call .hla-stage h3{font-size:23px}.hla-call .hla-stage>p{font-size:14px;min-height:20px}
+.hla-call-controls{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin:12px auto 20px}
+.hla .hla-call-control{background:var(--hla-surface);color:inherit;border:1px solid var(--hla-line);min-width:90px;padding:12px 10px;border-radius:15px;font-size:11px;display:flex;align-items:center;flex-direction:column;gap:7px;font-weight:550;white-space:normal}
+.hla-call-control span{font-size:22px;line-height:1.15}.hla .hla-mic{background:#278a83;color:#fff;border-color:#68cfc0}.hla .hla-mic.is-recording{background:#a66427;border-color:#f2c078}.hla .hla-hang{background:#a33d49;color:#fff;border-color:#e77480}.hla-call-control:disabled{opacity:.45;cursor:default}
+.hla-call-help{font-size:13px;max-width:420px;margin:12px auto;color:var(--hp-muted,#a9c0cb);min-height:1.4em}
+@media(max-width:600px){.hla-call{padding:14px}.hla-call-controls{gap:8px}.hla .hla-call-control{min-width:76px;padding:10px 8px}.hla-call .hla-orbit{width:132px}}

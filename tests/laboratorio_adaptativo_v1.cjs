@@ -92,3 +92,30 @@ const empty=box.current();
 assert.match(box.renderAdaptiveLabPanel(empty),/No hay temas registrados/);
 assert.doesNotMatch(box.renderAdaptiveLabPanel(empty),/Crear un Nexo/);
 console.log('Catálogo dinámico: temas, subtemas, ideas vigentes, deduplicación, selección, entrada libre y aislamiento OK.');
+
+// Vista de llamada: los mensajes se procesan en memoria, pero no se muestran como chat.
+box.current=()=>initiative;box.labAdaptiveClear();const call=box.labAdaptiveGet(initiative);
+call.scenario={title:'Crear un Nexo',role:'Colega',situation:'Una duda',opening:'Hola, ¿me ayudas?',criteria:['Primero','Segundo'],techniques:['practice']};
+call.mode='practice';call.voice=true;call.responseMode='voice';call.history=[{role:'character',text:'Texto del personaje privado'}];call.audioState='idle';
+let callHtml=box.renderAdaptiveLabPanel(initiative);
+assert.match(callHtml,/Llamada de práctica/);assert.match(callHtml,/Hablar/);assert.match(callHtml,/Colgar/);
+assert.doesNotMatch(callHtml,/id="hla-input"|id="hla-chat"|Texto del personaje privado|Responder<\/button>/);
+call.history.push({role:'participant',text:'Respuesta privada'});callHtml=box.renderAdaptiveLabPanel(initiative);
+assert.match(callHtml,/Reintentar respuesta/);assert.doesNotMatch(callHtml,/Respuesta privada|id="hla-input"/);
+call.voice=false;assert.match(box.renderAdaptiveLabPanel(initiative),/id="hla-chat"/);
+call.mode='design';call.responseMode='voice';assert.match(box.renderAdaptiveLabPanel(initiative),/Iniciar llamada de práctica/);
+console.log('Voz: llamada dedicada, controles y reintento sin transcript visible; chat separado.');
+
+// Una caída de transporte conserva el turno y sólo cambia de ruta al reintentar explícitamente.
+(async()=>{
+ const netBox={safe:box.safe,cloudUserId:'u',current:()=>({id:'i',_cloudId:'00000000-0000-0000-0000-000000000001'}),cloudReady:true,
+  sb:{auth:{getSession:async()=>({data:{session:{access_token:'test'}}})}},
+  SUPABASE_URL:'https://gateway.example',SUPABASE_PUBLISHABLE_KEY:'public-test',HACERLO_ENGINE_URL:'https://engine.example',AbortController,setTimeout,clearTimeout};
+ vm.createContext(netBox);vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),netBox);
+ const x=netBox.current(),s=netBox.labAdaptiveGet(x);s.behavior='b';s.audienceIds=['c'];s.topic='Nexo';s.history=[{role:'character',text:'Hola'},{role:'participant',text:'Mi respuesta'}];s.scenario=call.scenario;
+ const seen=[];netBox.fetch=async(url,opts)=>{seen.push([url,JSON.parse(opts.body)]);if(seen.length===1)throw new TypeError('Failed to fetch');return {ok:true,json:async()=>({reply:'Gracias'})}};
+ await assert.rejects(netBox.labAdaptiveRequest(x,s,'turn'),/Tu respuesta se conserva/);
+ assert.equal(seen.length,1);assert.equal(s.history.length,2);assert.equal(s.retryDirect,'turn');
+ const reply=await netBox.labAdaptiveRequest(x,s,'turn');assert.equal(reply.reply,'Gracias');assert.equal(seen.length,2);assert.match(seen[1][0],/engine.example/);assert.equal(seen[1][1].history[1].text,'Mi respuesta');assert.equal(s.retryDirect,'');
+ console.log('Conectividad: alternativa autenticada sólo tras reintento explícito, sin duplicar automáticamente.');
+})().catch(e=>{console.error(e);process.exitCode=1});
