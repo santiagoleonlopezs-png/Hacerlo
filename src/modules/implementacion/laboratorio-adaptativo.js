@@ -33,7 +33,30 @@ function labAdaptiveAudLabel(x,ids){
  return names.length>2?names.length+' audiencias seleccionadas':names.join(', ')||'Selecciona una o varias audiencias';
 }
 function labAdaptiveTopics(x){
- return [...new Set([...labAdaptiveList(x?.learningDesignV1).flatMap(r=>labAdaptiveList(r.topics)),...labAdaptiveList(x?.actions).filter(a=>a?.designOrigin?.kind==='learning'||a?.learningDesign||String(a?.dimension||'').trim().toLocaleLowerCase('es')==='aprendizaje').map(a=>a.learningDesign?.topic||a.name)].filter(t=>typeof t==='string'&&t.trim()))];
+ // El catálogo se reconstruye desde la iniciativa actual, igual que Diseño del aprendizaje.
+ const actions=typeof ddSessionRows==='function'?ddSessionRows(x).map(r=>r.action):labAdaptiveList(x?.actions).filter(a=>a?.designOrigin?.kind==='learning'||a?.learningDesign||String(a?.dimension||'').trim().toLocaleLowerCase('es')==='aprendizaje');
+ const ideas=typeof ddSessionIdeas==='function'?ddSessionIdeas(x).map(i=>i.topic):labAdaptiveList(x?.learningDesignV1).flatMap(r=>labAdaptiveList(r?.topics));
+ const subtopics=actions.flatMap(a=>{const raw=a.learningDesign?.subtopics??a.learningDesign?.topics??a.subtopics??[];return Array.isArray(raw)?raw:typeof raw==='string'?raw.split(/\r?\n/):[];});
+ const seen=new Set(),topics=[];
+ for(const t of [...actions.map(a=>(typeof a.learningDesign?.topic==='string'?a.learningDesign.topic.trim():'')||a.name),...ideas,...subtopics]){
+  if(typeof t!=='string'||!t.trim())continue;
+  const label=t.trim().slice(0,600),key=label.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('es');
+  if(!seen.has(key)){seen.add(key);topics.push(label);}
+ }
+ return topics;
+}
+function labAdaptiveTopicField(x,s,locked){
+ const disabled=locked?'disabled':'',input=(placeholder)=>'<input id="hla-topic" maxlength="600" oninput="labAdaptiveTopic(this)" placeholder="'+safe(placeholder)+'" value="'+safe(s.topic)+'" '+disabled+'>';
+ if(s.training!=='learning')return '<label class="hla-topic">Situación o tema (opcional)'+input('Describe la situación a practicar')+'</label>';
+ const topics=labAdaptiveTopics(x),selected=topics.find(t=>t===s.topic),manual=!selected&&(!!s.topic||s.customTopic);
+ return '<div class="hla-topic"><label>Tema o habilidad a entrenar<select id="hla-topic-select" onchange="labAdaptiveChooseTopic(this)" '+disabled+'><option value="" '+(!selected&&!manual?'selected':'')+'>'+safe(topics.length?'Selecciona un tema de aprendizaje':'No hay temas registrados')+'</option>'+topics.map(t=>'<option value="topic:'+safe(t)+'" '+(selected===t?'selected':'')+'>'+safe(t)+'</option>').join('')+'<option value="custom" '+(manual?'selected':'')+'>Escribir otro tema…</option></select></label>'+(manual?'<label>Otro tema o habilidad'+input('Escribe el tema que quieres entrenar')+'</label>':'')+'</div>';
+}
+function labAdaptiveChooseTopic(input){
+ const x=current(),s=labAdaptiveGet(x);if(s.busy||s.scenario)return;
+ const value=input.value,chosen=value.startsWith('topic:')?value.slice(6):'';
+ if(chosen&&!labAdaptiveTopics(x).includes(chosen))return;
+ s.customTopic=value==='custom';s.topic=chosen;s.notice='';labAdaptiveRefresh(s);
+ if(s.customTopic)document.getElementById('hla-topic')?.focus();
 }
 function labAdaptiveAudiencePicker(x,s,locked){
  const rows=labAdaptiveAudiences(x),ids=s.audienceIds;
@@ -78,7 +101,7 @@ function renderAdaptiveLabPanel(x,embedded=false){
    <div class="hla-fields"><label>Tipo de práctica<select id="hla-training" onchange="labAdaptiveSelection()" ${locked?'disabled':''}><option value="learning" ${s.training==='learning'?'selected':''}>Conocimiento o habilidad</option><option value="behavior" ${s.training==='behavior'?'selected':''}>Situación de cambio</option></select></label>
    ${labAdaptiveBehaviorPicker(x,s,locked)}
    ${labAdaptiveAudiencePicker(x,s,locked)}
-   <label class="hla-topic">${s.training==='learning'?'Tema o habilidad a entrenar':'Situación o tema (opcional)'}<input id="hla-topic" maxlength="600" list="hla-topics" oninput="labAdaptiveTopic(this)" placeholder="Escribe o elige un tema de aprendizaje" value="${safe(s.topic)}" ${locked?'disabled':''}><datalist id="hla-topics">${labAdaptiveTopics(x).map(t=>'<option value="'+safe(t)+'"></option>').join('')}</datalist></label>
+   ${labAdaptiveTopicField(x,s,locked)}
    <label>Dificultad<select id="hla-difficulty" onchange="labAdaptiveSelection()" ${locked?'disabled':''}>${['inicial','media','alta'].map(v=>`<option value="${v}" ${s.difficulty===v?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select></label></div>
    <p class="hla-note">Se utiliza el contexto metodológico de la iniciativa. No incluyas datos personales ni confidenciales. El personaje es ficticio.</p>
    ${!sc?`<button id="hla-generate" type="button" onclick="labAdaptiveGenerate()" ${disabled||(!labAdaptiveCanGenerate(x,s)?' disabled':'')}>${s.busy?'Creando…':'✦ Crear simulación con IA'}</button>`:''}`;
@@ -121,7 +144,7 @@ function labAdaptiveTopic(input){
 }
 function labAdaptiveSelection(){
  const s=labAdaptiveGet(current());if(s.busy||s.scenario)return;
- Object.assign(s,{difficulty:document.getElementById('hla-difficulty').value,training:document.getElementById('hla-training').value,topic:document.getElementById('hla-topic').value,notice:'',audOpen:false});labAdaptiveRefresh(s);
+ Object.assign(s,{difficulty:document.getElementById('hla-difficulty').value,training:document.getElementById('hla-training').value,notice:'',audOpen:false});labAdaptiveRefresh(s);
 }
 function labAdaptiveNew(){
  const s=labAdaptiveGet(current());if(s.busy||!confirm('¿Crear otra simulación? Los cambios del escenario que no hayas guardado se perderán.'))return;
@@ -170,7 +193,7 @@ function labAdaptiveShareScenario(){
 }
 function labAdaptiveLoad(i){
  const x=current(),s=labAdaptiveGet(x),r=labAdaptiveSaved(x)[i];if(!r||s.busy)return;
- Object.assign(s,{behavior:labAdaptiveBehaviorIds(r)[0]||'',behaviorIds:labAdaptiveBehaviorIds(r),audienceIds:labAdaptiveNormalizeAudiences(r.audienceIds||[r.audience].filter(Boolean)),training:r.training||'behavior',topic:r.topic||'',audOpen:false,difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
+ Object.assign(s,{behavior:labAdaptiveBehaviorIds(r)[0]||'',behaviorIds:labAdaptiveBehaviorIds(r),audienceIds:labAdaptiveNormalizeAudiences(r.audienceIds||[r.audience].filter(Boolean)),training:r.training||'behavior',topic:r.topic||'',customTopic:false,audOpen:false,difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
 }
 async function labAdaptiveSave(){
  const x=current(),s=labAdaptiveGet(x);if(s.busy||!labAdaptiveCanGenerate(current(),s)||!labAdaptiveRead(s)){if(!s.busy&&!labAdaptiveCanGenerate(current(),s))alert('El contexto de esta simulación cambió. Crea una nueva con audiencias y comportamientos disponibles.');return;}

@@ -42,3 +42,53 @@ box.document={getElementById:id=>({value:raw[id.replace('hla-','')]||''})};box.c
 let operation;box.labAdaptiveRun=(op,apply)=>{operation=op;apply({scenario:{role:'Compañero de equipo',opening:'Hola, hoy necesito crear un Nexo. ¿Me ayudas a empezar?',title:'No debe cambiar',criteria:['No debe cambiar']}},multi)};
 box.labAdaptiveNaturalize();assert.equal(operation,'refine');assert.equal(multi.scenario.role,'Compañero de equipo');assert.match(multi.scenario.opening,/¿Me ayudas/);assert.equal(multi.scenario.title,JSON.parse(first).title);assert.equal(multi.scenario.situation,JSON.parse(first).situation);assert.equal(JSON.stringify(multi.scenario.criteria),JSON.stringify(JSON.parse(first).criteria));assert.equal(x.adaptiveLabV1,undefined,'Sin guardado automático');
 console.log('Apertura conversacional: mejora solo rol e inicio, mantiene criterios y contexto.');
+
+// El selector consulta las acciones y los temas registrados de la iniciativa, no una lista fija.
+const initiative={id:'learning-topics',behaviors:[{id:'b'}],audiences:[{id:'c'}],actions:[
+ {id:'a1',name:'Sesión 1',dimension:'Aprendizaje',learningDesign:{topic:'Crear un Nexo',subtopics:['Buscar usuario','Confirmar registro']}},
+ {id:'a2',name:'Sesión 2',learningDesign:{topic:' crear un nexo ',subtopics:'Buscar usuario\n<Aprender filtros>'}},
+ {id:'a3',name:'Atención de solicitudes',dimension:'Aprendizaje',learningDesign:{topic:''}},
+ {id:'a4',name:'Comunicación interna',dimension:'Comunicación'}
+],learningDesignV1:[{topics:['Tema anterior']} ]};
+box.current=()=>initiative;
+const topics=box.labAdaptiveGet(initiative);
+topics.behavior='b';topics.audienceIds=['c'];
+assert.deepEqual(Array.from(box.labAdaptiveTopics(initiative)),['Crear un Nexo','Atención de solicitudes','Tema anterior','Buscar usuario','Confirmar registro','<Aprender filtros>']);
+let html=box.renderAdaptiveLabPanel(initiative);
+assert.match(html,/<select id="hla-topic-select"/);
+assert.match(html,/<option value="topic:Crear un Nexo"/);
+assert.match(html,/&lt;Aprender filtros&gt;/);
+assert.doesNotMatch(html,/Comunicación interna|<Aprender filtros>/);
+assert.equal(box.labAdaptiveCanGenerate(initiative,topics),false);
+box.labAdaptiveChooseTopic({value:'topic:Crear un Nexo'});
+assert.equal(topics.topic,'Crear un Nexo');
+assert.equal(box.labAdaptiveCanGenerate(initiative,topics),true);
+assert.match(box.renderAdaptiveLabPanel(initiative),/value="topic:Crear un Nexo" selected/);
+initiative.actions.push({id:'a5',name:'Validar expediente',dimension:'Aprendizaje'});
+assert.match(box.renderAdaptiveLabPanel(initiative),/value="topic:Validar expediente"/);
+initiative.actions.pop();
+assert.doesNotMatch(box.renderAdaptiveLabPanel(initiative),/Validar expediente/);
+box.labAdaptiveChooseTopic({value:'topic:No existe'});
+assert.equal(topics.topic,'Crear un Nexo');
+box.document={getElementById:id=>id==='hla-topic'?{focus(){}}:null};
+box.labAdaptiveChooseTopic({value:'custom'});
+assert.match(box.renderAdaptiveLabPanel(initiative),/Otro tema o habilidad/);
+box.labAdaptiveTopic({value:'Tema libre'});
+assert.equal(topics.topic,'Tema libre');
+assert.equal(box.labAdaptiveCanGenerate(initiative,topics),true);
+assert.match(box.renderAdaptiveLabPanel(initiative),/value="Tema libre"/);
+box.document={getElementById:id=>id==='hla-difficulty'?{value:'alta'}:id==='hla-training'?{value:'behavior'}:null};
+box.labAdaptiveSelection();
+assert.equal(topics.topic,'Tema libre');
+assert.match(box.renderAdaptiveLabPanel(initiative),/Situación o tema \(opcional\)/);
+// La ruta real de Diseño del aprendizaje excluye las ideas ya eliminadas/convertidas.
+box.ddSessionRows=i=>i.actions.filter(a=>a.dimension==='Aprendizaje'||a.learningDesign).map(action=>({action}));
+box.ddSessionIdeas=()=>[{topic:'Idea vigente'}];
+assert.ok(box.labAdaptiveTopics(initiative).includes('Idea vigente'));
+assert.ok(!box.labAdaptiveTopics(initiative).includes('Tema anterior'));
+box.current=()=>({id:'empty'});
+box.ddSessionRows=()=>[];box.ddSessionIdeas=()=>[];
+const empty=box.current();
+assert.match(box.renderAdaptiveLabPanel(empty),/No hay temas registrados/);
+assert.doesNotMatch(box.renderAdaptiveLabPanel(empty),/Crear un Nexo/);
+console.log('Catálogo dinámico: temas, subtemas, ideas vigentes, deduplicación, selección, entrada libre y aislamiento OK.');
