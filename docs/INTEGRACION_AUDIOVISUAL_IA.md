@@ -21,7 +21,17 @@ en la cuenta de cada proveedor antes de activar. Los límites del piloto en memo
 caracteres por empresa/día y 3 generaciones de avatar por empresa/día, máximo de 120 s por
 avatar) se reinician al reiniciar el proceso; **no son un control durable de facturación**.
 
-## Flujo
+## Flujo gratuito (externo)
+
+En Avatar o presentador → Avatar hablando · Importar video, abrir HeyGen,
+copiar el guion y generar el clip en el proveedor bajo los límites de su plan gratuito.
+Importar el MP4/WebM de hasta 20 MB mediante **Importar avatar con voz**.
+Se selecciona automáticamente el audio original del clip; la sincronización existente
+se conserva. El flujo manual de HACERLO no utiliza créditos de la API. El proveedor
+puede aplicar marcas de agua, cuotas y reglas de uso, y no se deben enviar guiones
+confidenciales ni datos personales sin autorización.
+
+## Flujo vía API
 
 Implementación → Centro de Activación → Aprendizaje → Estudio de contenidos → Video.
 En Locución, abrir **Voz neuronal IA · Colombia** y comprobar conexión.
