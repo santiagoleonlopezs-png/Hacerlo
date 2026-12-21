@@ -10,3 +10,10 @@
 .ac-share-extra{display:flex;flex-wrap:wrap}
 .ac-share-note,.ac-share-status{font-size:.85rem;line-height:1.45;margin:8px 0}
 .ac-share-dialog [hidden]{display:none!important}
+
+.ac-integration-content{display:grid;gap:8px}
+.ac-integration-content>p{font-size:.85rem;color:var(--hp-muted,#a9c0cb);margin:4px 0}
+.ac-integration-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--hp-line,#294853);border-radius:8px;background:var(--hp-base,#0c2530)}
+.ac-integration-row strong,.ac-integration-row small{display:block;font-size:.85rem}
+.ac-integration-row small,.ac-integration-row>span{color:var(--hp-muted,#a9c0cb);font-size:.76rem}
+.ac-integration-row>span{text-align:right;max-width:46%}

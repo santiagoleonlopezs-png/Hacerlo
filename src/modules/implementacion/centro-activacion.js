@@ -863,6 +863,6 @@ function renderCentroActivacion(x){
   '</div></details>';
  return '<div class="cac-home cac-home-streamlined">'+title+(typeof csNavHTML==='function'&&!editing?csNavHTML():'')+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
-  content+(!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'')+technical+
+  content+(!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'') +(!editing&&typeof acIntegrationsHTML==='function'?acIntegrationsHTML():'')+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';
 }

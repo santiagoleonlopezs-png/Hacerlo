@@ -12,6 +12,17 @@ assert.equal(ctx.acShareTarget('teams',title,body).url,'https://teams.microsoft.
 assert.equal(ctx.acShareTarget('teams',title,body).copy,true);
 assert.equal(ctx.acShareTarget('gmail',title,'á'.repeat(5000)).copy,true);
 assert.equal(ctx.acShareTarget('unknown',title,body),null);
+for(const phone of ['300 123 4567','+57 300 123 4567','573001234567']){
+ const target=ctx.acShareTarget('whatsapp',title,body,phone);
+ assert.equal(new URL(target.url).pathname,'/573001234567');
+ assert.equal(new URL(target.url).searchParams.get('text'),title+'\n\n'+body);
+}
+assert.equal(ctx.acSharePhone('+1 (202) 555-0100'),'12025550100');
+assert.equal(ctx.acSharePhone('300'),null);
+assert.equal(ctx.acSharePhone('https://evil.com/3'),null);
+assert.equal(ctx.acShareTarget('whatsapp',title,body,'nope'),null);
+assert.equal(ctx.acShareTarget('whatsapp',title,'á'.repeat(5000),'3001234567').url,'https://wa.me/573001234567');
+assert.match(ctx.acIntegrationsHTML(),/aún no están conectadas/);
 const base='src/modules/implementacion/';
 for(const [path,handler] of [['centro-activacion.js','cacShareDraft'],['movilizacion-estudio.js','mobShareForm'],['estudio-contenidos.js','csShareResource'],['laboratorio-adaptativo.js','labAdaptiveShareScenario']]){
  const code=read(base+path);assert.match(code,new RegExp('onclick="'+handler+'\\('));assert.match(code,/acShareOpen\(/);
