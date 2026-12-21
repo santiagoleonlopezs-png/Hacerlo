@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 let x={id:'x',actions:[{id:'a',name:'Taller',learningDesign:{topic:'Escucha'},behaviorIds:['b'],audienceIds:['a']},{id:'b',name:'Equipo dos',activationSequence:[]}]};
 let n=0;
 const ctx={console,current:()=>x,save:()=>{},render:()=>{},confirm:()=>true,page:'Centro de activación',crypto:{randomUUID:()=>String(++n)},document:{querySelector:()=>null,getElementById:id=>({value:'1'})}};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/modules/implementacion/estudio-contenidos.js','utf8'),ctx);
+vm.createContext(ctx);for(const p of ['src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js'])vm.runInContext(fs.readFileSync(p,'utf8'),ctx);
 assert.match(ctx.csLaunchActions({action:x.actions[0],index:0}),/Comunicaciones.*Reconocimiento.*Aprendizaje/);
 ctx.csSwitch(true);ctx.csNew('guide');assert.match(ctx.csStudio(x),/Estudio de contenidos/);
 vm.runInContext("csUI.draft={title:'Guía',summary:'Objetivo',sections:[{heading:'Caso',body:'Ensayo',narration:''}]};csUI.dirty=true",ctx);

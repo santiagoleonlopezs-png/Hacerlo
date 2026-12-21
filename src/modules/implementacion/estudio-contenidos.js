@@ -1,5 +1,5 @@
 /* HACERLO · Estudio de contenidos. Recursos vinculados a las acciones, sin envíos.
- * La IA propone texto estructurado; audio, gráficos y video de láminas se producen localmente. */
+ * La IA propone texto estructurado; audio, gráficos y video se producen en el navegador con archivos privados opcionales. */
 const CS_FORMATS={
  podcast:{label:'Podcast',icon:'◉',desc:'Guion para narrar y escuchar',phase:1},
  video:{label:'Video',icon:'▷',desc:'Guion visual y escenas',phase:1},
@@ -11,12 +11,12 @@ let csActive=false,csUI=null,csAudioToken=0,csVideoJob=null;
 const csEsc=v=>typeof safe==='function'?safe(String(v??'')):String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const csList=v=>Array.isArray(v)?v:[];
 const csClip=(v,n)=>String(v??'').trim().slice(0,n);
-const csKey=x=>String(typeof cloudUserId==='undefined'?'':cloudUserId)+'|'+String(x?._cloudId||x?.id||'');
+const csKey=x=>String(typeof cloudUserId==='undefined'?'':cloudUserId)+'|'+String(typeof cloudOrgId==='undefined'?'':cloudOrgId)+'|'+String(x?._cloudId||x?.id||'');
 function csToken(a,i){return JSON.stringify(a?.id!=null&&String(a.id)!==''?['id',String(a.id)]:['index',i,String(a?.name||'')]);}
 function csRows(x){return csList(x?.actions).map((action,index)=>({action,index,ref:csToken(action,index)})).filter(r=>r.action&&typeof r.action==='object');}
 function csGet(x){
  const key=csKey(x);
- if(!csUI||csUI.key!==key){csStopMedia();csUI={key,ref:null,phase:1,simulationOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0};}
+ if(!csUI||csUI.key!==key){csStopMedia();csMediaRelease();csUI={key,ref:null,phase:1,simulationOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0};}
  const rows=csRows(x);if(!rows.some(r=>r.ref===csUI.ref)){csUI.ref=rows[0]?.ref||null;csUI.kind=null;csUI.draft=null;csUI.id=null;csUI.proposal=null;csUI.dirty=false;csUI.busy=false;}
  return csUI;
 }
@@ -38,13 +38,13 @@ function csNormalize(kind,raw){
  }
  const sections=csList(raw?.sections).slice(0,8).map(r=>({heading:csClip(r.heading,120),body:csClip(r.body,['video','infographic'].includes(kind)?220:1500),narration:kind==='video'?csClip(r.narration,650):''}));
  if(!sections.length||sections.some(r=>!r.heading||!r.body))throw Error('Completa el encabezado y contenido de cada bloque.');
- return {title,summary,sections};
+ return {title,summary,sections,...(kind==='video'&&raw?.production?{production:csProductionNormalize(raw.production)}:{})};
 }
-function csRefresh(){if(csActive&&typeof page!=='undefined'&&page==='Centro de activación')render();}
+function csRefresh(){if(csActive&&typeof page!=='undefined'&&page==='Centro de activación'){render();csMediaMount();}}
 function csStopMedia(){
  csAudioToken++;
  if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
- if(csVideoJob){csVideoJob.cancel=true;csVideoJob=null;}
+ if(csVideoJob)csVideoJob.cancel=true;csMediaStop();
 }
 function csIsSimulating(){return !!(csActive&&csUI?.simulationOpen&&csUI.phase===3&&csUI.key===csKey(current()));}
 function csCloseSimulation(refresh=true){
@@ -58,7 +58,7 @@ function csResumeSimulation(x){
  if(typeof labAdaptiveGet==='function')labAdaptiveGet(x).freeOnly=true;
  return true;
 }
-function csLeave(){if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csActive=false;}
+function csLeave(){if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
 function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span></div>':'';}
@@ -85,7 +85,7 @@ function csOpen(index){
  s.ref=row.ref;csCloseSimulation(false);csActive=true;render();
  document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});return true;
 }
-function csResetDraft(s){csCloseSimulation(false);csStopMedia();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0});}
+function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null});}
 function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  if(!csCanChange(s)){csRefresh();return;}
@@ -130,7 +130,7 @@ function csSave(){
   if(at<0&&resources.length>=40)throw Error('Esta acción admite hasta 40 recursos. Elimina o reutiliza alguno antes de crear otro.');
   const now=new Date().toISOString(),resource={id:at>=0?resources[at].id:crypto.randomUUID(),kind:s.kind,content,createdAt:at>=0?resources[at].createdAt:now,updatedAt:now};
   if(at>=0)resources[at]=resource;else resources.push(resource);
-  row.action.contentStudioV1=resources;s.id=resource.id;s.draft=content;s.dirty=false;s.preview=true;s.notice='Recurso guardado en esta acción.';save();csRefresh();
+  row.action.contentStudioV1=resources;s.id=resource.id;s.draft=JSON.parse(JSON.stringify(content));s.dirty=false;s.preview=true;s.notice='Recurso guardado en esta acción.';save();csRefresh();
  }catch(err){csNotice(err.message);}
 }
 function csDelete(){
@@ -171,7 +171,7 @@ function csUseProposal(){
 function csDiscardProposal(){const s=csGet(current());s.proposal=null;s.notice='Propuesta descartada. Tu borrador sigue intacto.';csRefresh();}
 function csPreview(){const s=csGet(current());try{s.draft=csNormalize(s.kind,s.draft);s.preview=true;s.answers={};s.slide=0;s.notice='';csRefresh();}catch(err){csNotice(err.message);}}
 function csAnswer(i,value){const s=csGet(current());s.answers[i]=Number(value);const preview=document.querySelector('[data-cs-preview]');if(preview)preview.innerHTML=csPreviewHTML(s.kind,s.draft,s);}
-function csSlide(delta){const s=csGet(current());if(s.kind!=='video')return;s.slide=Math.max(0,Math.min(s.draft.sections.length-1,s.slide+delta));const el=document.querySelector('[data-cs-preview]');if(el)el.innerHTML=csPreviewHTML(s.kind,s.draft,s);}
+function csSlide(delta){const s=csGet(current());if(s.kind!=='video')return;s.slide=Math.max(0,Math.min(s.draft.sections.length-1,s.slide+delta));const el=document.querySelector('[data-cs-preview]');if(el){csMediaStop();el.innerHTML=csPreviewHTML(s.kind,s.draft,s);csMediaMount();}}
 function csField(label,field,value,index,rows=0,max=150,disabled=''){
  const key=' data-cs-field="'+field+'" '+(index===null?'':'data-cs-index="'+index+'" ')+'oninput="csInput(this)" '+disabled;
  return '<label>'+csEsc(label)+(rows?'<textarea '+key+' rows="'+rows+'" maxlength="'+max+'">'+csEsc(value)+'</textarea>':'<input '+key+' maxlength="'+max+'" value="'+csEsc(value)+'">')+'</label>';
@@ -187,7 +187,7 @@ function csEditor(s){
  return '<section class="cs-editor"><div class="cs-editor-head"><h3>'+CS_FORMATS[s.kind].label+'</h3>'+'<small data-cs-draft-status>'+(s.dirty?'Cambios sin guardar':s.id?'Guardado':'Borrador')+'</small>'+'</div>'+
  '<details class="cs-ai" '+(!s.id&&!s.dirty?'open':'')+'><summary>✦ Generar borrador con IA</summary><div class="cs-ai-body"><label>Indicaciones adicionales (opcional)<textarea rows="2" maxlength="800" oninput="csBrief(this)" '+disabled+' placeholder="Ej. tono cercano, un ejemplo del trabajo diario">'+csEsc(s.brief)+'</textarea></label><button type="button" class="secondary cs-small" onclick="csGenerate()" '+disabled+'>'+(s.busy?'Generando…':'Generar propuesta')+'</button></div></details>'+
  (s.proposal?'<div class="cs-proposal"><strong>Propuesta de IA</strong>'+csProposalHTML(s.kind,s.proposal)+'<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csUseProposal()">Usar como borrador</button><button type="button" class="secondary cs-small" onclick="csDiscardProposal()">Descartar</button></div></div>':'')+
- csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+
+ csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+(s.kind==='video'?csMediaEditor(s):'')+
  '<div class="cs-editor-head"><strong>'+(quiz?'Preguntas':'Contenido')+'</strong><button type="button" class="secondary cs-small" onclick="csAdd()" '+(blocks.length>=8?'disabled':disabled)+'>＋ '+(quiz?'Pregunta':'Bloque')+'</button></div>'+list+
  '<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csPreview()" '+disabled+'>Vista previa</button><button type="button" class="primary cs-small" onclick="csSave()" '+disabled+'>Guardar recurso</button>'+(s.id?'<button type="button" class="secondary cs-small cs-danger" onclick="csDelete()" '+disabled+'>Eliminar</button>':'')+'</div>'+
  (s.id&&dest.length?'<details class="cs-reuse"><summary>Reutilizar recurso guardado</summary><label>Acción de destino<select id="cs-reuse-action">'+dest.map(r=>'<option value="'+r.index+'">'+csEsc(r.action.name)+'</option>').join('')+'</select></label><button type="button" class="secondary cs-small" onclick="csReuse()" '+disabled+'>Guardar copia</button></details>':'')+'</section>';
@@ -203,7 +203,7 @@ function csPreviewHTML(kind,d,s){
   body='<div class="cs-quiz-score">'+answered+'/'+d.questions.length+' respondidas'+(answered===d.questions.length?' · '+correct+'/'+d.questions.length+' correctas':'')+'</div>'+d.questions.map((q,i)=>'<article class="cs-question"><strong>'+csEsc(q.question)+'</strong>'+q.options.map((v,j)=>'<button type="button" class="secondary cs-answer '+(s.answers[i]===j?(j===q.correctIndex?'cs-correct':'cs-wrong'):'')+'" aria-pressed="'+(s.answers[i]===j)+'" onclick="csAnswer('+i+','+j+')">'+csEsc(v)+'</button>').join('')+(s.answers[i]!==undefined?'<p>'+csEsc(q.feedback)+'</p>':'')+'</article>').join('');
  }else if(kind==='video'){
   const i=Math.min(s.slide,d.sections.length-1),r=d.sections[i];
-  body='<div class="cs-slide"><small>'+csEsc(d.title)+'</small><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></div><div class="cs-slide-nav"><button type="button" class="secondary cs-small" onclick="csSlide(-1)" '+(!i?'disabled':'')+'>‹</button><small>'+String(i+1)+' / '+d.sections.length+'</small><button type="button" class="secondary cs-small" onclick="csSlide(1)" '+(i===d.sections.length-1?'disabled':'')+'>›</button></div>'+(r.narration?'<p class="cs-note">Locución: '+csEsc(r.narration)+'</p>':'');
+  body='<div class="cs-slide'+(csProduction(d).avatar?' cs-slide-avatar':'')+'"><div class="cs-slide-copy"><small>'+csEsc(d.title)+'</small><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></div>'+csMediaPreview(d)+'</div><div class="cs-slide-nav"><button type="button" class="secondary cs-small" onclick="csSlide(-1)" '+(!i?'disabled':'')+'>‹</button><small>'+String(i+1)+' / '+d.sections.length+'</small><button type="button" class="secondary cs-small" onclick="csSlide(1)" '+(i===d.sections.length-1?'disabled':'')+'>›</button></div>'+(r.narration?'<p class="cs-note">Locución: '+csEsc(r.narration)+'</p>':'')+csMediaAudioPreview(d);
  }else if(kind==='infographic'){
   body='<div class="cs-infographic"><h3>'+csEsc(d.title)+'</h3><p>'+csEsc(d.summary)+'</p>'+d.sections.map(r=>'<article><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></article>').join('')+'</div>';
  }else{
@@ -212,8 +212,8 @@ function csPreviewHTML(kind,d,s){
  const tools='<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csDownloadHTML()">Descargar HTML</button>'+
  (kind==='podcast'?'<button type="button" class="secondary cs-small" onclick="csListen()">▷ Escuchar</button><button type="button" class="secondary cs-small" onclick="csStopMedia()">■ Detener</button>':'')+
  (kind==='infographic'?'<button type="button" class="secondary cs-small" onclick="csDownloadPNG()">Descargar PNG</button>':'')+
- (kind==='video'?'<button type="button" class="secondary cs-small" onclick="csExportVideo()">Exportar video sin audio</button>':'')+'</div>';
- return '<div class="cs-preview-head"><h3>'+csEsc(d.title)+'</h3><small>'+csEsc(d.summary)+'</small></div>'+body+tools+(kind==='podcast'?'<p class="cs-note">Lectura con la voz disponible en el navegador. No genera un archivo MP3.</p>':kind==='video'?'<p class="cs-note">Video de láminas de texto, sin locución incorporada; requiere un navegador compatible con grabación de video.</p>':kind==='quiz'?'<p class="cs-note">Práctica local. Las respuestas no se guardan como resultados de la iniciativa.</p>':'');
+ (kind==='video'?'<button type="button" class="secondary cs-small" data-cs-export-video onclick="csExportVideo()" '+(csVideoJob?'disabled':'')+'>'+csVideoExportLabel(d)+'</button><button type="button" class="secondary cs-small" data-cs-cancel-video onclick="csCancelVideo()" '+(!csVideoJob?'hidden':'')+'>Cancelar exportación</button>':'')+'</div>';
+ return '<div class="cs-preview-head"><h3>'+csEsc(d.title)+'</h3><small>'+csEsc(d.summary)+'</small></div>'+body+tools+(kind==='podcast'?'<p class="cs-note">Lectura con la voz disponible en el navegador. No genera un archivo MP3.</p>':kind==='video'?'<p class="cs-note">La exportación incorpora el avatar y la pista de audio seleccionados. La voz local es solo para escuchar el guion. El formato depende del navegador.</p>':kind==='quiz'?'<p class="cs-note">Práctica local. Las respuestas no se guardan como resultados de la iniciativa.</p>':'');
 }
 function csProduce(kind){
  const x=current(),s=csGet(x),row=csRow(x,s);
@@ -232,11 +232,12 @@ function csSimulationPanel(x){
 }
 function csStudio(x){
  const s=csGet(x),rows=csRows(x),row=csRow(x,s);
+ if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function')queueMicrotask(csMediaMount);
  if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';
  let tiles=s.phase===1?['podcast','video','infographic','guide','quiz'].map(k=>csTile(k)).join(''):
-  s.phase===2?csTile('podcast','Escuchar guion con voz del navegador')+csTile('video','Exportar escenas como video sin audio')+csTile('infographic','Descargar gráfico PNG'):'<button type="button" class="cs-tile" onclick="csNew(\'quiz\')"><span class="cs-tile-symbol">✓</span><strong>Evaluación interactiva</strong><small>Preguntas y retroalimentación</small><span class="cs-tile-arrow">↗</span></button><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>';
- const limitations=s.phase===2?'<div class="cs-limits"><span>Producción multimedia avanzada</span><small>MP3 exportable, voz de estudio, imágenes y video generativos: requieren un proveedor adicional. No hay integración de pago activa.</small></div>':'';
+  s.phase===2?csTile('podcast','Escuchar guion con voz del navegador')+csTile('video','Avatar, locución y exportación de video')+csTile('infographic','Descargar gráfico PNG'):'<button type="button" class="cs-tile" onclick="csNew(\'quiz\')"><span class="cs-tile-symbol">✓</span><strong>Evaluación interactiva</strong><small>Preguntas y retroalimentación</small><span class="cs-tile-arrow">↗</span></button><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>';
+ const limitations=s.phase===2?'<div class="cs-limits"><span>Producción multimedia avanzada</span><small>La voz IA generativa, los avatares generativos y el MP3 exportable desde texto requieren un proveedor adicional. Los archivos importados o grabados se pueden producir aquí sin contratar modelos.</small></div>':'';
  const header='<section class="cs-studio"><header class="cs-header"><div><h2>Estudio de contenidos</h2><p>Recursos para esta acción de cambio.</p></div><label>Acción de origen<select '+(s.busy||s.simulationOpen?'disabled':'')+' onchange="csSelectAction(this.value)">'+rows.map(r=>'<option value="'+r.index+'" '+(r.ref===s.ref?'selected':'')+'>'+csEsc(r.action.name||'Acción sin nombre')+'</option>').join('')+'</select></label></header>'+
  '<div class="cs-context">'+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+csPhasesHTML(s);
  if(s.simulationOpen)return header+csSimulationPanel(x)+'</section>';
@@ -295,31 +296,3 @@ function csInfographic(d){
  ctx.fillStyle='#456168';ctx.font='22px system-ui';ctx.fillText('HACERLO · Fábrica del Comportamiento',66,canvas.height-28);return canvas;
 }
 function csDownloadPNG(){try{const {s,d}=csCurrentContent();if(s.kind!=='infographic')return;const c=csInfographic(d);c.toBlob(b=>{if(b)csDownload(b,csFilename(d,'png'));else csNotice('No se pudo generar el PNG.');},'image/png');}catch(err){csNotice(err.message);}}
-function csVideoFrame(c,d,i){
- const ctx=c.getContext('2d');if(!ctx)throw Error('Canvas no disponible.');const r=d.sections[i];
- ctx.fillStyle='#10353f';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#40ddc3';ctx.fillRect(64,84,70,7);
- ctx.font='24px system-ui';ctx.fillStyle='#bcdbdc';ctx.fillText('HACERLO',64,55);ctx.fillText((i+1)+' / '+d.sections.length,c.width-145,55);
- ctx.font='700 46px system-ui';let title=csWrap(ctx,r.heading,1120);let y=csDrawLines(ctx,title,64,165,57);
- ctx.font='36px system-ui';ctx.fillStyle='#f4ffff';let body=csWrap(ctx,r.body,1120);if(y+body.length*50>650){ctx.font='29px system-ui';body=csWrap(ctx,r.body,1120);}
- csDrawLines(ctx,body,64,y+40,45);
-}
-async function csExportVideo(){
- try{
-  const {s,d}=csCurrentContent();if(s.kind!=='video'||csVideoJob)return;
-  const c=document.createElement('canvas');c.width=1280;c.height=720;
-  if(!c.captureStream||typeof MediaRecorder==='undefined')throw Error('Este navegador no admite exportar video. Descarga el guion visual en HTML.');
-  const mime=['video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));if(!mime)throw Error('No hay un formato de grabación compatible en este navegador.');
-  csVideoFrame(c,d,0);const stream=c.captureStream(24),chunks=[],job={cancel:false};csVideoJob=job;
-  let recorder;
-  try{recorder=new MediaRecorder(stream,{mimeType:mime});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-   const complete=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(Error('No se pudo grabar el video.'));});
-   recorder.start();csNotice('Preparando video local sin audio. Mantén esta pantalla abierta.');
-   for(let i=0;i<d.sections.length&&!job.cancel;i++){
-    csVideoFrame(c,d,i);const duration=Math.max(4000,Math.min(9000,d.sections[i].body.length*45));const start=Date.now();
-    while(Date.now()-start<duration&&!job.cancel){await new Promise(r=>setTimeout(r,120));csVideoFrame(c,d,i);}
-   }
-   if(recorder.state!=='inactive')recorder.stop();await complete;
-   if(!job.cancel&&chunks.length){csDownload(new Blob(chunks,{type:mime}),csFilename(d,mime.includes('mp4')?'mp4':'webm'));csNotice('Video de láminas listo para descargar (sin audio).');}
-  }finally{stream.getTracks().forEach(t=>t.stop());if(csVideoJob===job)csVideoJob=null;}
- }catch(err){csNotice(err.message+' El guion sigue disponible.');}
-}

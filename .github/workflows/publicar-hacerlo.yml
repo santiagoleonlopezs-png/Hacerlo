@@ -66,8 +66,10 @@ jobs:
           node --check src/modules/implementacion/movilizacion-estudio.js
           node --check src/modules/implementacion/centro-activacion.js
           node tests/centro_activacion_v1.cjs
+          node --check src/modules/implementacion/estudio-media.js
           node --check src/modules/implementacion/estudio-contenidos.js
           node tests/estudio_contenidos_v1.cjs
+          node tests/estudio_media_v1.cjs
           PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_content_studio.py -v
           node tests/centro_activacion_feedback_v1.cjs
           node --check src/modules/implementacion/centro-senales.js
