@@ -27,6 +27,14 @@ jobs:
       - name: Obtener codigo
         uses: actions/checkout@v4
 
+      - name: Preparar Python para pruebas del motor
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependencias del motor para pruebas
+        run: python -m pip install --disable-pip-version-check -r backend/requirements.txt
+
       - name: Validar archivos
         run: |
           set -e
