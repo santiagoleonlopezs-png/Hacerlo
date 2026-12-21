@@ -143,9 +143,10 @@ function renderAdaptiveLabPanel(x,embedded=false){
   const ev=s.evaluation;
   body=`<h3>Retroalimentación de tu práctica</h3><div class="hla-overview"><div class="hla-score" style="--hla-score:${ev.score==null?0:Math.min(100,Math.max(0,Number(ev.score)||0))}%"><span>${ev.score==null?'—':safe(ev.score)}</span><small>/100</small></div><div><strong>${ev.score==null?'Sin evidencia suficiente':'Resultado formativo'}</strong><p class="hla-muted">${safe(ev.assessed)}/${safe(ev.assessments.length)} criterios con evidencia</p></div></div>
   ${ev.assessments.map(r=>`<div class="hla-result"><strong>${safe(r.criterion)}</strong><span>${r.score==null?'No observado':safe(r.score)+'/4'}</span><div class="hla-meter" aria-hidden="true"><i style="width:${r.score==null?0:Math.min(100,Math.max(0,Number(r.score)*25||0))}%"></i></div><p>${safe(r.feedback)}</p>${r.evidence?'<blockquote>«'+safe(r.evidence)+'»</blockquote>':''}</div>`).join('')}
-  <h3>Qué practicar ahora</h3><p>${safe(ev.next_step||'Repite el escenario y ensaya los criterios no observados.')}</p><p class="hla-note">${safe(ev.note)} La retroalimentación no se guarda en la iniciativa.</p>
-  <div class="hla-buttons"><button type="button" onclick="labAdaptiveRepeat()">Volver a practicar</button><button type="button" class="secondary" onclick="labAdaptiveBack()">Volver al diseño</button></div>`;
+  <h3>Qué practicar ahora</h3><p>${safe(ev.next_step||'Repite el escenario y ensaya los criterios no observados.')}</p><p class="hla-note">${safe(ev.note)} ${s.publicPractice?'El resultado formativo quedó registrado en la práctica.':'La retroalimentación no se guarda en la iniciativa.'}</p>
+  <div class="hla-buttons"><button type="button" onclick="labAdaptiveRepeat()">${s.publicPractice?'Iniciar otra práctica':'Volver a practicar'}</button>${s.publicPractice?'':'<button type="button" class="secondary" onclick="labAdaptiveBack()">Volver al diseño</button>'}</div>`;
  }
+ if(s.mode==='design'&&typeof hlaLinksRender==='function')body+=hlaLinksRender(x,s);
  return header+`<section class="panel hla">${progress}<div class="hla-body">${body}${status}</div></section>`;
 }
 function labAdaptiveAudOpen(open){const x=current();if(x)labAdaptiveGet(x).audOpen=open}

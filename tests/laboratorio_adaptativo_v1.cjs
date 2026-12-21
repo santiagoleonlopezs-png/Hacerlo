@@ -119,3 +119,13 @@ console.log('Voz: llamada dedicada, controles y reintento sin transcript visible
  const reply=await netBox.labAdaptiveRequest(x,s,'turn');assert.equal(reply.reply,'Gracias');assert.equal(seen.length,2);assert.match(seen[1][0],/engine.example/);assert.equal(seen[1][1].history[1].text,'Mi respuesta');assert.equal(s.retryDirect,'');
  console.log('Conectividad: alternativa autenticada sólo tras reintento explícito, sin duplicar automáticamente.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Voice: a final microphone result is sent without needing to type or click Responder.
+const voiceBox={safe:box.safe,cloudUserId:'u',current:()=>({id:'voice'}),window:{},document:{},confirm:()=>true};
+vm.createContext(voiceBox);vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),voiceBox);
+const vs=voiceBox.labAdaptiveGet(voiceBox.current());Object.assign(vs,{voice:true,mode:'practice',history:[{role:'character',text:'Hola'}]});
+let microphone;voiceBox.window.SpeechRecognition=class{constructor(){microphone=this}start(){this.onstart()}stop(){this.onend()}abort(){}};
+voiceBox.labAdaptivePage=()=>true;voiceBox.labAdaptiveRefresh=()=>{};let submitted;voiceBox.labAdaptiveSubmitSpeech=(s,text)=>{submitted=text};
+voiceBox.labAdaptiveListen();assert.equal(vs.audioState,'listening');microphone.onresult({results:[{0:{transcript:'Busca el usuario'},isFinal:true}]});microphone.onend();
+assert.equal(submitted,'Busca el usuario');assert.equal(vs.audioState,'idle');
+console.log('Micrófono: respuesta final enviada automáticamente; sin duplicar y sin chat.');

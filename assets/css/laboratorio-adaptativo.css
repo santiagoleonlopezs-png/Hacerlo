@@ -34,3 +34,5 @@
 .hla-call-control span{font-size:22px;line-height:1.15}.hla .hla-mic{background:#278a83;color:#fff;border-color:#68cfc0}.hla .hla-mic.is-recording{background:#a66427;border-color:#f2c078}.hla .hla-hang{background:#a33d49;color:#fff;border-color:#e77480}.hla-call-control:disabled{opacity:.45;cursor:default}
 .hla-call-help{font-size:13px;max-width:420px;margin:12px auto;color:var(--hp-muted,#a9c0cb);min-height:1.4em}
 @media(max-width:600px){.hla-call{padding:14px}.hla-call-controls{gap:8px}.hla .hla-call-control{min-width:76px;padding:10px 8px}.hla-call .hla-orbit{width:132px}}
+.hla-link-panel{margin-top:18px;border:1px solid var(--hla-line);padding:14px;border-radius:12px}.hla-link-panel>summary{color:var(--hla-accent);font-weight:550}.hla-link-settings{display:grid;grid-template-columns:2fr 1fr;gap:12px}.hla-link-content>button{margin:3px 8px 3px 0}.hla-link-row,.hla-attempt{padding:11px 0;border-top:1px solid var(--hla-line);font-size:13px}.hla-link-row summary{align-items:start!important;flex-wrap:wrap}.hla-link-row small{color:var(--hp-muted,#a9c0cb)}.hla-attempt p{margin:8px 0}
+@media(max-width:600px){.hla-link-settings{grid-template-columns:1fr}}

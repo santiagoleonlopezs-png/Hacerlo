@@ -52,6 +52,7 @@ def health():
         'ai': 'openrouter-configured' if os.getenv('OPENROUTER_API_KEY') else 'not-configured',
         'abm': 'experimental-v1.2',
         'adaptive_lab': 'practice-v3-conversation',
+        'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
         'learning_design': 'instructional-v3',
         'content_studio': 'studio-v1',
@@ -803,3 +804,12 @@ def adoption_sensitivity(
         return sensitivity_adoption(payload.model_dump())
     except (ValueError, TypeError, OverflowError) as exc:
         raise HTTPException(422, str(exc)) from exc
+
+# Only a one-time ticket reserved by the practice gateway authorizes external AI.
+from public_practice import run_public_practice
+class PublicPracticeRequest(BaseModel):
+    ticket: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+@app.post('/api/ai/public-practice')
+def ai_public_practice(payload: PublicPracticeRequest, x_supabase_apikey: Optional[str] = Header(None)):
+    return run_public_practice(payload.ticket, x_supabase_apikey, post_json)
