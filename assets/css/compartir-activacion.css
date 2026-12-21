@@ -1,0 +1,12 @@
+.ac-share-dialog{width:min(520px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--hp-line-strong,#385863);border-radius:16px;background:var(--hp-surface,#102d39);color:var(--hp-text,#eaf4f6);padding:20px;box-shadow:0 16px 55px #0005}
+.ac-share-dialog::backdrop{background:#091c29a8}
+.ac-share-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.ac-share-head h3{margin:0}.ac-share-close{min-width:36px}
+.ac-share-dialog label{display:grid;gap:5px;margin-bottom:12px}
+.ac-share-dialog input:not([type=checkbox]),.ac-share-dialog textarea{width:100%;box-sizing:border-box;resize:vertical}
+.ac-share-dialog .ac-share-consent{display:flex;align-items:flex-start;gap:8px;font-size:.88rem}
+.ac-share-consent input{width:auto;margin-top:3px}
+.ac-share-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.ac-share-extra{display:flex;flex-wrap:wrap}
+.ac-share-note,.ac-share-status{font-size:.85rem;line-height:1.45;margin:8px 0}
+.ac-share-dialog [hidden]{display:none!important}

@@ -300,6 +300,13 @@ function cacAiDismiss(){
  cacAiSuggestion=null;cacAiNotice='Propuesta descartada. Tu mensaje anterior no cambió.';
  cacAiRefresh();
 }
+function cacShareDraft(){
+ const form=document.getElementById('cac-form');if(!form)return;
+ const get=n=>String(form.elements.namedItem(n)?.value||'').trim();
+ const title=get('subject'),body=[get('message'),get('cta')].filter(Boolean).join('\n\n');
+ if(!title||!get('message'))return alert('Completa el asunto y el mensaje antes de compartir.');
+ acShareOpen({title,body,note:'El compartido manual no incluye la personalización automática ni el enlace de valoración que genera el envío integrado.'});
+}
 function cacAudienceCount(x,id){
  const set=new Set(),add=v=>{const s=String(v||'').trim().toLowerCase();if(s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))set.add(s);};
  const a=(x.audiences||[]).find(v=>String(v.id)===String(id));if(a)add(a.email||a.correo);
@@ -739,7 +746,8 @@ function cacStepEditor(x,row,step){
     '<h3>'+cacSafe(step.title||'Asunto del correo')+'</h3>'+
     '<div class="cac-preview-message">'+cacSafe(step.body||'Aquí aparecerá el mensaje.').replace(/\n/g,'<br>')+'</div>'+
     (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+'</div>'+
-   '<div class="cac-preview-check"><b>Chequeo conductual</b><p>¿Queda claro qué hacer, cuándo y por qué importa?</p></div>'+
+   '<button type="button" class="secondary" onclick="cacShareDraft()">Compartir</button>'+
+    '<div class="cac-preview-check"><b>Chequeo conductual</b><p>¿Queda claro qué hacer, cuándo y por qué importa?</p></div>'+
    '</aside></div></section>';
 }
 

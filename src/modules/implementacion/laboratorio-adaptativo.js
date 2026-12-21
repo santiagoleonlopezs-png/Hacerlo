@@ -89,7 +89,7 @@ function renderAdaptiveLabPanel(x,embedded=false){
    <label>Primera frase del personaje<textarea id="hla-opening" maxlength="600" rows="3" ${disabled}>${safe(sc.opening)}</textarea></label>
    <label>Criterios observables (2 a 5, uno por línea)<textarea id="hla-criteria" rows="4" maxlength="1010" ${disabled}>${safe(sc.criteria.join('\n'))}</textarea></label>
    <p class="hla-muted">Verifica que los criterios reflejen el conocimiento correcto y la práctica esperada. Técnicas sugeridas: ${safe(sc.techniques.map(k=>labAdaptiveTechniques[k]).filter(Boolean).join(' · ')||'Ensayo conductual')}</p>
-   <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button><button type="button" onclick="labAdaptiveStart(false)" ${disabled}>Practicar por chat</button><button type="button" class="secondary" onclick="labAdaptiveStart(true)" ${disabled}>Practicar con voz</button></div></div>`;
+   <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button>${embedded?'<button type="button" class="secondary" onclick="labAdaptiveShareScenario()" '+disabled+'>Compartir</button>':''}<button type="button" onclick="labAdaptiveStart(false)" ${disabled}>Practicar por chat</button><button type="button" class="secondary" onclick="labAdaptiveStart(true)" ${disabled}>Practicar con voz</button></div></div>`;
  }else if(s.mode==='practice'){
   const count=s.history.filter(m=>m.role==='participant').length,waiting=s.history.at(-1)?.role==='participant',max=count>=10;
   body=`<div class="hla-head"><div><h3>${safe(sc.title)}</h3><p class="hla-muted">${count}/10 respuestas</p></div><button class="secondary" type="button" onclick="labAdaptiveBack()" ${disabled}>Salir de la práctica</button></div>
@@ -156,6 +156,11 @@ function labAdaptiveRead(s){
  const sc={title:value('title'),role:value('role'),situation:value('situation'),opening:value('opening'),criteria:[...new Set(value('criteria').split('\n').map(c=>c.trim()).filter(Boolean))],techniques:s.scenario?.techniques||[]};
  if(!sc.title||!sc.role||!sc.situation||!sc.opening||sc.criteria.length<2||sc.criteria.length>5||sc.criteria.some(c=>c.length>200)){alert('Completa el escenario y registra de 2 a 5 criterios de máximo 200 caracteres.');return false}
  s.scenario=sc;return true;
+}
+function labAdaptiveShareScenario(){
+ const s=labAdaptiveGet(current());if(s.busy||!labAdaptiveRead(s))return;
+ const sc=s.scenario;
+ acShareOpen({title:sc.title,body:['Situación: '+sc.situation,'Personaje: '+sc.role,'Inicio: '+sc.opening].join('\n\n'),note:'Se comparte el contexto de la práctica, no un enlace de acceso a la simulación ni las respuestas o calificaciones.'});
 }
 function labAdaptiveLoad(i){
  const x=current(),s=labAdaptiveGet(x),r=labAdaptiveSaved(x)[i];if(!r||s.busy)return;

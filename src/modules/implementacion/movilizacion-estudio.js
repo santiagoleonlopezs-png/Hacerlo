@@ -215,7 +215,7 @@ function mobStudioForm(x,row,kind){
   field('body','Mensaje','<textarea name="body" required maxlength="2400" rows="6" placeholder="¿Qué quieres que la persona entienda, haga o repita?">'+mobSafe(base.body||'')+'</textarea>')+
   field('cta',kind==='comunicacion'?'Acción concreta esperada':'Refuerzo o cierre','<textarea name="cta" maxlength="450" rows="2">'+mobSafe(base.cta||'')+'</textarea>')+
   '<div class="mob-form-actions"><button class="primary" type="submit">Guardar pieza</button>'+
-  '<button class="secondary" type="button" onclick="mobCopyForm()">Copiar texto</button></div>'+
+  '<button class="secondary" type="button" onclick="mobCopyForm()">Copiar texto</button><button class="secondary" type="button" onclick="mobShareForm()">Compartir</button></div>'+
   '<small class="mob-help">Los textos sugeridos son plantillas editables, no mensajes generados por IA. Guardar no envía ni publica nada.</small>'+
   '</form><div class="mob-preview-wrap"><h4>Así se vería</h4><div id="mob-live-preview" class="mob-live-preview">'+
   '<div class="mob-preview-inner"><span class="mob-eyebrow">VISTA PREVIA</span><h4>'+mobSafe(base.title||'Título de la pieza')+'</h4>'+
@@ -283,6 +283,16 @@ function mobCopyForm(){
  const get=n=>String(f.elements.namedItem(n)?.value||'');
  void mobCopyText([get('title'),get('recipient')?'Para '+get('recipient'):'',get('body'),get('cta')].filter(Boolean).join('\n\n'));
 }
+function mobShareForm(){
+ const f=document.getElementById('mob-studio-form');if(!f)return;
+ const get=n=>String(f.elements.namedItem(n)?.value||'').trim();
+ if(!get('title')||!get('body'))return alert('Completa el título y el mensaje antes de compartir.');
+ acShareOpen({title:get('title'),body:[get('recipient')?'Para '+get('recipient'):'',get('body'),get('cta')].filter(Boolean).join('\n\n')});
+}
+function mobSharePiece(index,kind,id){
+ const row=mobLinked(current(),kind).find(r=>r.index===index),p=mobRecordById(row?.action,kind,id);
+ if(p)acShareOpen({title:p.title,body:[p.recipient?'Para '+p.recipient:'',p.body,p.cta].filter(Boolean).join('\n\n')});
+}
 function mobCopyPiece(index,kind,id){
  const row=mobLinked(current(),kind).find(r=>r.index===index);
  const piece=mobRecordById(row?.action,kind,id);
@@ -331,6 +341,7 @@ function mobPieceList(row,kind){
   (p.executedAt?' · Declarada el '+mobSafe(p.executedAt.slice(0,10)):'')+'</small></div>'+
   '<div class="mob-piece-actions">'+
   '<button type="button" class="secondary" onclick="mobCopyPiece('+row.index+',\''+kind+'\',\''+mobSafe(p.id)+'\')">Copiar</button>'+
+  '<button type="button" class="secondary" onclick="mobSharePiece('+row.index+',\''+kind+'\',\''+mobSafe(p.id)+'\')">Compartir</button>'+
   (p.status!=='realizada'?
    '<button type="button" class="secondary" onclick="mobOpen(\''+kind+'\','+row.index+',\''+mobSafe(p.id)+'\')">Editar</button>'+
    (p.status!=='lista'?'<button type="button" class="secondary" onclick="mobUpdateStatus('+row.index+',\''+kind+'\',\''+mobSafe(p.id)+'\',\'lista\')">Marcar lista</button>':'')+

@@ -58,7 +58,7 @@ function csResumeSimulation(x){
  if(typeof labAdaptiveGet==='function')labAdaptiveGet(x).freeOnly=true;
  return true;
 }
-function csLeave(){if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
+function csLeave(){if(csUI)csUI.sharedExport=null;if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
 function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span></div>':'';}
@@ -85,7 +85,7 @@ function csOpen(index){
  s.ref=row.ref;csCloseSimulation(false);csActive=true;render();
  document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});return true;
 }
-function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null});}
+function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null,sharedExport:null});}
 function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  if(!csCanChange(s)){csRefresh();return;}
@@ -209,7 +209,7 @@ function csPreviewHTML(kind,d,s){
  }else{
   body=d.sections.map(r=>'<article class="cs-reading"><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></article>').join('');
  }
- const tools='<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csDownloadHTML()">Descargar HTML</button>'+
+ const tools='<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csShareResource()">Compartir</button><button type="button" class="secondary cs-small" onclick="csDownloadHTML()">Descargar HTML</button>'+
  (kind==='podcast'?'<button type="button" class="secondary cs-small" onclick="csListen()">▷ Escuchar</button><button type="button" class="secondary cs-small" onclick="csStopMedia()">■ Detener</button>':'')+
  (kind==='infographic'?'<button type="button" class="secondary cs-small" onclick="csDownloadPNG()">Descargar PNG</button>':'')+
  (kind==='video'?'<button type="button" class="secondary cs-small" data-cs-export-video onclick="csExportVideo()" '+(csVideoJob?'disabled':'')+'>'+csVideoExportLabel(d)+'</button><button type="button" class="secondary cs-small" data-cs-cancel-video onclick="csCancelVideo()" '+(!csVideoJob?'hidden':'')+'>Cancelar exportación</button>':'')+'</div>';
@@ -267,6 +267,23 @@ function csHTML(kind,d){
  return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+csEsc(d.title)+'</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:860px;margin:auto;padding:32px;color:#18343c;background:#f2f7f7}h1{font-size:2rem;line-height:1.2}section{border-left:4px solid #168f88;background:#fff;padding:18px 24px;border-radius:10px;margin:14px 0}h2{font-size:1.2rem;margin:0 0 10px}p{white-space:pre-wrap}summary{cursor:pointer;color:#137a73}footer{margin-top:26px;font-size:12px;color:#48666d}@media print{body{background:#fff}section{break-inside:avoid}}</style></head><body><h1>'+csEsc(d.title)+'</h1><p>'+csEsc(d.summary)+'</p>'+body+'<footer>HACERLO · Recurso de '+csEsc(CS_FORMATS[kind].label)+'</footer></body></html>';
 }
 function csCurrentContent(){const s=csGet(current());return {s,d:csNormalize(s.kind,s.draft)};}
+function csRememberExport(s,d,blob,name){
+ if(csUI===s)s.sharedExport={ref:s.ref,kind:s.kind,content:JSON.stringify(d),blob,name};
+}
+function csShareResource(){
+ try{
+  const {s,d}=csCurrentContent(),kind=s.kind;
+  const body=[d.summary,...(kind==='quiz'?d.questions.map(q=>q.question+'\n'+q.options.map((o,i)=>(i+1)+'. '+o).join('\n')):d.sections.map(r=>[r.heading,r.body].join('\n')))].filter(Boolean).join('\n\n');
+  const last=s.sharedExport,match=last&&last.ref===s.ref&&last.kind===kind&&last.content===JSON.stringify(d);
+  let file=null,note='';
+  if(match)file=new File([last.blob],last.name,{type:last.blob.type});
+  else if(kind==='video')note='Para compartir el video con avatar y audio, exporta primero el video y vuelve a abrir Compartir. Por ahora solo se comparte el texto.';
+  else if(kind==='infographic')note='Para compartir la imagen, descarga el PNG y vuelve a abrir Compartir.';
+  else if(kind==='quiz')note='Comparte las preguntas y opciones sin revelar respuestas. Para una práctica interactiva local puedes descargar el HTML por separado.';
+  else{file=new File([csHTML(kind,d)],csFilename(d,'html'),{type:'text/html'});if(kind==='podcast')note='Se comparte el guion; la voz local no constituye un archivo de audio exportable.';}
+  acShareOpen({title:d.title,body,file,note});
+ }catch(err){csNotice(err.message);}
+}
 function csDownloadHTML(){try{const {s,d}=csCurrentContent();csDownload(new Blob([csHTML(s.kind,d)],{type:'text/html;charset=utf-8'}),csFilename(d,'html'));}catch(err){csNotice(err.message);}}
 function csListen(){
  try{
@@ -295,4 +312,4 @@ function csInfographic(d){
  for(const b of blocks){ctx.fillStyle='#ffffff';ctx.fillRect(58,y,964,b.height);ctx.fillStyle='#17978d';ctx.fillRect(58,y,8,b.height);ctx.font='700 32px system-ui';ctx.fillStyle='#143e43';let z=csDrawLines(ctx,b.h,100,y+50,42);ctx.font='28px system-ui';ctx.fillStyle='#31494e';csDrawLines(ctx,b.b,100,z+12,39);y+=b.height+18;}
  ctx.fillStyle='#456168';ctx.font='22px system-ui';ctx.fillText('HACERLO · Fábrica del Comportamiento',66,canvas.height-28);return canvas;
 }
-function csDownloadPNG(){try{const {s,d}=csCurrentContent();if(s.kind!=='infographic')return;const c=csInfographic(d);c.toBlob(b=>{if(b)csDownload(b,csFilename(d,'png'));else csNotice('No se pudo generar el PNG.');},'image/png');}catch(err){csNotice(err.message);}}
+function csDownloadPNG(){try{const {s,d}=csCurrentContent();if(s.kind!=='infographic')return;const c=csInfographic(d),ref=s.ref;c.toBlob(b=>{if(b){const name=csFilename(d,'png');if(s.ref===ref&&s.kind==='infographic')csRememberExport(s,d,b,name);csDownload(b,name);}else csNotice('No se pudo generar el PNG.');},'image/png');}catch(err){csNotice(err.message);}}
