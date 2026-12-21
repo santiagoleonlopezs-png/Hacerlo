@@ -209,13 +209,15 @@ function csWaitMedia(el,success){return new Promise((resolve,reject)=>{const tim
 async function csLoadAvatar(ref){if(!ref)return null;const {url}=await csMediaURL('avatars',ref);const image=ref.mime.startsWith('image/'),el=document.createElement(image?'img':'video');if(!image){el.playsInline=true;el.preload='auto';}const ready=csWaitMedia(el,image?'load':'loadeddata');el.src=url;await ready;return el;}
 function csVoiceMotionLevel(analyser,samples){if(!analyser||!samples)return 0;analyser.getByteTimeDomainData(samples);let sum=0;for(const n of samples)sum+=((n-128)/128)**2;return Math.min(1,Math.sqrt(sum/samples.length)*5);}
 function csVideoFrame(c,d,i,avatar,level=0,elapsed=0){const ctx=c.getContext('2d');if(!ctx)throw Error('Canvas no disponible.');const r=d.sections[i],width=avatar?700:1120;
- ctx.fillStyle='#10353f';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#40ddc3';ctx.fillRect(64,84,70,7);ctx.font='24px system-ui';ctx.fillStyle='#bcdbdc';ctx.fillText('HACERLO',64,55);ctx.fillText((i+1)+' / '+d.sections.length,c.width-145,55);
+ ctx.fillStyle='#10353f';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#40ddc3';ctx.fillRect(64,84,70,7);ctx.font='24px system-ui';ctx.fillStyle='#bcdbdc';ctx.fillText((i+1)+' / '+d.sections.length,c.width-145,55);
  let font=46,title,body,bodyFont=36,leading=57;
  for(;font>=30;font-=4){ctx.font='700 '+font+'px system-ui';title=csWrap(ctx,r.heading,width);leading=font*1.22;if(title.length*leading<245)break;}
  ctx.fillStyle='#eafffb';ctx.font='700 '+font+'px system-ui';const y=csDrawLines(ctx,title,64,165,leading);
  for(;bodyFont>=22;bodyFont-=3){ctx.font=bodyFont+'px system-ui';body=csWrap(ctx,r.body,width);if(y+40+body.length*bodyFont*1.25<665)break;}
  ctx.fillStyle='#f4ffff';ctx.font=bodyFont+'px system-ui';csDrawLines(ctx,body,64,y+40,bodyFont*1.25);
  if(avatar){const iw=avatar.videoWidth||avatar.naturalWidth,ih=avatar.videoHeight||avatar.naturalHeight;if(iw&&ih){const box={x:812,y:125,w:404,h:530},fit=Math.min(box.w/iw,box.h/ih),motion=avatar.tagName==='IMG'?Math.max(0,Math.min(1,level)):0,scale=avatar.tagName==='IMG'?.96+.034*motion:1,w=iw*fit*scale,h=ih*fit*scale,dx=motion*Math.sin(elapsed*5)*Math.min(3,(box.w-w)/2),dy=motion*Math.cos(elapsed*6)*Math.min(4,(box.h-h)/2);ctx.fillStyle='#163e48';ctx.fillRect(box.x,box.y,box.w,box.h);ctx.drawImage(avatar,box.x+(box.w-w)/2+dx,box.y+(box.h-h)/2+dy,w,h);}}
+ // Firma de marca discreta, reservada debajo del contenido y del presentador.
+ const brand='✣ HACERLO';ctx.font='500 18px system-ui';ctx.fillStyle='#91b2b5';ctx.fillText(brand,c.width-64-ctx.measureText(brand).width,c.height-23);
 }
 function csVideoHasAudio(p){return p.voice==='file'&&!!p.audio||p.voice==='avatar'&&!!p.avatar?.mime.startsWith('video/');}
 function csVideoExportLabel(d){return csVideoHasAudio(csProduction(d))?'Exportar video con audio':'Exportar video sin audio';}

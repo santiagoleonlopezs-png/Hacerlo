@@ -35,7 +35,7 @@ async function run(){
  q('[onclick="csPreview()"]').click();q('[onclick="csAnswer(0,0)"]').click();assert.match(q('.cs-quiz-score').textContent,/1\/1 correctas/);
  q('[onclick="csPhase(1)"]').click();q('.cs-tile[onclick="csNew(\'video\')"]').click();input('[data-cs-field="heading"]','Escucha');input('[data-cs-field="body"]','Conversa con tu equipo');q('[onclick="csPreview()"]').click();assert.equal(all('.cs-media-fold').length,2);assert.match(q('.cs-editor').textContent,/Importar imagen o video/);assert.match(q('.cs-editor').textContent,/Grabar mi voz/);assert.equal(q('[data-cs-export-video]').textContent,'Exportar video sin audio');
  // The share dialog receives a real video, not a script; web channels require attachment.
- assert.equal(q('[data-cs-share-video]').textContent,'Compartir video');
+ assert.equal(q('[data-cs-share-video]').textContent,'Compartir video');assert.equal(q('.cs-slide > .cs-slide-brand').textContent,'✣ HACERLO');
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  const links=[],nativeShares=[];w.URL.createObjectURL=()=> 'blob:video-fixture';w.URL.revokeObjectURL=()=>{};
  w.HTMLAnchorElement.prototype.click=function(){links.push({href:this.href,download:this.download});};

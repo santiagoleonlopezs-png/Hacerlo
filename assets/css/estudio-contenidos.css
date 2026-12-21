@@ -127,3 +127,7 @@
 .cs-ai-fold{border-top:1px solid var(--hp-line,#294853);padding-top:9px}.cs-ai-fold summary{font-size:12px}.cs-ai-status{font-size:10px;color:var(--hp-muted,#a9c0cb);font-weight:400}.cs-ai-fold .cs-media-fields{padding-top:7px}
 
 .cs-external-avatar{display:grid;gap:8px;padding:10px;border:1px solid var(--hp-line,#294853);border-radius:8px;background:rgba(64,210,188,.035)}.cs-external-avatar strong{font-size:12px;font-weight:500;color:var(--hp-text,#e9f7f8)}.cs-external-link{font-size:12px;font-weight:500;color:var(--hp-accent,#76d6e8);text-decoration:underline;text-underline-offset:3px;padding:6px 2px}.cs-external-link:focus-visible{outline:2px solid var(--hp-accent,#76d6e8);outline-offset:3px}
+
+/* Firma de marca en cada escena, separada del texto y el presentador. */
+.cs-slide{position:relative;padding-bottom:30px}.cs-slide-brand{position:absolute;right:18px;bottom:9px;color:#91b2b5;font-size:9px;font-weight:500;letter-spacing:.08em;line-height:1;white-space:nowrap;pointer-events:none}
+@media(max-width:520px){.cs-slide,.cs-slide.cs-slide-avatar{padding-bottom:26px}.cs-slide-brand{right:12px;bottom:8px}}
