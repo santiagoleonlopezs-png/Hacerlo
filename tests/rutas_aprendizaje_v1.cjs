@@ -4,7 +4,7 @@ let x={id:'one',audiences:[{id:5,name:'Equipo <x>'}],actions:[]},renders=0;
 const studio={routesOpen:true};
 const ctx=vm.createContext({csKey:v=>v.id,csGet:()=>studio,csRefresh:()=>renders++,current:()=>x,csCanChange:()=>true,csCloseSimulation(){},csStopMedia(){},csRows:()=>[],labAdaptiveTopics:()=>['Creación de Nexo','<unsafe>'],confirm:()=>true,console});
 vm.runInContext(read(base+'rutas-aprendizaje.js'),ctx);
-ctx.lrEdit(-1);ctx.lrChange('title','Ruta <script>');ctx.lrChange('topic','Creación de Nexo');ctx.lrAdd();ctx.lrStepChange(1,'kind','quiz');ctx.lrStepChange(1,'title','Pregunta');ctx.lrStepChange(1,'body','¿Qué haces?');ctx.lrOption(1,1,'Correcta');ctx.lrStepChange(1,'feedback','Repasa el proceso');
+ctx.lrEdit(-1);assert.equal(ctx.lrGet(x).draft.steps.length,0);ctx.lrAdd();ctx.lrChange('title','Ruta <script>');ctx.lrChange('topic','Creación de Nexo');ctx.lrAdd();ctx.lrStepChange(1,'kind','quiz');ctx.lrStepChange(1,'title','Pregunta');ctx.lrStepChange(1,'body','¿Qué haces?');ctx.lrOption(1,1,'Correcta');ctx.lrStepChange(1,'feedback','Repasa el proceso');
 let html=ctx.lrRender(x);assert.match(html,/Creación de Nexo/);assert.match(html,/Ruta &lt;script&gt;/);assert.doesNotMatch(html,/Ruta <script>/);assert.match(html,/Con cuenta de HACERLO/);assert.match(html,/WhatsApp · integración pendiente/);assert.match(html,/Respuesta correcta/);assert.match(html,/Equipo &lt;x&gt;/);
 assert.equal(ctx.lrGet(x).draft.steps.length,2);ctx.lrMove(1,-1);assert.equal(ctx.lrGet(x).draft.steps[0].kind,'quiz');
 x={id:'two',audiences:[]};assert.equal(ctx.lrGet(x).draft,null);assert.doesNotMatch(ctx.lrRender(x),/Ruta &lt;script&gt;/);

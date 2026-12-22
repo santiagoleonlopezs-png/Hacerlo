@@ -42,9 +42,18 @@ ctx.lrAudienceToggle({value:'cc',checked:true,closest:()=>picker});assert.equal(
 ctx.lrAudienceToggle({value:'__transversal__',checked:true,closest:()=>picker});assert.equal(d.audienceIds.join(','),'__transversal__');assert.equal(checkboxes[1].checked,false);assert.equal(count.textContent,'Todas las audiencias');
 ctx.lrAudienceToggle({value:'bb',checked:true,closest:()=>picker});assert.equal(d.audienceIds.join(','),'bb');assert.equal(checkboxes[0].checked,false);assert.equal(state.dirty,true);
 
+
+const entry={actionId:'a1',resource:{id:'cap1',updatedAt:'2026-12-22T15:00:00.000Z',kind:'capsuleQuiz',content:{title:'Caso',summary:'Objetivo',sections:[{heading:'Ejemplo',body:'Lee el caso.'}],questions:[{question:'¿Qué harías?',options:['A','B'],correctIndex:1,feedback:'Bien'}]}}};
+const steps=ctx.lrResourceSteps(entry,2);assert.equal(steps.length,1);assert.equal(steps[0].kind,'capsuleQuiz');assert.equal(steps[0].day,2);assert.equal(steps[0].question,'¿Qué harías?');assert.equal(steps[0].resourceRef.resourceId,'cap1');
+const hydrated=ctx.lrHydrate({steps:[{kind:'quiz',format:'capsuleQuiz',day:2,title:'Caso',body:'Lee el caso.\n\n¿Qué harías?',capsuleBody:'Lee el caso.',question:'¿Qué harías?',options:['A','B'],correctIndex:1,feedback:'Bien'}],resourceLinks:[{step:0,actionId:'a1',resourceId:'cap1',questionIndex:0,updatedAt:'v1'}],startsAt:'2026-12-22T15:00:00.000Z'});
+assert.equal(hydrated.steps[0].kind,'capsuleQuiz');assert.equal(hydrated.steps[0].body,'Lee el caso.');assert.equal(hydrated.steps[0].resourceRef.resourceId,'cap1');assert.equal(hydrated.resourceLinks,undefined);
+assert.match(ctx.lrStepHTML({...steps[0],resourceRef:undefined},0,1),/Pregunta de comprobación/);
+assert.match(ctx.lrDesigner(x,state),/Fecha y hora de apertura/);
+assert.throws(()=>ctx.lrResourceSteps({...entry,resource:{...entry.resource,content:{...entry.resource.content,sections:[{heading:'Largo',body:'x'.repeat(2000)}]}}},1),/Revisa/);
+
 x={id:'two',audiences:[],actions:[]};assert.equal(ctx.lrGet(x).routes.length,0);assert.equal(ctx.lrTopicCatalog(x).length,0);
 const edge=read('supabase/functions/hacerlo-learning-routes/index.ts');
-assert.match(edge,/sourceActionIds,sourceIdeaRefs,steps/);assert.match(edge,/d\.sourceActionIds\.some/);assert.match(edge,/d\.sourceIdeaRefs\.some/);
+assert.match(edge,/sourceActionIds,sourceIdeaRefs,steps/);assert.match(edge,/d\.sourceActionIds\.some/);assert.match(edge,/d\.sourceIdeaRefs\.some/);assert.match(edge,/resourceLinks\.push/);assert.match(edge,/d\.resourceLinks\.some/);assert.match(edge,/capsuleQuiz/);assert.match(edge,/Date\.parse\(d\.startsAt\)>Date\.now\(\)/);
 assert.match(read('src/modules/diseno/disenos-activacion.js'),/lrDesignPanel\(x\)/);
 assert.match(read('src/modules/implementacion/estudio-contenidos.js'),/lrEnter\('center'\)/);
 assert.match(read('src/modules/implementacion/centro-activacion.js'),/lrCanLeave/);

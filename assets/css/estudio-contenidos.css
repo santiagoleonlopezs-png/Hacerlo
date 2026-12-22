@@ -131,3 +131,21 @@
 /* Firma de marca en cada escena, separada del texto y el presentador. */
 .cs-slide{position:relative;padding-bottom:30px}.cs-slide-brand{position:absolute;right:18px;bottom:9px;color:#91b2b5;font-size:9px;font-weight:500;letter-spacing:.08em;line-height:1;white-space:nowrap;pointer-events:none}
 @media(max-width:520px){.cs-slide,.cs-slide.cs-slide-avatar{padding-bottom:26px}.cs-slide-brand{right:12px;bottom:8px}}
+
+/* Design-to-content handoff, compact and expandable. */
+.cs-instruction-context{border:1px solid #42636a;background:#102e39;border-radius:11px;margin:12px 0}
+.cs-instruction-context>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;cursor:pointer;list-style:none}
+.cs-instruction-context>summary::-webkit-details-marker{display:none}
+.cs-instruction-context>summary>span:first-child{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.cs-instruction-context>summary strong{font-size:.95rem;font-weight:600;color:#9edfd7}
+.cs-instruction-context small{color:#a4bec6;font-size:.78rem}
+.cs-instruction-body{display:grid;gap:8px;padding:0 12px 12px}
+.cs-instruction-objective{border-left:2px solid #60baae;padding:6px 10px}
+.cs-instruction-body p{margin:4px 0;font-size:.85rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.cs-instruction-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px;background:#0c2530;border-radius:8px;border:1px solid #31515b}
+.cs-instruction-row>div:first-child{display:grid;gap:3px;min-width:0}
+.cs-instruction-row strong{font-size:.87rem;font-weight:600}
+.cs-instruction-actions{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;flex:none}
+.cs-combined-question{margin:12px 0;padding:12px;border:1px solid #42636a;border-radius:10px;background:#0c2530}
+.cs-route-link{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #31515b;margin-top:12px;padding-top:10px;font-size:.85rem;color:#a4bec6}
+@media(max-width:650px){.cs-instruction-row{flex-direction:column}.cs-instruction-actions{justify-content:flex-start}}

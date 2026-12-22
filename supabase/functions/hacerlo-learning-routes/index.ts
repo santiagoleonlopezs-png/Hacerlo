@@ -34,13 +34,23 @@ function definition(v:any){
  const audienceIds=Array.isArray(v?.audienceIds)?[...new Set(v.audienceIds.map((x:any)=>clip(x,100)).filter(Boolean))]:[];
  const sourceActionIds=Array.isArray(v?.sourceActionIds)?[...new Set(v.sourceActionIds.map((x:any)=>clip(x,100)).filter(Boolean))].slice(0,100):[];
  const sourceIdeaRefs=Array.isArray(v?.sourceIdeaRefs)?[...new Set(v.sourceIdeaRefs.map((x:any)=>clip(x,500)).filter(Boolean))].slice(0,100):[];
- const steps=(Array.isArray(v?.steps)?v.steps:[]).slice(0,25).map((s:any)=>{
-  const kind=s?.kind,day=Number(s?.day),title=clip(s?.title,150),body=clip(s?.body,2200);
+ const startsAt=clip(v?.startsAt,40);
+ if(startsAt&&(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(startsAt)||!Number.isFinite(Date.parse(startsAt))))throw new Fault("Fecha de apertura no válida.");
+ const resourceLinks:any[]=[];
+ const steps=(Array.isArray(v?.steps)?v.steps:[]).slice(0,25).map((s:any,index:number)=>{
+  const ref=s?.resourceRef;
+  if(ref){
+   const actionId=clip(ref.actionId,100),resourceId=clip(ref.resourceId,100),updatedAt=clip(ref.updatedAt,60),questionIndex=ref.questionIndex==null?null:Number(ref.questionIndex);
+   if(!actionId||!resourceId||(questionIndex!==null&&(!Number.isInteger(questionIndex)||questionIndex<0||questionIndex>7)))throw new Fault("Vínculo de recurso no válido.");
+   resourceLinks.push({step:index,actionId,resourceId,updatedAt,questionIndex});
+  }
+  const combined=s?.kind==='capsuleQuiz',kind=combined?'quiz':s?.kind,day=Number(s?.day),title=clip(s?.title,150),capsuleBody=combined?clip(s?.body,1800):'',question=combined?clip(s?.question,350):'',body=combined?capsuleBody+'\n\n'+question:clip(s?.body,2200);
+  if(combined&&(!capsuleBody||!question))throw new Fault('Completa el contenido y la pregunta de la cápsula.');
   if(!["capsule","quiz","challenge","link"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
   if(kind==="quiz"){
    const options=(Array.isArray(s.options)?s.options:[]).map((x:unknown)=>clip(x,200));const correctIndex=Number(s.correctIndex),feedback=clip(s.feedback,500);
    if(options.length<2||options.length>5||options.some((x:string)=>!x)||new Set(options.map((x:string)=>x.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length||!feedback)throw new Fault("Cada pregunta requiere 2 a 5 opciones distintas, respuesta correcta y retroalimentación.");
-   return {kind,day,title,body,options,correctIndex,feedback};
+   return {kind,day,title,body,options,correctIndex,feedback,...(combined?{format:'capsuleQuiz',capsuleBody,question}:{})};
   }
   if(kind==="link"){
    let url:URL;try{url=new URL(clip(s.url,1600))}catch{throw new Fault("Agrega un enlace HTTPS válido.");}
@@ -51,7 +61,7 @@ function definition(v:any){
  });
  const passing=Number(v?.passing??70),certificate=v?.certificate===true;
  if(!title||!topic||!audienceIds.length||audienceIds.length>100||!steps.length||!Number.isInteger(passing)||passing<0||passing>100||steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Completa título, tema, audiencia y actividades en orden de día (inicia en el día 1).");
- return {title,topic,description,identityMode,audienceIds,sourceActionIds,sourceIdeaRefs,steps,certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+ return {title,topic,description,identityMode,audienceIds,sourceActionIds,sourceIdeaRefs,steps,resourceLinks,startsAt:startsAt?new Date(startsAt).toISOString():'',certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
 }
 const routeFields="id,token,definition,status,created_at,published_at,max_attempts,attempts";
 function view(r:any){return {...r,url:r.status==="published"?ORIGIN+"/ruta.html#"+r.token:""}}
@@ -72,6 +82,7 @@ Deno.serve(async req=>{
     const isLearning=(a:any)=>a?.designOrigin?.kind==="learning"||!!a?.learningDesign||String(a?.dimension||"").trim().toLowerCase()==="aprendizaje";
     const validRefs=new Set(learning.flatMap((r:any)=>(Array.isArray(r.topics)?r.topics:[]).map((t:any)=>JSON.stringify([String(r.id),String(t)]))));
     if(d.sourceActionIds.some((id:any)=>!actions.some((a:any)=>String(a.id)===id&&isLearning(a)))||d.sourceIdeaRefs.some((ref:any)=>!validRefs.has(ref)))throw new Fault("Revisa el vínculo con los temas vigentes del diseño de aprendizaje.");
+    if(d.resourceLinks.some((link:any)=>!actions.some((a:any)=>String(a.id)===link.actionId&&Array.isArray(a.contentStudioV1)&&a.contentStudioV1.some((r:any)=>String(r.id)===link.resourceId))))throw new Fault("El recurso de origen ya no está disponible. Selecciona un recurso vigente o conserva una copia independiente.");
     const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
     const data={definition:d,max_attempts:quota};
     if(b.routeId){
@@ -101,7 +112,8 @@ Deno.serve(async req=>{
    const r=rows[0],d=r.definition,account=d.identityMode==="account";
    if(account&&b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true});
    const u=account?await auth(req):null;
-   if(b.action==="info")return out({title:d.title,description:d.description,topic:d.topic,identityMode:d.identityMode,loginRequired:account,participant:u?.identifier||"",total:d.steps.length});
+   if(b.action==="info")return out({title:d.title,description:d.description,topic:d.topic,identityMode:d.identityMode,loginRequired:account,participant:u?.identifier||"",total:d.steps.length,startsAt:d.startsAt||''});
+   if(d.startsAt&&Date.parse(d.startsAt)>Date.now())throw new Fault('La ruta todavía no está habilitada.',409);
    if(b.consent!==true)throw new Fault("Debes aceptar el registro de la actividad.");
    const session=random(),state=await rpc("hlr_enroll",{p_token:b.token,p_hash:await hash(session),p_user:u?.id||null,p_participant:u?.identifier||clip(b.participant,120)});
    return out({session,state});

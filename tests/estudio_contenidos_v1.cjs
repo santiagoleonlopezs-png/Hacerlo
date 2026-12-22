@@ -16,5 +16,16 @@ assert.equal(x.actions[0].contentStudioV1.length,2);
 assert.throws(()=>ctx.csNormalize('quiz',{title:'q',questions:[{question:'x',options:['A','','B'],correctIndex:1,feedback:'x'}]}),/opciones/);
 assert.doesNotMatch(ctx.csHTML('guide',{title:'<script>',summary:'x',sections:[{heading:'<img>',body:'<script>alert(1)</script>'}]}),/<script>/);
 ctx.csDelete();assert.equal(x.actions[0].contentStudioV1.length,1);assert.equal(x.actions[1].contentStudioV1.length,1);
+// Instructional context is read from the learning design; the material is produced here.
+x.actions[0].learningDesign.instructionalDesignV1={objective:'Practicar escucha',steps:[{title:'Caso de escucha',activity:'Resolver una conversación',resources:'Ficha de caso',minutes:10}]};
+ctx.csPhase(1);assert.match(ctx.csStudio(x),/Diseño instruccional de origen/);assert.match(ctx.csStudio(x),/Practicar escucha/);assert.match(ctx.csStudio(x),/Ficha de caso/);
+ctx.csFromInstruction(0,'capsuleQuiz');let ds=ctx.csGet(x);assert.equal(ds.draft.title,'Caso de escucha');assert.equal(ds.draft.summary,'Practicar escucha');assert.match(ds.brief,/Ficha de caso/);assert.match(ctx.csStudio(x),/Pregunta de comprobación/);
+ds.draft.sections=[{heading:'Escucha',body:'Primero pregunta.',narration:''}];ds.draft.questions=[{question:'¿Qué haces?',options:['Pregunto','Interrumpo'],correctIndex:0,feedback:'Escucha primero.'}];
+ctx.csSave();const saved=x.actions[0].contentStudioV1.at(-1);assert.equal(saved.kind,'capsuleQuiz');assert.equal(saved.content.questions.length,1);assert.match(ctx.csStudio(x),/Comprueba lo aprendido/);
+ctx.csAnswer(0,0);assert.match(ctx.csStudio(x),/1\/1 correctas/);
+assert.match(ctx.csHTML('capsuleQuiz',saved.content),/Primero pregunta.*¿Qué haces\?/s);
+assert.throws(()=>ctx.csNormalize('capsuleQuiz',{title:'x',sections:[{heading:'a',body:'b'}],questions:[]}),/pregunta/);
+assert.equal(x.actions[0].learningDesign.instructionalDesignV1.steps[0].activity,'Resolver una conversación');
+
 x={id:'y',actions:[{id:'a',name:'Otra iniciativa'}]};assert.match(ctx.csStudio(x),/No hay recursos guardados/);assert.doesNotMatch(ctx.csStudio(x),/cs-resource /);
 console.log('Estudio de contenidos: tres capacidades, guardado, copia independiente, evaluación local, aislamiento y exportación HTML segura OK.');
