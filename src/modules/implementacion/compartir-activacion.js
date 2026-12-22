@@ -1,5 +1,5 @@
 /* Compartir manualmente desde cualquier capacidad del Centro de Activación.
- * No publica recursos privados, no usa APIs de envío ni registra entregas. */
+ * No publica recursos privados. La API de WhatsApp está limitada a la prueba autorizada. */
 const AC_SHARE_CHANNELS={
  whatsapp:{label:'WhatsApp',home:'https://wa.me/'},
  teams:{label:'Microsoft Teams',home:'https://teams.microsoft.com/'},
@@ -28,6 +28,14 @@ function acShareTarget(channel,title,body,phone=''){
  return {url,copy:false};
 }
 function acShareScope(){return [typeof cloudUserId==='undefined'?'':cloudUserId,typeof cloudOrgId==='undefined'?'':cloudOrgId,typeof current==='function'?current():null];}
+async function acWhatsAppTestRequest(initiativeId,to,message){
+ if(typeof cloudReady==='undefined'||!cloudReady||!initiativeId)throw Error('Sincroniza la iniciativa e inicia sesión antes de probar.');
+ const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión de nuevo.');
+ const r=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-whatsapp-test',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'send',initiativeId,to,message,consent:true})});
+ const v=await r.json().catch(()=>null);
+ if(!r.ok||!v?.accepted)throw Error(v?.error||'No se pudo confirmar el envío de prueba. Revisa tu WhatsApp antes de reintentar.');
+ return v;
+}
 function acShareOpen({title='',body='',file=null,note='',mode=''}={}){
  const video=mode==='video';if(video&&(!file?.size||!/^video\//.test(file.type)))return alert('Primero genera un archivo de video válido.');
  if(!String(title).trim()&&!String(body).trim()&&!file)return alert('Completa primero el contenido que quieres compartir.');
@@ -40,7 +48,8 @@ function acShareOpen({title='',body='',file=null,note='',mode=''}={}){
  '<label>Celular para WhatsApp (opcional)<input type="tel" inputmode="tel" data-phone autocomplete="off" maxlength="25" placeholder="Ej. 300 000 0000 o +57…"><small class="ac-share-note">Colombia: 10 dígitos. Otro país: incluye + y código internacional. El número no se guarda.</small></label>'+
  '<p data-file-note class="ac-share-note"></p><label class="ac-share-consent"><input type="checkbox" data-consent> Confirmo que puedo compartir este contenido con los destinatarios elegidos.</label>'+
  (video?extras+'<p class="ac-share-note">Si eliges un canal web, se descargará el video para que lo adjuntes en la conversación o el correo. No se envía solo al abrir el canal.</p>'+channels:channels+extras)+
- '<p class="ac-share-note">Elige los destinatarios y confirma el envío en la aplicación. HACERLO no lo envía ni verifica la entrega.</p><p data-status role="status" aria-live="polite" class="ac-share-status"></p>';
+ (!file?'<details><summary>WhatsApp Business API · prueba</summary><p class="ac-share-note">Envía este texto o enlace al celular de prueba verificado en Meta. Responde primero al mensaje de Meta para abrir la conversación. No envía archivos ni mensajes programados.</p><button class="secondary" type="button" data-wa-test>Enviar mensaje de prueba desde HACERLO</button></details>':'')+
+ '<p class="ac-share-note">En los canales manuales debes confirmar el envío en la aplicación. La prueba por API requiere credenciales privadas y no confirma la entrega.</p><p data-status role="status" aria-live="polite" class="ac-share-status"></p>';
  document.body.append(dialog);
  const find=s=>dialog.querySelector(s),t=find('[data-title]'),b=find('[data-body]'),status=find('[data-status]'),consent=find('[data-consent]'),phone=find('[data-phone]');
  t.value=String(title);b.value=String(body);
@@ -72,6 +81,18 @@ function acShareOpen({title='',body='',file=null,note='',mode=''}={}){
   const copied=pending?await pending:false;
   tell(dest.copy?(copied?'Texto copiado. Pégalo en '+AC_SHARE_CHANNELS[btn.dataset.channel].label+' y elige destinatarios.':'Copia manualmente el texto y pégalo en el canal abierto.'):'Revisa el mensaje y confirma el envío en el canal elegido.');
  });
+ const waTest=find('[data-wa-test]');
+ if(waTest)waTest.onclick=async()=>{
+  if(!check()||waTest.disabled)return;
+  const number=acSharePhone(phone.value),message=acShareMessage(t.value,b.value),initiativeId=scope[2]?._cloudId;
+  if(!number){tell('Ingresa el celular verificado como destinatario de prueba en Meta.');phone.focus();return;}
+  if(!message||[...message].length>3500){tell('Escribe un mensaje de hasta 3500 caracteres.');return;}
+  if(!confirm('¿Enviar este texto o enlace al número de prueba +'+number+'? No se realizarán envíos masivos ni programados.'))return;
+  waTest.disabled=true;tell('Enviando prueba a Meta…');
+  try{await acWhatsAppTestRequest(initiativeId,number,message);tell('Meta aceptó el envío de prueba. Comprueba la recepción en tu WhatsApp.');}
+  catch(e){tell(e?.message||'No se pudo confirmar el envío. Comprueba tu WhatsApp antes de volver a intentar.');}
+  finally{waTest.disabled=false;}
+ };
  const native=find('[data-native]'),download=find('[data-download]');
  if(file){
   download.hidden=false;download.onclick=()=>{if(!check())return;try{downloadFile();tell('Descarga iniciada. Adjunta el archivo en el canal elegido.');}catch(_){tell('No se pudo iniciar la descarga. Intenta nuevamente.');}};
@@ -84,7 +105,7 @@ function acShareOpen({title='',body='',file=null,note='',mode=''}={}){
 /* Catálogo informativo: ninguna capacidad de esta lista crea conexiones o gastos por sí sola. */
 function acIntegrationsHTML(){
  const options=[
-  ['WhatsApp Business API','Envíos automáticos de texto y multimedia','Compartir manual disponible'],
+  ['WhatsApp Business API','Prueba de texto y enlaces desde Compartir; envíos automáticos aún no habilitados','Modo de prueba · requiere credenciales'],
   ['Microsoft Graph','Teams y Outlook: distribución autorizada','Compartir manual disponible'],
   ['Gmail API','Envío de correo desde cuentas autorizadas','Compartir manual disponible'],
   ['HeyGen u otro proveedor de avatares','Generación de video mediante API','Por integrar'],
@@ -93,5 +114,5 @@ function acIntegrationsHTML(){
  return '<details class="cac-technical ac-integrations" ontoggle="cacFoldToggle(this)"><summary><span class="cac-fold-mark" aria-hidden="true">◇</span><span class="cac-fold-copy"><strong>Integraciones</strong><small>Canales, voz y video</small></span><span class="cac-fold-chevron" aria-hidden="true">⌄</span></summary><div class="cac-technical-content ac-integration-content">'+
  '<p>Las conexiones automáticas son opcionales. Cada organización podrá autorizar su proveedor y definir límites de consumo cuando estén habilitadas.</p>'+
  options.map(([name,desc,status])=>'<div class="ac-integration-row"><div><strong>'+name+'</strong><small>'+desc+'</small></div><span>'+status+'</span></div>').join('')+
- '<p class="ac-share-note">Las APIs de esta lista aún no están conectadas. La activación requerirá configuración segura, autorización y revisión de costos.</p></div></details>';
+ '<p class="ac-share-note">Las APIs de producción aún no están conectadas. WhatsApp tiene una prueba restringida a un destinatario autorizado; las demás integraciones requieren configuración segura, autorización y revisión de costos.</p></div></details>';
 }

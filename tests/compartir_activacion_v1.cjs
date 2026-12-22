@@ -22,7 +22,9 @@ assert.equal(ctx.acSharePhone('300'),null);
 assert.equal(ctx.acSharePhone('https://evil.com/3'),null);
 assert.equal(ctx.acShareTarget('whatsapp',title,body,'nope'),null);
 assert.equal(ctx.acShareTarget('whatsapp',title,'á'.repeat(5000),'3001234567').url,'https://wa.me/573001234567');
-assert.match(ctx.acIntegrationsHTML(),/aún no están conectadas/);
+assert.match(ctx.acIntegrationsHTML(),/Modo de prueba/);
+assert.match(ctx.acIntegrationsHTML(),/producción aún no están conectadas/);
+assert.match(read('src/modules/implementacion/compartir-activacion.js'),/hacerlo-whatsapp-test/);
 const base='src/modules/implementacion/';
 for(const [path,handler] of [['centro-activacion.js','cacShareDraft'],['movilizacion-estudio.js','mobShareForm'],['estudio-contenidos.js','csShareResource'],['practica-enlaces.js','hlaLinksShare']]){
  const code=read(base+path);assert.match(code,new RegExp('onclick="'+handler+'\\('));assert.match(code,/acShareOpen\(/);
