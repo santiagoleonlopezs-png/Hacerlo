@@ -32,6 +32,8 @@ function definition(v:any){
  const title=clip(v?.title,150),topic=clip(v?.topic,400),description=clip(v?.description,700);
  const identityMode=["account","name","code"].includes(v?.identityMode)?v.identityMode:"code";
  const audienceIds=Array.isArray(v?.audienceIds)?[...new Set(v.audienceIds.map((x:any)=>clip(x,100)).filter(Boolean))]:[];
+ const sourceActionIds=Array.isArray(v?.sourceActionIds)?[...new Set(v.sourceActionIds.map((x:any)=>clip(x,100)).filter(Boolean))].slice(0,100):[];
+ const sourceIdeaRefs=Array.isArray(v?.sourceIdeaRefs)?[...new Set(v.sourceIdeaRefs.map((x:any)=>clip(x,500)).filter(Boolean))].slice(0,100):[];
  const steps=(Array.isArray(v?.steps)?v.steps:[]).slice(0,25).map((s:any)=>{
   const kind=s?.kind,day=Number(s?.day),title=clip(s?.title,150),body=clip(s?.body,2200);
   if(!["capsule","quiz","challenge","link"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
@@ -49,7 +51,7 @@ function definition(v:any){
  });
  const passing=Number(v?.passing??70),certificate=v?.certificate===true;
  if(!title||!topic||!audienceIds.length||audienceIds.length>100||!steps.length||!Number.isInteger(passing)||passing<0||passing>100||steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Completa título, tema, audiencia y actividades en orden de día (inicia en el día 1).");
- return {title,topic,description,identityMode,audienceIds,steps,certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+ return {title,topic,description,identityMode,audienceIds,sourceActionIds,sourceIdeaRefs,steps,certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
 }
 const routeFields="id,token,definition,status,created_at,published_at,max_attempts,attempts";
 function view(r:any){return {...r,url:r.status==="published"?ORIGIN+"/ruta.html#"+r.token:""}}
@@ -65,6 +67,11 @@ Deno.serve(async req=>{
    if(b.action==="save"){
     const d=definition(b.definition),a=Array.isArray(i.app_state?.audiences)?i.app_state.audiences:[];
     if(!(d.audienceIds.length===1&&d.audienceIds[0]==="__transversal__")&&d.audienceIds.some((id:unknown)=>!a.some((x:any)=>String(x.id)===id)))throw new Fault("Revisa las audiencias vigentes de la iniciativa.");
+    const actions=Array.isArray(i.app_state?.actions)?i.app_state.actions:[];
+    const learning=Array.isArray(i.app_state?.learningDesignV1)?i.app_state.learningDesignV1:[];
+    const isLearning=(a:any)=>a?.designOrigin?.kind==="learning"||!!a?.learningDesign||String(a?.dimension||"").trim().toLowerCase()==="aprendizaje";
+    const validRefs=new Set(learning.flatMap((r:any)=>(Array.isArray(r.topics)?r.topics:[]).map((t:any)=>JSON.stringify([String(r.id),String(t)]))));
+    if(d.sourceActionIds.some((id:any)=>!actions.some((a:any)=>String(a.id)===id&&isLearning(a)))||d.sourceIdeaRefs.some((ref:any)=>!validRefs.has(ref)))throw new Fault("Revisa el vínculo con los temas vigentes del diseño de aprendizaje.");
     const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
     const data={definition:d,max_attempts:quota};
     if(b.routeId){

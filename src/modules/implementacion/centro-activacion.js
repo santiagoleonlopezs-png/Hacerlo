@@ -79,6 +79,7 @@ function cacKeepVisibleDraft(){
 }
 function cacPrepareNavigation(target){
  if(typeof page==='undefined')return true;
+ if(page==='Centro de activación'&&typeof csUI!=='undefined'&&csUI?.routesOpen&&typeof lrCanLeave==='function'){if(!lrCanLeave())return false;lrResetEditor(lrGet(current()));}
  if(page==='Centro de activación'&&cacEditorOpen&&!cacKeepVisibleDraft())return false;
  if(page==='Centro de activación'&&target!=='Centro de activación'&&typeof csLeave==='function'&&typeof csActive!=='undefined'&&csActive)csLeave();
  if(target==='Centro de activación'){cacEditorOpen=false;cacStepId=null;}
@@ -777,7 +778,7 @@ function renderCentroActivacion(x){
    '<div class="cac-empty-copy"><span class="cac-eyebrow">EMPIEZA POR UNA INTERVENCIÓN</span>'+
    '<h3>Activa un comportamiento desde una acción existente</h3>'+
    '<p>Primero define una intervención; después podrás comunicar, reconocer o reforzar sin configurar un recorrido obligatorio.</p></div>'+
-   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver plan de cambio ↗</button>'+(typeof csSwitch==='function'?'<button class="secondary" type="button" onclick="csSwitch(true)">Aprendizaje ↗</button>':'')+'</section>';
+   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver plan de cambio ↗</button>'+(typeof csSwitch==='function'?'<button class="secondary" type="button" onclick="csSwitch(true)">Aprendizaje ↗</button>':'')+(typeof lrEnter==='function'?'<button class="secondary" type="button" onclick="lrEnter(\'center\')">Rutas de aprendizaje ↗</button>':'')+'</section>';
  }else{
   const action=row.action,allSteps=cacSteps(action),drafts=allSteps.filter(s=>s.status==='draft').length;
   const sent=allSteps.filter(s=>['sent','partial','scheduled'].includes(s.status)).length;

@@ -61,18 +61,19 @@ function csResumeSimulation(x){
 function csLeave(){if(csUI){csUI.sharedExport=null;csUI.routesOpen=false;}if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
-function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span>'+(typeof lrOpen==='function'&&!csUI?.simulationOpen?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje</button>':'')+'</div>':'';}
+function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button>'+(typeof lrOpen==='function'&&!csUI?.simulationOpen?'<button type="button" class="secondary cs-small '+(!csUI?.routesOpen?'lr-nav-active':'')+'" onclick="lrCloseToStudio()">Estudio de contenidos</button><button type="button" class="secondary cs-small '+(csUI?.routesOpen?'lr-nav-active':'')+'" onclick="lrOpen()">Rutas de aprendizaje</button>':'<span>Aprendizaje · Estudio de contenidos</span>')+'</div>':'';}
 function csLaunchActions(row){
  const items=[
   {label:'Comunicaciones',icon:'✉',desc:typeof cacIsDesigned==='function'&&cacIsDesigned(row.action)?'Abrir comunicado diseñado':'Crear y activar mensajes',handler:"cacStartDirect('comunicacion')",cls:'cs-comm'},
   {label:'Reconocimiento',icon:'✧',desc:'Reconocer prácticas y avances',handler:"cacStartDirect('reconocimiento')",cls:'cs-recognition'},
   {label:'Aprendizaje',icon:'▤',desc:csResources(row.action).length?csResources(row.action).length+' recursos · Estudio de contenidos':'Estudio de contenidos y práctica',handler:'csOpen('+row.index+')',cls:'cs-learning'}
  ];
- return '<div class="cs-launch-grid">'+items.map(r=>'<button type="button" class="cs-launch-card '+r.cls+'" onclick="'+r.handler+'"><span class="cs-launch-icon" aria-hidden="true">'+r.icon+'</span><span class="cs-launch-main"><strong>'+r.label+'</strong><small>'+r.desc+'</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span></button>').join('')+'</div>';
+ if(typeof lrEnter==='function')items.push({label:'Rutas de aprendizaje',icon:'↗',desc:'Recorridos por tema y seguimiento',handler:"lrEnter('center')",cls:'cs-routes'});
+ return '<div class="cs-launch-grid'+(items.length===4?' cs-launch-grid-routes':'')+'">'+items.map(r=>'<button type="button" class="cs-launch-card '+r.cls+'" onclick="'+r.handler+'"><span class="cs-launch-icon" aria-hidden="true">'+r.icon+'</span><span class="cs-launch-main"><strong>'+r.label+'</strong><small>'+r.desc+'</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span></button>').join('')+'</div>';
 }
 
 function csSwitch(on){
- if(!on){const row=csRow(current());if(row&&typeof cacActionIndex!=='undefined')cacActionIndex=row.index;csLeave();render();return;}
+ if(!on){if(csUI?.routesOpen&&typeof lrCanLeave==='function'){if(!lrCanLeave())return;lrResetEditor(lrGet(current()));}const row=csRow(current());if(row&&typeof cacActionIndex!=='undefined')cacActionIndex=row.index;csLeave();render();return;}
  if(typeof cacKeepVisibleDraft==='function'&&!cacKeepVisibleDraft())return;
  if(typeof cacEditorOpen!=='undefined')cacEditorOpen=false;
  csActive=true;csGet(current());render();
