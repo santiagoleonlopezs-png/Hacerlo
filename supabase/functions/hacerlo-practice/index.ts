@@ -20,7 +20,14 @@ async function json(path:string,body:unknown=undefined,h:Record<string,string>=s
 }
 const rpc=(name:string,data:unknown)=>json("/rest/v1/rpc/"+name,data);
 const linkFields="id,initiative_id,token,topic,audience_ids,behavior_ids,mode,identity_mode,created_at,expires_at,active,max_attempts,attempts,scenario";
-const publicLink=(l:any)=>({id:l.id,topic:l.topic,audienceIds:l.audience_ids,behaviorIds:l.behavior_ids,mode:l.mode,identityMode:l.identity_mode,title:l.scenario?.title||"",role:l.scenario?.role||"",expiresAt:l.expires_at,active:l.active,attempts:l.attempts,maxAttempts:l.max_attempts,url:origin+"/practicar.html#"+l.token});
+const publicLink=(l:any)=>({id:l.id,topic:l.topic,audienceIds:l.audience_ids,behaviorIds:l.behavior_ids,mode:l.mode,identityMode:l.identity_mode,loginRequired:l.identity_mode==="account",title:l.scenario?.title||"",role:l.scenario?.role||"",expiresAt:l.expires_at,active:l.active,attempts:l.attempts,maxAttempts:l.max_attempts,url:origin+"/practicar.html#"+l.token});
+async function participantUser(req:Request){
+ const jwt=req.headers.get("authorization")||"",api=req.headers.get("apikey")||"";
+ if(!jwt.startsWith("Bearer ")||!api)throw new Fault("Inicia sesión con tu cuenta de HACERLO.",401);
+ const user=await json("/auth/v1/user",undefined,{Authorization:jwt,apikey:api,"Content-Type":"application/json"});
+ if(!uuid.test(user?.id||"")||user.is_anonymous===true)throw new Fault("Inicia sesión con una cuenta de HACERLO.",401);
+ return {id:user.id,identifier:clip(user.email||user.phone||user.id,120)};
+}
 async function admin(req:Request,b:any){
  if(!uuid.test(b.initiativeId||""))throw new Fault("Iniciativa inválida.");
  const jwt=req.headers.get("authorization")||"",api=req.headers.get("apikey")||"";
@@ -33,7 +40,7 @@ async function admin(req:Request,b:any){
  return rows[0];
 }
 async function workerReady(){
- try{const r=await fetch(ENGINE+"/api/health",{signal:AbortSignal.timeout(20000)});const h=await r.json();return r.ok&&h.public_practice==="ticket-v1"&&h.ai!=="not-configured"}catch{return false}
+ try{const r=await fetch(ENGINE+"/api/health",{signal:AbortSignal.timeout(65000)});const h=await r.json();return r.ok&&h.public_practice==="ticket-v1"&&h.ai!=="not-configured"}catch{return false}
 }
 function scenario(v:any){
  const sc={title:clip(v?.title,120),role:clip(v?.role,120),situation:clip(v?.situation,900),opening:clip(v?.opening,600),criteria:Array.isArray(v?.criteria)?[...new Set(v.criteria.map((c:unknown)=>clip(c,200)).filter(Boolean))].slice(0,5):[],techniques:Array.isArray(v?.techniques)?v.techniques.filter((k:unknown)=>["practice","feedback","demonstration","planning","problem_solving","prompts"].includes(String(k))).slice(0,3):[]};
@@ -54,7 +61,7 @@ Deno.serve(async req=>{
     if(!await workerReady())throw new Fault("El motor de prácticas externas aún no está disponible.",503);
     const selection=(values:unknown,rows:any)=>{const ids=Array.isArray(values)?[...new Set(values.map(String))]:[];const available=new Set((Array.isArray(rows)?rows:[]).map((r:any)=>String(r.id)));if(!ids.length||ids.length>500||!(ids.length===1&&ids[0]==="__transversal__")&&ids.some(id=>!available.has(id)))throw new Fault("Revisa las audiencias y comportamientos de la iniciativa.");return ids;};
     const audienceIds=selection(b.audienceIds,initiative.app_state?.audiences),behaviorIds=selection(b.behaviorIds,initiative.app_state?.behaviors);
-    const sc=scenario(b.scenario),mode=b.mode==="voice"?"voice":"chat",identity=["anonymous","code","name"].includes(b.identityMode)?b.identityMode:"anonymous";
+    const sc=scenario(b.scenario),mode=b.mode==="voice"?"voice":"chat",identity=b.loginRequired===true?"account":(["code","name"].includes(b.identityMode)?b.identityMode:"code");
     const quota=Number(b.maxAttempts||25);if(!Number.isInteger(quota)||quota<1||quota>50)throw new Fault("Límite entre 1 y 50 prácticas.");
     const existing=await json("/rest/v1/hla_links?initiative_id=eq."+b.initiativeId+"&active=eq.true&expires_at=gt."+encodeURIComponent(new Date().toISOString())+"&select=id&limit=10");
     if(existing.length>=10)throw new Fault("Cierra alguno de los 10 enlaces activos antes de crear otro.",409);
@@ -67,7 +74,7 @@ Deno.serve(async req=>{
     await rpc("hla_close",{p_link:b.linkId});return out({ok:true});
    }
    const ids=links.map((l:any)=>l.id);
-   const attempts=ids.length?await json("/rest/v1/hla_attempts?link_id=in.("+ids.join(",")+")&select=id,link_id,participant,started_at,finished_at,status,responses,evaluation&order=started_at.desc&limit=1000"):[];
+   const attempts=ids.length?await json("/rest/v1/hla_attempts?link_id=in.("+ids.join(",")+")&select=id,link_id,participant,participant_user_id,started_at,finished_at,status,responses,answers,evaluation&order=started_at.desc&limit=1000"):[];
    return out({links:links.map(publicLink),attempts});
   }
   if(b.action==="info"||b.action==="start"){
@@ -75,11 +82,17 @@ Deno.serve(async req=>{
    const rows=await json("/rest/v1/hla_links?token=eq."+b.token+"&select="+linkFields);
    const l=rows?.[0];
    if(!l||!l.active||Date.parse(l.expires_at)<=Date.now()||l.attempts>=l.max_attempts)throw new Fault("Este enlace ya no está disponible.",410);
-   if(b.action==="info")return out({title:l.scenario.title,role:l.scenario.role,situation:l.scenario.situation,mode:l.mode,identityMode:l.identity_mode});
+   const loginRequired=l.identity_mode==="account";
+   let user=null;
+   if(loginRequired){
+    if(b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true});
+    user=await participantUser(req);
+   }
+   if(b.action==="info")return out({title:l.scenario.title,role:l.scenario.role,situation:l.scenario.situation,mode:l.mode,identityMode:l.identity_mode,loginRequired,participant:user?.identifier||""});
    if(b.consent!==true)throw new Fault("Debes aceptar las condiciones de la práctica.");
    if(!await workerReady())throw new Fault("El motor de IA no está disponible. Intenta más tarde.",503);
    await rpc("hla_cleanup",{});
-   const session=random(),start=await rpc("hla_start",{p_token:b.token,p_hash:await hash(session),p_participant:clip(b.participant,120)});
+   const session=random(),start=await rpc("hla_start",{p_token:b.token,p_hash:await hash(session),p_participant:user?.identifier||clip(b.participant,120),p_user_id:user?.id||null});
    return out({...start,session});
   }
   if(b.action==="turn"||b.action==="evaluate"){
@@ -87,7 +100,11 @@ Deno.serve(async req=>{
    const api=req.headers.get("apikey")||"";
    if(!api)throw new Fault("No se pudo verificar el acceso.",401);
    const ticket=random(),ticketHash=await hash(ticket),sessionHash=await hash(b.session);
-   const claim=await rpc("hla_claim",{p_hash:sessionHash,p_operation:b.action,p_text:clip(b.text,1200),p_count:b.count,p_request:b.requestId,p_ticket_hash:ticketHash});
+   const rows=await json("/rest/v1/hla_attempts?session_hash=eq."+sessionHash+"&select=participant_user_id");
+   if(rows?.length!==1)throw new Fault("Sesión inválida.",401);
+   let userId=null;
+   if(rows[0].participant_user_id){const user=await participantUser(req);userId=user.id;if(userId!==rows[0].participant_user_id)throw new Fault("Esta práctica pertenece a otra cuenta.",403);}
+   const claim=await rpc("hla_claim",{p_hash:sessionHash,p_operation:b.action,p_text:clip(b.text,1200),p_count:b.count,p_request:b.requestId,p_ticket_hash:ticketHash,p_user_id:userId});
    if(claim.cached)return out(claim.cached);
    try{
     const r=await fetch(ENGINE+"/api/ai/public-practice",{method:"POST",headers:{"Content-Type":"application/json","X-Supabase-Apikey":api},body:JSON.stringify({ticket}),signal:AbortSignal.timeout(90000)});

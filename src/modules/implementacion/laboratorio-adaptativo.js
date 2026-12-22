@@ -12,7 +12,7 @@ function labAdaptiveStopAudio(){
 function labAdaptiveClear(){labAdaptiveStopAudio();labAdaptiveState=null;}
 function labAdaptiveGet(x){
  const key=labAdaptiveKey(x);
- if(labAdaptiveState?.key!==key){labAdaptiveStopAudio();labAdaptiveState={key,mode:'design',behavior:'',audienceIds:[],audOpen:false,training:'learning',topic:'',difficulty:'media',scenario:null,history:[],notice:'',busy:false,voice:false,responseMode:'chat',audioState:'idle',consent:false,evaluation:null,savedIndex:-1};}
+ if(labAdaptiveState?.key!==key){labAdaptiveStopAudio();labAdaptiveState={key,mode:'design',behavior:'',audienceIds:[],audOpen:false,training:'learning',topic:'',difficulty:'media',scenario:null,history:[],notice:'',busy:false,voice:false,responseMode:'chat',loginRequired:false,identityMode:'code',audioState:'idle',consent:false,evaluation:null,savedIndex:-1};}
  return labAdaptiveState;
 }
 const labAdaptiveList=v=>Array.isArray(v)?v:[];
@@ -104,6 +104,12 @@ function labAdaptiveHangup(){
  if(s.history.some(m=>m.role==='participant'))labAdaptiveEvaluate();else labAdaptiveBack();
 }
 function labAdaptiveSetResponseMode(input){const s=labAdaptiveGet(current());if(s.busy)return;s.responseMode=input.value==='voice'?'voice':'chat';const btn=document.getElementById('hla-preview-start');if(btn)btn.textContent=s.responseMode==='voice'?'Iniciar llamada de práctica':'Practicar por chat';}
+function labAdaptiveSetAccess(input){
+ const s=labAdaptiveGet(current());if(s.busy)return;s.loginRequired=input.value==='login';
+ const identity=document.getElementById('hla-guest-identity');if(identity){identity.hidden=s.loginRequired;const select=identity.querySelector('select');if(select)select.disabled=s.loginRequired;}
+ if(typeof hlaLinksRefresh==='function')hlaLinksRefresh(current());
+}
+function labAdaptiveSetIdentity(input){const s=labAdaptiveGet(current());if(s.busy)return;s.identityMode=input.value==='name'?'name':'code';if(typeof hlaLinksRefresh==='function')hlaLinksRefresh(current());}
 function renderAdaptiveLabPanel(x,embedded=false){
  const title='Simulación con IA';
  if(!x)return '<section class="panel hla"><h2>'+title+'</h2><p>Selecciona una iniciativa para diseñar una práctica.</p></section>';
@@ -132,7 +138,9 @@ function renderAdaptiveLabPanel(x,embedded=false){
    <label>Criterios observables (2 a 5, uno por línea)<textarea id="hla-criteria" rows="4" maxlength="1010" ${disabled}>${safe(sc.criteria.join('\n'))}</textarea></label>
    <p class="hla-muted">Verifica que los criterios reflejen el conocimiento correcto y la práctica esperada. Técnicas sugeridas: ${safe(sc.techniques.map(k=>labAdaptiveTechniques[k]).filter(Boolean).join(' · ')||'Ensayo conductual')}</p>
    <label>Modalidad de respuesta<select id="hla-response-mode" onchange="labAdaptiveSetResponseMode(this)" ${disabled}><option value="chat" ${s.responseMode!=='voice'?'selected':''}>Chat</option><option value="voice" ${s.responseMode==='voice'?'selected':''}>Llamada por voz</option></select></label>
-   <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button>${embedded?'<button type="button" class="secondary" onclick="labAdaptiveShareScenario()" '+disabled+'>Compartir</button>':''}<button id="hla-preview-start" type="button" onclick="labAdaptiveStart(labAdaptiveGet(current()).responseMode==='voice')" ${disabled}>${s.responseMode==='voice'?'Iniciar llamada de práctica':'Practicar por chat'}</button></div></div>`;
+   <label>Acceso al enlace<select id="hla-access" onchange="labAdaptiveSetAccess(this)" ${disabled}><option value="open" ${s.loginRequired?'':'selected'}>Sin iniciar sesión</option><option value="login" ${s.loginRequired?'selected':''}>Requiere iniciar sesión</option></select></label>
+   <div id="hla-guest-identity" ${s.loginRequired?'hidden':''}><label>Identificación obligatoria del participante<select id="hla-identity" onchange="labAdaptiveSetIdentity(this)" ${s.loginRequired||s.busy?'disabled':''}><option value="code" ${s.identityMode!=='name'?'selected':''}>Código del participante</option><option value="name" ${s.identityMode==='name'?'selected':''}>Nombre del participante</option></select></label></div>
+   <div class="hla-buttons"><button type="button" class="secondary" onclick="labAdaptiveSave()" ${disabled}>Guardar simulación</button>${embedded?'<button type="button" class="secondary" onclick="hlaLinksOpen()" '+disabled+'>Compartir enlace</button>':''}<button id="hla-preview-start" type="button" onclick="labAdaptiveStart(labAdaptiveGet(current()).responseMode==='voice')" ${disabled}>${s.responseMode==='voice'?'Iniciar llamada de práctica':'Practicar por chat'}</button></div></div>`;
  }else if(s.mode==='practice'){
   const count=s.history.filter(m=>m.role==='participant').length,waiting=s.history.at(-1)?.role==='participant',max=count>=10;
   body=s.voice?'<div class="hla-head"><h3>'+safe(sc.title)+'</h3></div>'+labAdaptiveCallMarkup(s):`<div class="hla-head"><div><h3>${safe(sc.title)}</h3><p class="hla-muted">${count}/10 respuestas</p></div><button class="secondary" type="button" onclick="labAdaptiveBack()" ${disabled}>Salir de la práctica</button></div>
@@ -217,13 +225,13 @@ function labAdaptiveShareScenario(){
 }
 function labAdaptiveLoad(i){
  const x=current(),s=labAdaptiveGet(x),r=labAdaptiveSaved(x)[i];if(!r||s.busy)return;
- Object.assign(s,{behavior:labAdaptiveBehaviorIds(r)[0]||'',behaviorIds:labAdaptiveBehaviorIds(r),audienceIds:labAdaptiveNormalizeAudiences(r.audienceIds||[r.audience].filter(Boolean)),training:r.training||'behavior',topic:r.topic||'',responseMode:r.responseMode==='voice'?'voice':'chat',customTopic:false,audOpen:false,difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
+ Object.assign(s,{behavior:labAdaptiveBehaviorIds(r)[0]||'',behaviorIds:labAdaptiveBehaviorIds(r),audienceIds:labAdaptiveNormalizeAudiences(r.audienceIds||[r.audience].filter(Boolean)),training:r.training||'behavior',topic:r.topic||'',responseMode:r.responseMode==='voice'?'voice':'chat',loginRequired:r.loginRequired===true,identityMode:r.identityMode==='name'?'name':'code',customTopic:false,audOpen:false,difficulty:r.difficulty,scenario:JSON.parse(JSON.stringify(r.scenario)),savedIndex:i,notice:''});labAdaptiveRefresh(s)
 }
 async function labAdaptiveSave(){
  const x=current(),s=labAdaptiveGet(x);if(s.busy||!labAdaptiveCanGenerate(current(),s)||!labAdaptiveRead(s)){if(!s.busy&&!labAdaptiveCanGenerate(current(),s))alert('El contexto de esta simulación cambió. Crea una nueva con audiencias y comportamientos disponibles.');return;}
  const list=labAdaptiveSaved(x).slice();
  if(s.savedIndex<0&&list.length>=15){s.notice='Máximo 15 simulaciones guardadas por iniciativa.';labAdaptiveRefresh(s);return}
- const record={behavior:labAdaptiveBehaviorIds(s)[0],behaviorIds:labAdaptiveBehaviorIds(s),audienceIds:[...s.audienceIds],training:s.training,topic:s.topic.trim(),responseMode:s.responseMode==='voice'?'voice':'chat',difficulty:s.difficulty,scenario:JSON.parse(JSON.stringify(s.scenario))};
+ const record={behavior:labAdaptiveBehaviorIds(s)[0],behaviorIds:labAdaptiveBehaviorIds(s),audienceIds:[...s.audienceIds],training:s.training,topic:s.topic.trim(),responseMode:s.responseMode==='voice'?'voice':'chat',loginRequired:s.loginRequired===true,identityMode:s.identityMode==='name'?'name':'code',difficulty:s.difficulty,scenario:JSON.parse(JSON.stringify(s.scenario))};
  if(s.savedIndex>=0)list[s.savedIndex]=record;else{list.push(record);s.savedIndex=list.length-1}
  x.adaptiveLabV1=list;s.busy=true;s.notice='Guardando…';labAdaptiveRefresh(s);
  try{save();const res=await confirmCloudSave();s.notice=res?.ok?'Simulación guardada en la iniciativa.':'No se confirmó en el servidor. '+(res?.message||'')}
