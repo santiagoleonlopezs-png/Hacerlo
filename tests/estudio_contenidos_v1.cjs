@@ -3,8 +3,8 @@ let x={id:'x',actions:[{id:'a',name:'Taller',learningDesign:{topic:'Escucha'},be
 let n=0;
 const ctx={console,current:()=>x,save:()=>{},render:()=>{},confirm:()=>true,page:'Centro de activación',crypto:{randomUUID:()=>String(++n)},document:{querySelector:()=>null,getElementById:id=>({value:'1'})}};
 vm.createContext(ctx);for(const p of ['src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js'])vm.runInContext(fs.readFileSync(p,'utf8'),ctx);
-assert.match(ctx.csLaunchActions({action:x.actions[0],index:0}),/Comunicaciones.*Reconocimiento.*Aprendizaje/);
-ctx.csSwitch(true);ctx.csNew('guide');assert.match(ctx.csStudio(x),/Estudio de contenidos/);
+ctx.lrEnter=()=>{};ctx.lrOpen=()=>{};const launch=ctx.csLaunchActions({action:x.actions[0],index:0});assert.match(launch,/Comunicaciones.*Reconocimiento.*Aprendizaje/);assert.equal((launch.match(/class="cs-launch-card /g)||[]).length,3);assert.doesNotMatch(launch,/class="cs-launch-card cs-routes/);
+ctx.csSwitch(true);assert.match(ctx.csNavHTML(),/Estudio de contenidos.*Rutas de aprendizaje/);ctx.csNew('guide');assert.match(ctx.csStudio(x),/Estudio de contenidos/);
 vm.runInContext("csUI.draft={title:'Guía',summary:'Objetivo',sections:[{heading:'Caso',body:'Ensayo',narration:''}]};csUI.dirty=true",ctx);
 ctx.csSave();assert.equal(x.actions.length,2);assert.equal(x.actions[0].contentStudioV1.length,1);
 ctx.csReuse();assert.equal(x.actions[1].contentStudioV1.length,1);assert.notEqual(x.actions[1].contentStudioV1[0].id,x.actions[0].contentStudioV1[0].id);
