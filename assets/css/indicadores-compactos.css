@@ -1,0 +1,88 @@
+/* HACERLO • compact indicator board, scoped to Results / Indicators. */
+#app .indicator-board-main{container:indicatorBoard / inline-size;padding:18px 20px}
+#app .indicator-board-title-bar{align-items:center;gap:12px}
+#app .indicator-board-title-bar h2{font-size:18px;line-height:1.3;margin:0 0 4px;font-weight:650}
+#app .indicator-board-total{min-width:24px;height:24px;margin-left:4px;font-weight:600}
+#app .indicator-board-coverage{display:flex;align-items:center;flex-wrap:wrap;gap:7px 14px;font-size:12px;margin:0;color:#a1c0c8}
+#app .indicator-board-coverage b{color:#c5e5e4;font-weight:650;font-variant-numeric:tabular-nums}
+#app .indicator-board-filters{grid-template-columns:minmax(0,1fr) minmax(130px,175px);margin:15px 0 10px;gap:10px}
+#app .indicator-board-filters input,#app .indicator-board-filters select{min-height:36px;padding:8px 11px}
+#app .indicator-board-groups{--ib-columns:minmax(170px,2.6fr) repeat(3,minmax(65px,.75fr)) minmax(142px,1.4fr) 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#app .indicator-board-column-head,#app .indicator-board-card{display:grid;grid-template-columns:minmax(0,1fr) 72px;column-gap:10px;align-items:start;min-width:0}
+#app .indicator-board-column-head{padding:4px 12px 5px;color:#9eb9c2;font-size:11px;font-weight:600;align-items:center}
+#app .indicator-board-column-head>div,#app .indicator-board-detail>summary.indicator-board-row{display:grid;grid-template-columns:var(--ib-columns);gap:10px;align-items:center;min-width:0}
+#app .indicator-board-column-head>span{text-align:center}
+#app .indicator-board-group{--ib-accent:#80d9c8;padding:0;border:1px solid var(--hp-line-strong,#315a70);border-radius:11px;background:var(--hp-base,#0c2532);overflow:hidden}
+#app .indicator-board-group[data-category="Predictivos"]{--ib-accent:#8dc4f2}
+#app .indicator-board-group[data-category="Gestión"]{--ib-accent:#b8b4ee}
+#app .indicator-board-group[data-category="Otros"]{--ib-accent:#b2c1c7}
+#app .indicator-board-group-head{padding:7px 12px;gap:8px;background:rgba(160,217,218,.045);border-bottom:1px solid var(--hp-line-strong,#315a70);border-left:3px solid var(--ib-accent)}
+#app .indicator-board-group-icon{width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:var(--ib-accent);font-size:16px}
+#app .indicator-board-group-titles{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#app .indicator-board-group-titles strong{color:var(--ib-accent);font-size:13px;font-weight:650}
+#app .indicator-board-group-titles small{font-size:11px;color:#99b4bf}
+#app .indicator-board-group-count{font-size:10px;min-width:20px;height:20px;border-radius:6px;background:transparent}
+#app .indicator-board-group-cards{display:block}
+#app .indicator-board-card{padding:0 12px;border:0;border-radius:0;background:transparent;transition:background .15s ease}
+#app .indicator-board-card+.indicator-board-card{border-top:1px solid var(--hp-line,#294957)}
+#app .indicator-board-card:hover,#app .indicator-board-card:focus-within{background:rgba(96,204,190,.035)}
+#app .indicator-board-detail{min-width:0;margin:0}
+#app .indicator-board-detail>summary.indicator-board-row{min-height:54px;padding:9px 0;color:inherit;list-style:none;cursor:pointer;line-height:1.35}
+#app .indicator-board-detail>summary.indicator-board-row::-webkit-details-marker{display:none}
+#app .indicator-board-detail>summary.indicator-board-row::marker{content:""}
+#app .indicator-board-detail>summary.indicator-board-row:focus-visible{outline:2px solid #70e2d1;outline-offset:-2px;border-radius:6px}
+#app .indicator-board-detail>summary.indicator-board-row span{transform:none;transition:none}
+#app .indicator-board-detail[open]>summary.indicator-board-row .indicator-board-expand{transform:rotate(180deg)}
+#app .indicator-board-name{display:grid;gap:2px;min-width:0}
+#app .indicator-board-name strong{font-size:13px;font-weight:600;color:#e5f2f4;line-height:1.4;overflow-wrap:anywhere}
+#app .indicator-board-name small{font-size:10px;color:#99b4bf;line-height:1.3;overflow-wrap:anywhere}
+#app .indicator-board-metric{display:grid;gap:3px;min-width:0;color:#c4d9df;font-variant-numeric:tabular-nums}
+#app .indicator-board-metric strong{font-weight:600;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+#app .indicator-board-metric.indicator-board-current strong{color:#94e8d9;font-size:15px;font-weight:650}
+#app .indicator-board-direction{margin-left:4px;font-size:11px;color:#8cb6c0;white-space:nowrap}
+#app .indicator-board-progress-cell,#app .indicator-board-progress{display:grid;gap:4px;min-width:0}
+#app .indicator-board-progress{--ib-status:#9eb9c2;font-size:10px;color:var(--ib-status);font-variant-numeric:tabular-nums}
+#app .indicator-board-progress[data-state="met"]{--ib-status:#88e0c3}
+#app .indicator-board-progress[data-state="pending"]{--ib-status:#92c7ed}
+#app .indicator-board-progress[data-state="regression"]{--ib-status:#f3b680}
+#app .indicator-board-progress[data-state="unconfigured"]{--ib-status:#e9c682}
+#app .indicator-board-progress-line{display:flex;gap:5px;align-items:center;flex-wrap:wrap;line-height:1.35}
+#app .indicator-board-progress-line strong{margin-left:auto;font-size:11px;font-weight:650;white-space:nowrap}
+#app .indicator-board-status-dot{width:6px;height:6px;border-radius:50%;background:var(--ib-status);flex:none}
+#app .indicator-board-progress-track{height:4px;background:rgba(145,184,193,.18);border-radius:3px;overflow:hidden}
+#app .indicator-board-progress-track>span{display:block;height:100%;background:var(--ib-status);border-radius:3px}
+#app .indicator-board-expand{text-align:center;color:#97cbd0;font-size:16px;line-height:1}
+#app .indicator-board-card-actions{padding:10px 0 0;border:0;justify-content:center;align-items:center}
+#app .indicator-board-edit{padding:5px 10px;min-height:30px;font-size:11px;font-weight:500;background:transparent;width:auto}
+#app .indicator-board-detail-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px;border-top:1px solid var(--hp-line,#294957);padding:12px 0 14px;margin:0}
+#app .indicator-board-detail:not([open])>.indicator-board-detail-body{display:none}
+#app .indicator-board-detail-body p,#app .indicator-board-detail-body label{margin:0;align-content:start;line-height:1.45}
+#app .indicator-board-detail-body label input{width:100%;max-width:180px}
+#app .indicator-board-mobile-label,#app .indicator-board-sr-only{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#app .indicator-board-column-head[hidden],#app .indicator-board-card[hidden],#app .indicator-board-group[hidden]{display:none!important}
+@container indicatorBoard (max-width:760px){
+ #app .indicator-board-column-head{display:none}
+ #app .indicator-board-card{grid-template-columns:minmax(0,1fr) 63px;column-gap:6px}
+ #app .indicator-board-detail>summary.indicator-board-row{grid-template-columns:repeat(3,minmax(0,1fr)) 18px;gap:6px 10px;padding:10px 0}
+ #app .indicator-board-name{grid-column:1/4;grid-row:1;display:grid}
+ #app .indicator-board-expand{grid-column:4;grid-row:1}
+ #app .indicator-board-metric{grid-row:2}
+ #app .indicator-board-progress-cell{grid-column:1/5;grid-row:3;margin-top:2px}
+ #app .indicator-board-mobile-label{position:static!important;width:auto!important;height:auto!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important;color:#92b4be;font-size:10px;line-height:1.3}
+ #app .indicator-board-progress-cell>.indicator-board-mobile-label{display:none}
+ #app .indicator-board-progress-line{justify-content:flex-start}
+ #app .indicator-board-progress-line strong{margin-left:0}
+ #app .indicator-board-progress-track{max-width:160px}
+ #app .indicator-board-group-titles small{display:none}
+ #app .indicator-board-detail-body{grid-template-columns:1fr}
+ #app .indicator-board-card-actions{padding-top:10px}
+}
+@container indicatorBoard (max-width:420px){
+ #app .indicator-board-filters{grid-template-columns:minmax(0,1fr);gap:8px}
+ #app .indicator-board-group-head{padding:7px 9px}
+ #app .indicator-board-card{padding:0 9px}
+ #app .indicator-board-edit{padding:5px 7px}
+}
+@media(max-width:520px){#app .indicator-board-main{padding:12px!important}}
+@media(prefers-reduced-motion:reduce){#app .indicator-board-card{transition:none}}
+

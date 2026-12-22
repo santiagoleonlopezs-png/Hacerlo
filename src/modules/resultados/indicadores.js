@@ -45,29 +45,52 @@ function indicatorValidateMeasurement(d){
  return '';
 }
 
+/* Read-only dashboard projection. A blank value is not zero; progress follows the target direction. */
+function indicatorBoardNumber(value){
+ if(value===undefined||value===null||String(value).trim()===''||typeof value==='boolean')return null;
+ const n=Number(value);return Number.isFinite(n)?n:null;
+}
+function indicatorBoardMetric(value){
+ return indicatorBoardNumber(value)===null?'—':safe(String(value));
+}
+function indicatorBoardProgress(r){
+ const base=indicatorBoardNumber(r.baseline),target=indicatorBoardNumber(r.target),actual=indicatorBoardNumber(r.value);
+ if(actual===null)return {state:'missing',label:'Sin medición',percent:null};
+ if(base===null||target===null)return {state:'unconfigured',label:'Definir base o meta',percent:null};
+ if(base===target)return {state:actual===target?'met':'pending',label:actual===target?'Meta alcanzada':'Meta por alcanzar',percent:null};
+ const met=target>base?actual>=target:actual<=target;
+ const ratio=(actual-base)/(target-base)*100;
+ const percent=Number.isFinite(ratio)?Math.floor(ratio):null;
+ return {state:met?'met':ratio<0?'regression':'pending',label:met?'Meta alcanzada':ratio<0?'Retroceso':'En seguimiento',percent};
+}
+function indicatorBoardProgressHTML(r){
+ const p=indicatorBoardProgress(r),pct=p.percent,bar=pct===null?'':'<span class="indicator-board-progress-track" aria-hidden="true"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></span>';
+ return '<span class="indicator-board-progress" data-state="'+p.state+'" title="Avance calculado desde la línea base hacia la meta; no es una medición de adopción."><span class="indicator-board-progress-line"><span class="indicator-board-status-dot" aria-hidden="true"></span><span>'+p.label+'</span>'+(pct===null?'':'<strong>'+safe(String(pct))+'%</strong>')+'</span>'+bar+'</span>';
+}
 function indicatorBoardCard(x,r,i){
- const actual=r.value!==undefined&&r.value!==null&&String(r.value).trim()!=='';
- const category=indicatorGroupKey(r.type);
+ const category=indicatorGroupKey(r.type),name=r.name||'Sin nombre';
+ const unit=indicatorUnitLabel(r),base=indicatorBoardNumber(r.baseline),target=indicatorBoardNumber(r.target);
+ const direction=base!==null&&target!==null&&target!==base?'<span class="indicator-board-direction" title="'+(target>base?'Objetivo: aumentar':'Objetivo: disminuir')+'" aria-label="'+(target>base?'Aumentar':'Disminuir')+'">'+(target>base?'↗':'↘')+'</span>':'';
+ const metric=(label,value,cls='',extra='')=>'<span class="indicator-board-metric '+cls+'"><span class="indicator-board-mobile-label">'+label+'</span><strong>'+indicatorBoardMetric(value)+extra+'</strong></span>';
  return `<article class="indicator-board-card indicator-compact-card" data-name="${safe(String(r.name||'').toLocaleLowerCase('es'))}" data-type="${safe(category)}">
-  <h4 title="${safe(r.name||'Sin nombre')}">${safe(r.name||'Sin nombre')}</h4>
-  <div class="indicator-board-values">
-   <div><span>Línea base</span><strong>${safe(r.baseline??'—')}</strong></div>
-   <div><span>Meta</span><strong>${safe(r.target??'—')}</strong></div>
-   <div class="indicator-board-current"><span>Actual</span><strong>${actual?safe(r.value):'—'}</strong></div>
-  </div>
-  <div class="indicator-board-card-actions">
-   <details class="indicator-board-detail">
-    <summary>Detalles y actualización <span aria-hidden="true">⌄</span></summary>
-    <div class="indicator-board-detail-body">
-     <p><strong>Comportamientos asociados</strong><span>${safe(indicatorBehaviorLabel(x,r)||'General')}</span></p>
-     <p><strong>¿Cómo vamos a medirlo?</strong><span>${safe(r.measureType||'Sin definir')}</span></p>
-     <p><strong>Unidad de medición</strong><span>${safe(indicatorUnitLabel(r))}</span></p>
-     ${r.definition?`<p><strong>Definición / fórmula</strong><span>${safe(r.definition)}</span></p>`:''}
-     <label>Registrar valor actual<input type="number" step="any" value="${safe(r.value??'')}" onchange="updateIndicator(${i},this.value)" placeholder="Sin registro" aria-label="Valor actual de ${safe(r.name||'indicador')}"></label>
-    </div>
-   </details>
-   <button class="indicator-board-edit" type="button" onclick="editIndicator(${i})">Editar</button>
-  </div>
+  <details class="indicator-board-detail">
+   <summary class="indicator-board-row" title="Detalles y actualización">
+    <span class="indicator-board-name"><strong>${safe(name)}</strong>${unit!=='Sin definir'?'<small>'+safe(unit)+'</small>':''}</span>
+    ${metric('Línea base',r.baseline)}
+    ${metric('Meta',r.target,'',direction)}
+    ${metric('Actual',r.value,'indicator-board-current')}
+    <span class="indicator-board-progress-cell"><span class="indicator-board-mobile-label">Avance</span>${indicatorBoardProgressHTML(r)}</span>
+    <span class="indicator-board-expand" aria-hidden="true">⌄</span><span class="indicator-board-sr-only">Detalles y actualización</span>
+   </summary>
+   <div class="indicator-board-detail-body">
+    <p><strong>Comportamientos asociados</strong><span>${safe(indicatorBehaviorLabel(x,r)||'General')}</span></p>
+    <p><strong>¿Cómo vamos a medirlo?</strong><span>${safe(r.measureType||'Sin definir')}</span></p>
+    <p><strong>Unidad de medición</strong><span>${safe(unit)}</span></p>
+    ${r.definition?`<p><strong>Definición / fórmula</strong><span>${safe(r.definition)}</span></p>`:''}
+    <label>Registrar valor actual<input type="number" step="any" value="${safe(r.value??'')}" onchange="updateIndicator(${i},this.value)" placeholder="Sin registro" aria-label="Valor actual de ${safe(name)}"></label>
+   </div>
+  </details>
+  <div class="indicator-board-card-actions"><button class="indicator-board-edit" type="button" onclick="editIndicator(${i})" aria-label="Editar ${safe(name)}">Editar</button></div>
  </article>`;
 }
 
@@ -101,11 +124,12 @@ function renderIndicatorsEditor(x,head){
  const choices=['Gestión','Predictivos','Resultados'];
  if(editing&&v.type&&!choices.includes(v.type))choices.push(v.type);
  const types=[...new Set((x.indicators||[]).map(r=>indicatorGroupKey(r.type)))];
+ const stats=(x.indicators||[]).map(indicatorBoardProgress),measured=stats.filter(p=>p.state!=='missing').length,met=stats.filter(p=>p.state==='met').length;
  return head+`<div class="indicator-board-shell">
   <section class="panel indicator-board-main">
    <div class="indicator-board-title-bar">
     <div><h2>Indicadores registrados <span class="indicator-board-total">${x.indicators.length}</span></h2>
-    <p>Explora los indicadores por tipo y consulta su evolución.</p></div>
+    <p class="indicator-board-coverage"><span><b>${measured}</b> con medición</span><span><b>${met}</b> alcanzan la meta</span></p></div>
     <button class="${showEditor?'secondary':'primary'} indicator-board-create" type="button" onclick="indicatorCreateOpen=!indicatorCreateOpen;editingIndicatorIndex=null;render()">${showEditor?'Cerrar formulario':'+ Crear indicador'}</button>
    </div>
    ${showEditor?`<section class="indicator-board-editor" id="indicator-design-form">
@@ -132,7 +156,10 @@ function renderIndicatorsEditor(x,head){
     <label class="indicator-board-search">Buscar<input id="indicator-search" type="search" placeholder="Buscar por nombre..." oninput="filterIndicatorCards()" autocomplete="off"></label>
     <label class="indicator-board-type-filter">Tipo<select id="indicator-type-filter" onchange="filterIndicatorCards()"><option value="">Todos</option>${['Resultados','Predictivos','Gestión','Otros'].filter(t=>types.includes(t)).map(t=>`<option value="${safe(t)}">${safe(t)}</option>`).join('')}</select></label>
    </div>
-   <div id="indicator-cards" class="indicator-board-groups">${indicatorBoardGroups(x)}</div>
+   <div id="indicator-cards" class="indicator-board-groups">
+    <div class="indicator-board-column-head" aria-hidden="true"><div><span>Indicador</span><span>Línea base</span><span>Meta</span><span>Actual</span><span>Avance hacia meta</span><span></span></div><span>Acción</span></div>
+    ${indicatorBoardGroups(x)}
+   </div>
    <p id="indicator-filter-empty" class="indicator-board-no-results" hidden>No hay indicadores con esos filtros.</p>`:
    '<div class="indicator-board-empty">Todavía no hay indicadores. Crea el primero para comenzar a medir.</div>'}
   </section>
@@ -158,7 +185,12 @@ function filterIndicatorCards(){
    if(show){groupVisible++;visible++}
   });
   group.hidden=groupVisible===0;
+  const count=group.querySelector('.indicator-board-group-count');
+  if(count)count.textContent=String(groupVisible);
  });
  const empty=document.getElementById('indicator-filter-empty');
  if(empty)empty.hidden=visible!==0;
+ const header=document.querySelector('.indicator-board-column-head');
+ if(header)header.hidden=visible===0;
 }
+
