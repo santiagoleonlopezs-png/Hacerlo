@@ -1,0 +1,114 @@
+// Service-only tables, public capability links and verified account mode; no automatic channel sends.
+const BASE=Deno.env.get("SUPABASE_URL")!, KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, ORIGIN="https://app.hacerlofc.com";
+const headers={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Content-Type":"application/json","Cache-Control":"no-store"};
+const out=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers});
+const service={Authorization:"Bearer "+KEY,apikey:KEY,"Content-Type":"application/json"};
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i,secret=/^[a-f0-9]{64}$/;
+class Fault extends Error{status:number;constructor(m:string,s=400){super(m);this.status=s}}
+const clip=(v:unknown,n:number)=>typeof v==="string"?v.trim().slice(0,n):"";
+const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+const hash=async (v:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,"0")).join("");
+async function api(path:string,body?:unknown,h:Record<string,string>=service,method=body===undefined?"GET":"POST"){
+ const r=await fetch(BASE+path,{method,headers:h,...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(12000)});
+ const v=await r.json().catch(()=>null);
+ if(!r.ok)throw new Fault(v?.code==="P0001"?clip(v.message,250):"No se pudo consultar la ruta.",r.status===401?401:v?.code==="P0001"?409:503);
+ return v;
+}
+const rpc=(name:string,b:unknown)=>api("/rest/v1/rpc/"+name,b);
+async function auth(req:Request){
+ const Authorization=req.headers.get("authorization")||"",apikey=req.headers.get("apikey")||"";
+ if(!Authorization.startsWith("Bearer ")||!apikey)throw new Fault("Inicia sesión con tu cuenta HACERLO.",401);
+ const h={Authorization,apikey,"Content-Type":"application/json"},u=await api("/auth/v1/user",undefined,h);
+ if(!uuid.test(u?.id||"")||u.is_anonymous===true)throw new Fault("Cuenta no válida.",401);
+ return {id:u.id,identifier:clip(u.email||u.phone||u.id,120),h};
+}
+async function admin(req:Request,id:string){
+ if(!uuid.test(id||""))throw new Fault("Iniciativa no válida.");
+ const u=await auth(req);const r=await api("/rest/v1/initiatives?id=eq."+id+"&select=id,organization_id,app_state",undefined,u.h);
+ if(r?.length!==1||await api("/rest/v1/rpc/can_edit_org",{p_org:r[0].organization_id},u.h)!==true)throw new Fault("No tienes permiso para gestionar esta iniciativa.",403);
+ return r[0];
+}
+function definition(v:any){
+ const title=clip(v?.title,150),topic=clip(v?.topic,400),description=clip(v?.description,700);
+ const identityMode=["account","name","code"].includes(v?.identityMode)?v.identityMode:"code";
+ const audienceIds=Array.isArray(v?.audienceIds)?[...new Set(v.audienceIds.map((x:any)=>clip(x,100)).filter(Boolean))]:[];
+ const steps=(Array.isArray(v?.steps)?v.steps:[]).slice(0,25).map((s:any)=>{
+  const kind=s?.kind,day=Number(s?.day),title=clip(s?.title,150),body=clip(s?.body,2200);
+  if(!["capsule","quiz","challenge","link"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
+  if(kind==="quiz"){
+   const options=(Array.isArray(s.options)?s.options:[]).map((x:unknown)=>clip(x,200));const correctIndex=Number(s.correctIndex),feedback=clip(s.feedback,500);
+   if(options.length<2||options.length>5||options.some((x:string)=>!x)||new Set(options.map((x:string)=>x.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length||!feedback)throw new Fault("Cada pregunta requiere 2 a 5 opciones distintas, respuesta correcta y retroalimentación.");
+   return {kind,day,title,body,options,correctIndex,feedback};
+  }
+  if(kind==="link"){
+   let url:URL;try{url=new URL(clip(s.url,1600))}catch{throw new Fault("Agrega un enlace HTTPS válido.");}
+   if(url.protocol!=="https:"||url.username||url.password)throw new Fault("Agrega un enlace HTTPS válido.");
+   return {kind,day,title,body,url:url.toString()};
+  }
+  return {kind,day,title,body};
+ });
+ const passing=Number(v?.passing??70),certificate=v?.certificate===true;
+ if(!title||!topic||!audienceIds.length||audienceIds.length>100||!steps.length||!Number.isInteger(passing)||passing<0||passing>100||steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Completa título, tema, audiencia y actividades en orden de día (inicia en el día 1).");
+ return {title,topic,description,identityMode,audienceIds,steps,certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+}
+const routeFields="id,token,definition,status,created_at,published_at,max_attempts,attempts";
+function view(r:any){return {...r,url:r.status==="published"?ORIGIN+"/ruta.html#"+r.token:""}}
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers});
+ if(req.method!=="POST")return out({detail:"Método no permitido."},405);
+ try{
+  const raw=await req.text();if(raw.length>100000)throw new Fault("Solicitud demasiado grande.",413);
+  const b=JSON.parse(raw);if(!b||typeof b!=="object")throw new Fault("Solicitud no válida.");
+  if(["list","save","publish","close","results"].includes(b.action)){
+   const i=await admin(req,b.initiativeId);const scope="initiative_id=eq."+i.id;
+   if(b.action==="list")return out({routes:(await api("/rest/v1/hlr_routes?"+scope+"&select="+routeFields+"&order=created_at.desc&limit=100")).map(view)});
+   if(b.action==="save"){
+    const d=definition(b.definition),a=Array.isArray(i.app_state?.audiences)?i.app_state.audiences:[];
+    if(!(d.audienceIds.length===1&&d.audienceIds[0]==="__transversal__")&&d.audienceIds.some((id:unknown)=>!a.some((x:any)=>String(x.id)===id)))throw new Fault("Revisa las audiencias vigentes de la iniciativa.");
+    const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
+    const data={definition:d,max_attempts:quota};
+    if(b.routeId){
+     if(!uuid.test(b.routeId))throw new Fault("Ruta no válida.");
+     const rows=await api("/rest/v1/hlr_routes?"+scope+"&id=eq."+b.routeId+"&status=eq.draft",data,{...service,Prefer:"return=representation"},"PATCH");
+     if(rows.length!==1)throw new Fault("Solo se puede modificar un borrador.",409);
+     return out({route:view(rows[0])});
+    }
+    const existing=await api("/rest/v1/hlr_routes?"+scope+"&status=neq.closed&select=id&limit=25");if(existing.length>=25)throw new Fault("Máximo 25 rutas abiertas o en borrador.",409);
+    const rows=await api("/rest/v1/hlr_routes",{...data,initiative_id:i.id,token:random()},{...service,Prefer:"return=representation"});
+    return out({route:view(rows[0])});
+   }
+   if(!uuid.test(b.routeId||""))throw new Fault("Ruta no válida.");
+   const filter=scope+"&id=eq."+b.routeId;
+   if(b.action==="publish"||b.action==="close"){
+    const rows=await api("/rest/v1/hlr_routes?"+filter+"&status=eq."+(b.action==="publish"?"draft":"published"),b.action==="publish"?{status:"published",published_at:new Date().toISOString()}:{status:"closed"},{...service,Prefer:"return=representation"},"PATCH");
+    if(rows.length!==1)throw new Fault("La ruta cambió de estado.",409);
+    return out({route:view(rows[0])});
+   }
+   const rows=await api("/rest/v1/hlr_routes?"+filter+"&select=id");if(rows.length!==1)throw new Fault("Ruta no disponible.",404);
+   return out({enrollments:await api("/rest/v1/hlr_enrollments?route_id=eq."+b.routeId+"&select=id,participant,participant_user_id,started_at,finished_at,next_step,points,answers,certificate&order=started_at.desc&limit=100")});
+  }
+  if(b.action==="info"||b.action==="start"){
+   if(!secret.test(b.token||""))throw new Fault("Enlace no válido.",404);
+   const rows=await api("/rest/v1/hlr_routes?token=eq."+b.token+"&status=eq.published&select="+routeFields);
+   if(rows.length!==1)throw new Fault("La ruta no está disponible.",404);
+   const r=rows[0],d=r.definition,account=d.identityMode==="account";
+   if(account&&b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true});
+   const u=account?await auth(req):null;
+   if(b.action==="info")return out({title:d.title,description:d.description,topic:d.topic,identityMode:d.identityMode,loginRequired:account,participant:u?.identifier||"",total:d.steps.length});
+   if(b.consent!==true)throw new Fault("Debes aceptar el registro de la actividad.");
+   const session=random(),state=await rpc("hlr_enroll",{p_token:b.token,p_hash:await hash(session),p_user:u?.id||null,p_participant:u?.identifier||clip(b.participant,120)});
+   return out({session,state});
+  }
+  if(b.action==="state"||b.action==="submit"){
+   if(!secret.test(b.session||""))throw new Fault("Sesión no válida.",401);
+   const h=await hash(b.session),rows=await api("/rest/v1/hlr_enrollments?session_hash=eq."+h+"&select=participant_user_id");
+   if(rows.length!==1)throw new Fault("Sesión no válida.",401);
+   const u=rows[0].participant_user_id?await auth(req):null;
+   if(rows[0].participant_user_id!==(u?.id||null))throw new Fault("Esta ruta pertenece a otra cuenta.",403);
+   if(b.action==="state")return out({state:await rpc("hlr_state",{p_hash:h,p_user:u?.id||null})});
+   if(!uuid.test(b.requestId||"")||!Number.isInteger(b.step)||b.step<0||b.step>=25)throw new Fault("Actividad no válida.");
+   return out({state:await rpc("hlr_submit",{p_hash:h,p_user:u?.id||null,p_step:b.step,p_request:b.requestId,p_answer:clip(b.answer,1200)})});
+  }
+  throw new Fault("Acción no válida.");
+ }catch(e){return out({detail:e instanceof Fault?e.message:"No se pudo conectar a la ruta. Reintenta."},e instanceof Fault?e.status:503)}
+});

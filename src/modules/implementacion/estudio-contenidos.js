@@ -58,10 +58,10 @@ function csResumeSimulation(x){
  if(typeof labAdaptiveGet==='function')labAdaptiveGet(x).freeOnly=true;
  return true;
 }
-function csLeave(){if(csUI)csUI.sharedExport=null;if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
+function csLeave(){if(csUI){csUI.sharedExport=null;csUI.routesOpen=false;}if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
-function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span></div>':'';}
+function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button><span>Aprendizaje · Estudio de contenidos</span>'+(typeof lrOpen==='function'&&!csUI?.simulationOpen?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje</button>':'')+'</div>':'';}
 function csLaunchActions(row){
  const items=[
   {label:'Comunicaciones',icon:'✉',desc:typeof cacIsDesigned==='function'&&cacIsDesigned(row.action)?'Abrir comunicado diseñado':'Crear y activar mensajes',handler:"cacStartDirect('comunicacion')",cls:'cs-comm'},
@@ -232,6 +232,7 @@ function csSimulationPanel(x){
 }
 function csStudio(x){
  const s=csGet(x),rows=csRows(x),row=csRow(x,s);
+ if(s.routesOpen&&typeof lrRender==='function')return lrRender(x);
  if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function')queueMicrotask(csMediaMount);
  if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';

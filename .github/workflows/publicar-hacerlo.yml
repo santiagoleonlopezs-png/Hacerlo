@@ -114,6 +114,9 @@ jobs:
           node --check src/modules/implementacion/practica-enlaces.js
           node --check src/modules/implementacion/practica-publica.js
           node tests/practicas_publicas_v1.cjs
+          node --check src/modules/implementacion/rutas-aprendizaje.js
+          node --check src/modules/implementacion/ruta-publica.js
+          node tests/rutas_aprendizaje_v1.cjs
           node tests/laboratorio_adaptativo_v1.cjs
           python -m py_compile backend/adaptive_lab.py
           PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_adaptive_lab.py -v
@@ -168,7 +171,7 @@ jobs:
         run: |
           set -e
           mkdir -p _site
-          cp index.html responder.html practicar.html _site/
+          cp index.html responder.html practicar.html ruta.html _site/
           cp -R assets src admin _site/
           touch _site/.nojekyll
           python .github/scripts/pages_release.py prepare
