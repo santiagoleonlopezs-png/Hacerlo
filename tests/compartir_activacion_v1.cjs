@@ -24,9 +24,11 @@ assert.equal(ctx.acShareTarget('whatsapp',title,body,'nope'),null);
 assert.equal(ctx.acShareTarget('whatsapp',title,'á'.repeat(5000),'3001234567').url,'https://wa.me/573001234567');
 assert.match(ctx.acIntegrationsHTML(),/aún no están conectadas/);
 const base='src/modules/implementacion/';
-for(const [path,handler] of [['centro-activacion.js','cacShareDraft'],['movilizacion-estudio.js','mobShareForm'],['estudio-contenidos.js','csShareResource'],['laboratorio-adaptativo.js','labAdaptiveShareScenario']]){
+for(const [path,handler] of [['centro-activacion.js','cacShareDraft'],['movilizacion-estudio.js','mobShareForm'],['estudio-contenidos.js','csShareResource'],['practica-enlaces.js','hlaLinksShare']]){
  const code=read(base+path);assert.match(code,new RegExp('onclick="'+handler+'\\('));assert.match(code,/acShareOpen\(/);
 }
+assert.match(read(base+'laboratorio-adaptativo.js'),/onclick="hlaLinksOpen\(/);
+assert.match(read(base+'practica-enlaces.js'),/Abre este enlace: '\+l.url/);
 assert.match(read(base+'estudio-media.js'),/csRememberExport\(s,d,blob,name\)/);
 assert.match(read(base+'estudio-contenidos.js'),/csRememberExport\(s,d,b,name\)/);
 assert.match(read('index.html'),/compartir-activacion\.js/);
