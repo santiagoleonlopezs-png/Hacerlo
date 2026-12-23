@@ -4,7 +4,7 @@ const CS_FORMATS={
  capsule:{label:'Cápsula de aprendizaje',icon:'◈',desc:'Contenido breve y aplicable',phase:1},
  capsuleQuiz:{label:'Cápsula con pregunta',icon:'◈',desc:'Contenido breve y una pregunta con retroalimentación',phase:1},
  podcast:{label:'Podcast',icon:'◉',desc:'Guion para narrar y escuchar',phase:1},
- video:{label:'Video',icon:'▷',desc:'Guion visual y escenas',phase:1},
+ video:{label:'Video',icon:'▷',desc:'Crear escenas o cargar video medible',phase:1},
  infographic:{label:'Infografía',icon:'▥',desc:'Conceptos en bloques visuales',phase:1},
  guide:{label:'Guía práctica',icon:'▤',desc:'Instrucciones y ejemplos editables',phase:1},
  quiz:{label:'Evaluación',icon:'✓',desc:'Preguntas con retroalimentación',phase:3}
@@ -30,6 +30,7 @@ function csBlank(kind,name=''){
 function csNormalize(kind,raw){
  const title=csClip(raw?.title,150),summary=csClip(raw?.summary,450);
  if(!CS_FORMATS[kind]||!title)throw Error('Escribe un título para el recurso.');
+ if(kind==='video'&&raw?.learningVideo)return {title,summary,sections:[],learningVideo:vlNormalize(raw.learningVideo)};
  let questions;
  if(kind==='quiz'||kind==='capsuleQuiz'){
   questions=csList(raw.questions).slice(0,kind==='capsuleQuiz'?1:8).map(r=>{
@@ -44,7 +45,7 @@ function csNormalize(kind,raw){
  if(['capsule','capsuleQuiz'].includes(kind)&&[summary,...sections.map(v=>v.heading+': '+v.body)].filter(Boolean).join('\n\n').length>(kind==='capsuleQuiz'?1800:2200))throw Error('La cápsula debe ser breve: reduce el texto para que pueda incluirse completa en una ruta.');
  return {title,summary,sections,...(kind==='capsuleQuiz'?{questions}:{}),...(kind==='video'&&raw?.production?{production:csProductionNormalize(raw.production)}:{})};
 }
-function csRefresh(){if(csActive&&typeof page!=='undefined'&&page==='Centro de activación'){render();csMediaMount();}}
+function csRefresh(){if(csActive&&typeof page!=='undefined'&&page==='Centro de activación'){render();csMediaMount();if(typeof vlPreviewMount==='function')void vlPreviewMount();}}
 function csStopMedia(){
  csAudioToken++;
  if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
@@ -182,6 +183,7 @@ function csField(label,field,value,index,rows=0,max=150,disabled=''){
 }
 function csEditor(s){
  const d=s.draft;if(!d)return '';
+ if(s.kind==='video'&&d.learningVideo)return '<section class="cs-editor"><div class="cs-editor-head"><h3>Video de aprendizaje</h3><small data-cs-draft-status>'+(s.dirty?'Cambios sin guardar':s.id?'Guardado':'Borrador')+'</small></div>'+csField('Título','title',d.title,null,0,150,s.busy?'disabled':'')+csField('Objetivo o descripción','summary',d.summary,null,2,450,s.busy?'disabled':'')+vlEditor(s)+'<div class="cs-buttons"><button class="secondary cs-small" onclick="csPreview()" '+(s.busy?'disabled':'')+'>Vista previa</button><button class="primary cs-small" onclick="csSave()" '+(s.busy?'disabled':'')+'>Guardar recurso</button>'+(s.id?'<button class="secondary cs-small" onclick="csDelete()" '+(s.busy?'disabled':'')+'>Eliminar</button>':'')+'</div>'+(s.id&&!s.dirty&&typeof lrOpenFromStudio==='function'?'<button class="secondary cs-small" onclick="lrOpenFromStudio('+csRow(current(),s).index+')">Usar en ruta de aprendizaje ↗</button>':'')+'</section>';
  const disabled=s.busy?'disabled':'',quiz=s.kind==='quiz',combined=s.kind==='capsuleQuiz',blocks=quiz?d.questions:d.sections;
  const list=blocks.map((r,i)=>'<details class="cs-block" '+(blocks.length===1?'open':'')+'><summary><span>'+csEsc(quiz?r.question||'Pregunta '+(i+1):r.heading||'Bloque '+(i+1))+'</span><small>'+String(i+1)+'</small></summary><div class="cs-block-fields">'+
   (quiz?csField('Pregunta','question',r.question,i,2,350,disabled)+csField('Opciones (una por línea)','options',csList(r.options).join('\n'),i,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(r.correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="'+i+'" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',r.feedback,i,2,350,disabled):
@@ -191,7 +193,7 @@ function csEditor(s){
  return '<section class="cs-editor"><div class="cs-editor-head"><h3>'+CS_FORMATS[s.kind].label+'</h3>'+'<small data-cs-draft-status>'+(s.dirty?'Cambios sin guardar':s.id?'Guardado':'Borrador')+'</small>'+'</div>'+
  '<details class="cs-ai" '+(!s.id&&!s.dirty?'open':'')+'><summary>✦ '+(combined?'Generar base de la cápsula con IA':'Generar borrador con IA')+'</summary><div class="cs-ai-body"><label>Indicaciones adicionales (opcional)<textarea rows="2" maxlength="800" oninput="csBrief(this)" '+disabled+' placeholder="Ej. tono cercano, un ejemplo del trabajo diario">'+csEsc(s.brief)+'</textarea></label><button type="button" class="secondary cs-small" onclick="csGenerate()" '+disabled+'>'+(s.busy?'Generando…':'Generar propuesta')+'</button></div></details>'+
  (s.proposal?'<div class="cs-proposal"><strong>Propuesta de IA</strong>'+csProposalHTML(s.kind,s.proposal)+'<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csUseProposal()">Usar como borrador</button><button type="button" class="secondary cs-small" onclick="csDiscardProposal()">Descartar</button></div></div>':'')+
- csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+(s.kind==='video'?csMediaEditor(s):'')+
+ csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+(s.kind==='video'?(typeof vlEditor==='function'?vlEditor(s):'')+csMediaEditor(s):'')+
  '<div class="cs-editor-head"><strong>'+(quiz?'Preguntas':'Contenido')+'</strong><button type="button" class="secondary cs-small" onclick="csAdd()" '+(blocks.length>=8?'disabled':disabled)+'>＋ '+(quiz?'Pregunta':'Bloque')+'</button></div>'+list+(combined?'<div class="cs-combined-question"><strong>Pregunta de comprobación</strong>'+csField('Pregunta','question',d.questions[0].question,0,2,350,disabled)+csField('Opciones (una por línea)','options',csList(d.questions[0].options).join('\n'),0,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(d.questions[0].correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="0" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',d.questions[0].feedback,0,2,350,disabled)+'</div>':'')+
  '<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csPreview()" '+disabled+'>Vista previa</button><button type="button" class="primary cs-small" onclick="csSave()" '+disabled+'>Guardar recurso</button>'+(s.id?'<button type="button" class="secondary cs-small cs-danger" onclick="csDelete()" '+disabled+'>Eliminar</button>':'')+'</div>'+
  (s.id&&!s.dirty&&row&&typeof lrOpenFromStudio==='function'?'<div class="cs-route-link"><span>Recurso listo para activar</span><button type="button" class="secondary cs-small" onclick="lrOpenFromStudio('+row.index+')">Usar en ruta de aprendizaje ↗</button></div>':'')+
@@ -202,6 +204,7 @@ function csProposalHTML(kind,d){
 }
 function csPreviewHTML(kind,d,s){
  if(!d||!s.preview)return '';
+ if(kind==='video'&&d.learningVideo)return vlStudioPreview(d);
  let body='';
  if(kind==='quiz'||kind==='capsuleQuiz'){
   const answered=Object.keys(s.answers).length,correct=d.questions.reduce((n,q,i)=>n+(s.answers[i]===q.correctIndex?1:0),0);
@@ -258,7 +261,7 @@ function csFromInstruction(index,kind){
 function csStudio(x){
  const s=csGet(x),rows=csRows(x),row=csRow(x,s);
  if(s.routesOpen&&typeof lrRender==='function')return lrRender(x);
- if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function')queueMicrotask(csMediaMount);
+ if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function'){queueMicrotask(csMediaMount);if(typeof vlPreviewMount==='function')queueMicrotask(vlPreviewMount);}
  if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';
  let tiles=s.phase===1?['capsule','capsuleQuiz','podcast','video','infographic','guide','quiz'].map(k=>csTile(k)).join(''):
@@ -350,3 +353,4 @@ function csInfographic(d){
  ctx.fillStyle='#456168';ctx.font='22px system-ui';ctx.fillText('HACERLO · Fábrica del Comportamiento',66,canvas.height-28);return canvas;
 }
 function csDownloadPNG(){try{const {s,d}=csCurrentContent();if(s.kind!=='infographic')return;const c=csInfographic(d),ref=s.ref;c.toBlob(b=>{if(b){const name=csFilename(d,'png');if(s.ref===ref&&s.kind==='infographic')csRememberExport(s,d,b,name);csDownload(b,name);}else csNotice('No se pudo generar el PNG.');},'image/png');}catch(err){csNotice(err.message);}}
+

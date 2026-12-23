@@ -1,4 +1,5 @@
 // Service-only tables, public capability links and verified account mode; no automatic channel sends.
+import {createClient} from "npm:@supabase/supabase-js@2.49.4";
 const BASE=Deno.env.get("SUPABASE_URL")!, KEY=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, ORIGIN="https://app.hacerlofc.com";
 const headers={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type","Content-Type":"application/json","Cache-Control":"no-store"};
 const out=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers});
@@ -13,6 +14,22 @@ async function api(path:string,body?:unknown,h:Record<string,string>=service,met
  const v=await r.json().catch(()=>null);
  if(!r.ok)throw new Fault(v?.code==="P0001"?clip(v.message,250):"No se pudo consultar la ruta.",r.status===401?401:v?.code==="P0001"?409:503);
  return v;
+}
+const bucket=createClient(BASE,KEY,{auth:{persistSession:false,autoRefreshToken:false}}).storage.from("hacerlo-learning-video");
+const videoPath=/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|webm)$/i;
+function videoDefinition(v:any){
+ const path=clip(v?.path,100),name=clip(v?.name,100),mime=clip(v?.mime,30),duration=Number(v?.duration),threshold=Number(v?.threshold);
+ if(!videoPath.test(path)||!["video/mp4","video/webm"].includes(mime)||!path.endsWith(mime==="video/mp4"?".mp4":".webm")||!Number.isFinite(duration)||duration<1||duration>3600||![80,90,100].includes(threshold))throw new Fault("Revisa el video y el porcentaje requerido.");
+ let question:any=null;
+ if(v.question){const q=v.question,at=q.at==="end"?"end":Number(q.at),questionText=clip(q.question,350),options=Array.isArray(q.options)?q.options.map((x:unknown)=>clip(x,200)):[],correctIndex=Number(q.correctIndex),feedback=clip(q.feedback,350);
+ if(at!=="end"&&(!Number.isInteger(at)||at<1||at>=duration)||!questionText||!feedback||options.length<2||options.length>5||options.some((x:string)=>!x)||new Set(options.map((x:string)=>x.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length)throw new Fault("Revisa la pregunta del video.");
+ question={at,question:questionText,options,correctIndex,feedback};}
+ return {path,name,mime,duration,threshold,question};
+}
+async function signVideo(path:string,seconds=7200){const {data,error}=await bucket.createSignedUrl(path,seconds);if(error||!data?.signedUrl)throw new Fault("El archivo de video no está disponible.",409);return data.signedUrl;}
+async function decorateState(state:any){
+ if(state?.step?.kind==="video"){const v=state.step.video;const path=v.path;delete v.path;try{v.url=await signVideo(path);}catch{v.url="";v.unavailable=true;}}
+ return state;
 }
 const rpc=(name:string,b:unknown)=>api("/rest/v1/rpc/"+name,b);
 async function auth(req:Request){
@@ -46,7 +63,8 @@ function definition(v:any){
   }
   const combined=s?.kind==='capsuleQuiz',kind=combined?'quiz':s?.kind,day=Number(s?.day),title=clip(s?.title,150),capsuleBody=combined?clip(s?.body,1800):'',question=combined?clip(s?.question,350):'',body=combined?capsuleBody+'\n\n'+question:clip(s?.body,2200);
   if(combined&&(!capsuleBody||!question))throw new Fault('Completa el contenido y la pregunta de la cápsula.');
-  if(!["capsule","quiz","challenge","link"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
+  if(!["capsule","quiz","challenge","link","video"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
+  if(kind==="video")return {kind,day,title,body,video:videoDefinition(s.video)};
   if(kind==="quiz"){
    const options=(Array.isArray(s.options)?s.options:[]).map((x:unknown)=>clip(x,200));const correctIndex=Number(s.correctIndex),feedback=clip(s.feedback,500);
    if(options.length<2||options.length>5||options.some((x:string)=>!x)||new Set(options.map((x:string)=>x.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length||!feedback)throw new Fault("Cada pregunta requiere 2 a 5 opciones distintas, respuesta correcta y retroalimentación.");
@@ -83,6 +101,10 @@ Deno.serve(async req=>{
     const validRefs=new Set(learning.flatMap((r:any)=>(Array.isArray(r.topics)?r.topics:[]).map((t:any)=>JSON.stringify([String(r.id),String(t)]))));
     if(d.sourceActionIds.some((id:any)=>!actions.some((a:any)=>String(a.id)===id&&isLearning(a)))||d.sourceIdeaRefs.some((ref:any)=>!validRefs.has(ref)))throw new Fault("Revisa el vínculo con los temas vigentes del diseño de aprendizaje.");
     if(d.resourceLinks.some((link:any)=>!actions.some((a:any)=>String(a.id)===link.actionId&&Array.isArray(a.contentStudioV1)&&a.contentStudioV1.some((r:any)=>String(r.id)===link.resourceId))))throw new Fault("El recurso de origen ya no está disponible. Selecciona un recurso vigente o conserva una copia independiente.");
+    for(const st of d.steps){if(st.kind==="video"){
+     if(!st.video.path.startsWith(i.id+"/"))throw new Fault("El video pertenece a otra iniciativa.",403);
+     await signVideo(st.video.path,60);
+    }}
     const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
     const data={definition:d,max_attempts:quota};
     if(b.routeId){
@@ -103,7 +125,9 @@ Deno.serve(async req=>{
     return out({route:view(rows[0])});
    }
    const rows=await api("/rest/v1/hlr_routes?"+filter+"&select=id");if(rows.length!==1)throw new Fault("Ruta no disponible.",404);
-   return out({enrollments:await api("/rest/v1/hlr_enrollments?route_id=eq."+b.routeId+"&select=id,participant,participant_user_id,started_at,finished_at,next_step,points,answers,certificate&order=started_at.desc&limit=100")});
+   const enrollments=await api("/rest/v1/hlr_enrollments?route_id=eq."+b.routeId+"&select=id,participant,participant_user_id,started_at,finished_at,next_step,points,answers,certificate,video_progress&order=started_at.desc&limit=100");
+   for(const e of enrollments)for(const p of Object.values(e.video_progress||{}) as any[]){delete p.ranges;delete p.lastAt;delete p.credit;}
+   return out({enrollments});
   }
   if(b.action==="info"||b.action==="start"){
    if(!secret.test(b.token||""))throw new Fault("Enlace no válido.",404);
@@ -116,18 +140,25 @@ Deno.serve(async req=>{
    if(d.startsAt&&Date.parse(d.startsAt)>Date.now())throw new Fault('La ruta todavía no está habilitada.',409);
    if(b.consent!==true)throw new Fault("Debes aceptar el registro de la actividad.");
    const session=random(),state=await rpc("hlr_enroll",{p_token:b.token,p_hash:await hash(session),p_user:u?.id||null,p_participant:u?.identifier||clip(b.participant,120)});
-   return out({session,state});
+   return out({session,state:await decorateState(state)});
   }
-  if(b.action==="state"||b.action==="submit"){
+  if(["state","submit","video"].includes(b.action)){
    if(!secret.test(b.session||""))throw new Fault("Sesión no válida.",401);
    const h=await hash(b.session),rows=await api("/rest/v1/hlr_enrollments?session_hash=eq."+h+"&select=participant_user_id");
    if(rows.length!==1)throw new Fault("Sesión no válida.",401);
    const u=rows[0].participant_user_id?await auth(req):null;
    if(rows[0].participant_user_id!==(u?.id||null))throw new Fault("Esta ruta pertenece a otra cuenta.",403);
-   if(b.action==="state")return out({state:await rpc("hlr_state",{p_hash:h,p_user:u?.id||null})});
+   if(b.action==="state")return out({state:await decorateState(await rpc("hlr_state",{p_hash:h,p_user:u?.id||null}))});
+   if(b.action==="video"){
+    if(!Number.isInteger(b.step)||b.step<0||b.step>=25||!["open","watch","answer"].includes(b.event))throw new Fault("Evento de video no válido.");
+    const from=b.event==="watch"?Number(b.from):null,to=b.event==="watch"?Number(b.to):null;
+    if(b.event==="watch"&&(!Number.isFinite(from)||!Number.isFinite(to)))throw new Fault("Fragmento no válido.");
+    return out({progress:await rpc("hlr_video_event",{p_hash:h,p_user:u?.id||null,p_step:b.step,p_event:b.event,p_from:from,p_to:to,p_answer:clip(b.answer,5)})});
+   }
    if(!uuid.test(b.requestId||"")||!Number.isInteger(b.step)||b.step<0||b.step>=25)throw new Fault("Actividad no válida.");
-   return out({state:await rpc("hlr_submit",{p_hash:h,p_user:u?.id||null,p_step:b.step,p_request:b.requestId,p_answer:clip(b.answer,1200)})});
+   return out({state:await decorateState(await rpc("hlr_submit",{p_hash:h,p_user:u?.id||null,p_step:b.step,p_request:b.requestId,p_answer:clip(b.answer,1200)}))});
   }
   throw new Fault("Acción no válida.");
  }catch(e){return out({detail:e instanceof Fault?e.message:"No se pudo conectar a la ruta. Reintenta."},e instanceof Fault?e.status:503)}
 });
+

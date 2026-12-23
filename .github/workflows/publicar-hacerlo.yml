@@ -119,6 +119,9 @@ jobs:
           node --check src/modules/implementacion/ruta-publica.js
           node tests/rutas_aprendizaje_v1.cjs
           node tests/rutas_temas_v1.cjs
+          node --check src/modules/implementacion/video-aprendizaje.js
+          node --check src/modules/implementacion/ruta-video.js
+          node tests/video_aprendizaje_v1.cjs
           node tests/laboratorio_adaptativo_v1.cjs
           python -m py_compile backend/adaptive_lab.py
           PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_adaptive_lab.py -v

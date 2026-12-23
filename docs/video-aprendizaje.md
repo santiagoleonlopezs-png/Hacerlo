@@ -1,0 +1,8 @@
+# Video interactivo en Aprendizaje
+1. Estudio de contenidos → Video → Cargar MP4 o WebM (40 MiB, 1 s–60 min, compatible con el navegador). El recurso original se guarda en Storage privado de la iniciativa. La opción de crear escenas se mantiene.
+2. Configura 80%, 90% o 100% de reproducción única y, opcionalmente, una pregunta (durante el video, o al alcanzar el porcentaje establecido), opciones, respuesta correcta y retroalimentación. Guarda.
+3. Vincula el recurso guardado a la ruta, define audiencia, identificación, fecha/día y publica. Distribuye el enlace por los canales existentes. El video no se envía como archivo.
+4. El participante se identifica (cuenta verificada o identificación declarada), acepta el registro y reproduce. El avance se persiste por fragmento, sin contar los saltos ni repeticiones; la pregunta habilitada pausa la reproducción. No se puede finalizar sin el porcentaje y la respuesta (si existe). El servidor evalúa y asigna 20 puntos si la respuesta es correcta.
+5. En Ver resultados: resumen por video, detalle de porcentaje, segundos únicos, última posición, llegada al final, respuesta y estado por participante. La reanudación conserva el último progreso sincronizado.
+Limitaciones: la reproducción registrada por el navegador no demuestra atención. El cierre abrupto puede perder el último tramo pendiente. Archivos no se borran al desvincular para preservar rutas publicadas; vigila almacenamiento y transferencia. No se compran planes ni se habilitan envíos automáticos. Canal externo requiere abrir la ruta en web.
+Servidor: aplicar learning_video.sql antes de desplegar hacer-lo-learning-routes (slug real: hacerlo-learning-routes), luego publicar frontend.
