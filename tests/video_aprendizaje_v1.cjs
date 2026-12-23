@@ -12,6 +12,7 @@ const step=ctx.lrResourceSteps({actionId:'a',resource:{id:'v',kind:'video',conte
 assert.equal(step.kind,'video');assert.equal(step.day,2);assert.equal(step.video.threshold,90);
 const route={definition:{steps:[step]}};
 assert.match(ctx.lrVideoResults(route,{video_progress:{0:{watchedSeconds:65,position:80,startedAt:'date'}}}),/65% · En progreso/);
+assert.match(ctx.lrResultsHTML(route,[{participant:'Prueba',next_step:0,points:0,video_progress:{0:{watchedSeconds:50}}}]),/1\/1 vieron/);
 assert.match(ctx.lrVideoSummary(route,[{video_progress:{0:{watchedSeconds:92,completed:true,answer:'B',correct:true}}}]),/1\/1 vieron/);
 const tracker={segments:[]};ctx.routeVideoRecord(tracker,0,.5);ctx.routeVideoRecord(tracker,.5,1);ctx.routeVideoRecord(tracker,1,30);ctx.routeVideoRecord(tracker,30,31);assert.equal(tracker.segments.length,2);assert.equal(tracker.segments[0].to,1);assert.equal(tracker.segments[1].from,30);
 const sql=read('supabase/schema/learning_video.sql'),edge=read('supabase/functions/hacerlo-learning-routes/index.ts');
