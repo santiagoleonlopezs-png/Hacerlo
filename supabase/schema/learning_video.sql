@@ -5,9 +5,9 @@ values ('hacerlo-learning-video','hacerlo-learning-video',false,41943040,array['
 on conflict(id) do nothing;
 create policy "Learning video editor upload" on storage.objects for insert to authenticated
 with check(bucket_id='hacerlo-learning-video' and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.(mp4|webm)$' and
-exists(select 1 from public.initiatives i where i.id::text=split_part(name,'/',1) and public.can_edit_org(i.organization_id)));
+exists(select 1 from public.initiatives i where i.id::text=split_part(storage.objects.name,'/',1) and public.can_edit_org(i.organization_id)));
 create policy "Learning video editor read" on storage.objects for select to authenticated
-using(bucket_id='hacerlo-learning-video' and exists(select 1 from public.initiatives i where i.id::text=split_part(name,'/',1) and public.can_edit_org(i.organization_id)));
+using(bucket_id='hacerlo-learning-video' and exists(select 1 from public.initiatives i where i.id::text=split_part(storage.objects.name,'/',1) and public.can_edit_org(i.organization_id)));
 -- No public access, overwrite or delete policy: published copies remain playable.
 alter table public.hlr_enrollments add column if not exists video_progress jsonb not null default '{}'::jsonb
 check(jsonb_typeof(video_progress)='object' and octet_length(video_progress::text)<=250000);
