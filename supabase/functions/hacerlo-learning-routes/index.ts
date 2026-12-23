@@ -24,11 +24,21 @@ function videoDefinition(v:any){
  if(v.question){const q=v.question,at=q.at==="end"?"end":Number(q.at),questionText=clip(q.question,350),options=Array.isArray(q.options)?q.options.map((x:unknown)=>clip(x,200)):[],correctIndex=Number(q.correctIndex),feedback=clip(q.feedback,350);
  if(at!=="end"&&(!Number.isInteger(at)||at<1||at>=duration)||!questionText||!feedback||options.length<2||options.length>5||options.some((x:string)=>!x)||new Set(options.map((x:string)=>x.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length)throw new Fault("Revisa la pregunta del video.");
  question={at,question:questionText,options,correctIndex,feedback};}
- return {path,name,mime,duration,threshold,question};
+ const parts:string[]=v.parts??[];
+ if(!Array.isArray(parts)||parts.length>31||parts.some(p=>typeof p!=="string"||!videoPath.test(p)||!p.startsWith(path.split("/")[0]+"/")||!p.endsWith(path.slice(path.lastIndexOf("."))))||new Set([path,...parts]).size!==parts.length+1)throw new Fault("Partes de video no válidas.");
+ return {path,name,mime,duration,threshold,question,...(parts.length?{parts}:{})};
 }
 async function signVideo(path:string,seconds=7200){const {data,error}=await bucket.createSignedUrl(path,seconds);if(error||!data?.signedUrl)throw new Fault("El archivo de video no está disponible.",409);return data.signedUrl;}
+async function videoUrls(v:any,seconds=7200){
+ const paths=[v.path,...(v.parts||[])];
+ if(paths.length===1)return [await signVideo(v.path,seconds)];
+ const {data,error}=await bucket.createSignedUrls(paths,seconds);
+ const urls=paths.map(path=>data?.find(item=>item.path===path)?.signedUrl);
+ if(error||urls.some(url=>!url))throw new Fault("Faltan partes del video. Vuelve a cargarlo y actualiza el recurso.",409);
+ return urls;
+}
 async function decorateState(state:any){
- if(state?.step?.kind==="video"){const v=state.step.video;const path=v.path;delete v.path;try{v.url=await signVideo(path);}catch{v.url="";v.unavailable=true;}}
+ if(state?.step?.kind==="video"){const v=state.step.video;try{const urls=await videoUrls(v);if(urls.length>1)v.urls=urls;else v.url=urls[0];}catch{v.url="";v.unavailable=true;}finally{delete v.path;delete v.parts;}}
  return state;
 }
 const rpc=(name:string,b:unknown)=>api("/rest/v1/rpc/"+name,b);
@@ -45,7 +55,8 @@ async function admin(req:Request,id:string){
  if(r?.length!==1||await api("/rest/v1/rpc/can_edit_org",{p_org:r[0].organization_id},u.h)!==true)throw new Fault("No tienes permiso para gestionar esta iniciativa.",403);
  return r[0];
 }
-function definition(v:any){
+function definition(v:any,draft=false){
+ if(!v||!Array.isArray(v.steps)||v.steps.length>25)throw new Fault("La ruta admite hasta 25 actividades.");
  const title=clip(v?.title,150),topic=clip(v?.topic,400),description=clip(v?.description,700);
  const identityMode=["account","name","code"].includes(v?.identityMode)?v.identityMode:"code";
  const audienceIds=Array.isArray(v?.audienceIds)?[...new Set(v.audienceIds.map((x:any)=>clip(x,100)).filter(Boolean))]:[];
@@ -62,6 +73,11 @@ function definition(v:any){
    resourceLinks.push({step:index,actionId,resourceId,updatedAt,questionIndex});
   }
   const combined=s?.kind==='capsuleQuiz',kind=combined?'quiz':s?.kind,day=Number(s?.day),title=clip(s?.title,150),capsuleBody=combined?clip(s?.body,1800):'',question=combined?clip(s?.question,350):'',body=combined?capsuleBody+'\n\n'+question:clip(s?.body,2200);
+  if(draft&&["capsule","quiz","capsuleQuiz","link","challenge","video"].includes(s.kind)){
+   return {kind:s.kind,day,title,body:combined?capsuleBody:body,question,url:clip(s.url,1600),
+    options:Array.isArray(s.options)?s.options.slice(0,5).map((o:any)=>clip(o,200)):[],correctIndex:Number(s.correctIndex??0),feedback:clip(s.feedback,500),
+    ...(kind==="video"&&s.video?{video:videoDefinition(s.video)}:{})};
+  }
   if(combined&&(!capsuleBody||!question))throw new Fault('Completa el contenido y la pregunta de la cápsula.');
   if(!["capsule","quiz","challenge","link","video"].includes(kind)||!Number.isInteger(day)||day<1||day>30||!title||!body)throw new Fault("Completa el día, título y contenido de cada actividad.");
   if(kind==="video")return {kind,day,title,body,video:videoDefinition(s.video)};
@@ -78,8 +94,40 @@ function definition(v:any){
   return {kind,day,title,body};
  });
  const passing=Number(v?.passing??70),certificate=v?.certificate===true;
- if(!title||!topic||!audienceIds.length||audienceIds.length>100||!steps.length||!Number.isInteger(passing)||passing<0||passing>100||steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Completa título, tema, audiencia y actividades en orden de día (inicia en el día 1).");
+ if(!draft){
+  if(!title)throw new Fault("Escribe el nombre de la ruta.");
+  if(!topic)throw new Fault("Selecciona o escribe el tema de aprendizaje.");
+  if(!audienceIds.length||audienceIds.length>100)throw new Fault("Selecciona de 1 a 100 audiencias.");
+  if(!steps.length)throw new Fault("Pulsa «Vincular a la ruta» o añade una actividad antes de publicar.");
+  if(!Number.isInteger(passing)||passing<0||passing>100)throw new Fault("Revisa el porcentaje de aprobación.");
+  if(steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Ordena las actividades por día, empezando en el día 1.");
+ }
  return {title,topic,description,identityMode,audienceIds,sourceActionIds,sourceIdeaRefs,steps,resourceLinks,startsAt:startsAt?new Date(startsAt).toISOString():'',certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+}
+function checkSize(d:any){
+ const json=JSON.stringify(d);
+ if(new TextEncoder().encode(json).length+(json.match(/[,:]/g)||[]).length>65000)throw new Fault("La ruta excede el espacio disponible. Reduce el texto o divide las actividades en dos rutas.");
+}
+async function validatePublication(i:any,stored:any){
+ const d=definition({...stored,steps:stored.steps.map((st:any,index:number)=>({
+  ...st,...(st.format==="capsuleQuiz"?{kind:"capsuleQuiz",body:st.capsuleBody}:{}),
+  resourceRef:stored.resourceLinks?.find((r:any)=>r.step===index)
+ }))});
+    const a=Array.isArray(i.app_state?.audiences)?i.app_state.audiences:[];
+    if(!(d.audienceIds.length===1&&d.audienceIds[0]==="__transversal__")&&d.audienceIds.some((id:unknown)=>!a.some((x:any)=>String(x.id)===id)))throw new Fault("Revisa las audiencias vigentes de la iniciativa.");
+    const actions=Array.isArray(i.app_state?.actions)?i.app_state.actions:[];
+    const learning=Array.isArray(i.app_state?.learningDesignV1)?i.app_state.learningDesignV1:[];
+    const isLearning=(a:any)=>a?.designOrigin?.kind==="learning"||!!a?.learningDesign||String(a?.dimension||"").trim().toLowerCase()==="aprendizaje";
+    const validRefs=new Set(learning.flatMap((r:any)=>(Array.isArray(r.topics)?r.topics:[]).map((t:any)=>JSON.stringify([String(r.id),String(t)]))));
+    if(d.sourceActionIds.some((id:any)=>!actions.some((a:any)=>String(a.id)===id&&isLearning(a)))||d.sourceIdeaRefs.some((ref:any)=>!validRefs.has(ref)))throw new Fault("Revisa el vínculo con los temas vigentes del diseño de aprendizaje.");
+    if(d.resourceLinks.some((link:any)=>!actions.some((a:any)=>String(a.id)===link.actionId&&Array.isArray(a.contentStudioV1)&&a.contentStudioV1.some((r:any)=>String(r.id)===link.resourceId))))throw new Fault("El recurso de origen ya no está disponible. Selecciona un recurso vigente o conserva una copia independiente.");
+    for(const st of d.steps){if(st.kind==="video"){
+     if(!st.video.path.startsWith(i.id+"/"))throw new Fault("El video pertenece a otra iniciativa.",403);
+     await videoUrls(st.video,60);
+    }}
+
+ checkSize(d);
+ return d;
 }
 const routeFields="id,token,definition,status,created_at,published_at,max_attempts,attempts";
 function view(r:any){return {...r,url:r.status==="published"?ORIGIN+"/ruta.html#"+r.token:""}}
@@ -93,18 +141,9 @@ Deno.serve(async req=>{
    const i=await admin(req,b.initiativeId);const scope="initiative_id=eq."+i.id;
    if(b.action==="list")return out({routes:(await api("/rest/v1/hlr_routes?"+scope+"&select="+routeFields+"&order=created_at.desc&limit=100")).map(view)});
    if(b.action==="save"){
-    const d=definition(b.definition),a=Array.isArray(i.app_state?.audiences)?i.app_state.audiences:[];
-    if(!(d.audienceIds.length===1&&d.audienceIds[0]==="__transversal__")&&d.audienceIds.some((id:unknown)=>!a.some((x:any)=>String(x.id)===id)))throw new Fault("Revisa las audiencias vigentes de la iniciativa.");
-    const actions=Array.isArray(i.app_state?.actions)?i.app_state.actions:[];
-    const learning=Array.isArray(i.app_state?.learningDesignV1)?i.app_state.learningDesignV1:[];
-    const isLearning=(a:any)=>a?.designOrigin?.kind==="learning"||!!a?.learningDesign||String(a?.dimension||"").trim().toLowerCase()==="aprendizaje";
-    const validRefs=new Set(learning.flatMap((r:any)=>(Array.isArray(r.topics)?r.topics:[]).map((t:any)=>JSON.stringify([String(r.id),String(t)]))));
-    if(d.sourceActionIds.some((id:any)=>!actions.some((a:any)=>String(a.id)===id&&isLearning(a)))||d.sourceIdeaRefs.some((ref:any)=>!validRefs.has(ref)))throw new Fault("Revisa el vínculo con los temas vigentes del diseño de aprendizaje.");
-    if(d.resourceLinks.some((link:any)=>!actions.some((a:any)=>String(a.id)===link.actionId&&Array.isArray(a.contentStudioV1)&&a.contentStudioV1.some((r:any)=>String(r.id)===link.resourceId))))throw new Fault("El recurso de origen ya no está disponible. Selecciona un recurso vigente o conserva una copia independiente.");
-    for(const st of d.steps){if(st.kind==="video"){
-     if(!st.video.path.startsWith(i.id+"/"))throw new Fault("El video pertenece a otra iniciativa.",403);
-     await signVideo(st.video.path,60);
-    }}
+    const d={...definition(b.definition,true),revision:random()};
+    for(const st of d.steps)if(st.video&&!st.video.path.startsWith(i.id+"/"))throw new Fault("El video pertenece a otra iniciativa.",403);
+    checkSize(d);
     const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
     const data={definition:d,max_attempts:quota};
     if(b.routeId){
@@ -120,7 +159,15 @@ Deno.serve(async req=>{
    if(!uuid.test(b.routeId||""))throw new Fault("Ruta no válida.");
    const filter=scope+"&id=eq."+b.routeId;
    if(b.action==="publish"||b.action==="close"){
-    const rows=await api("/rest/v1/hlr_routes?"+filter+"&status=eq."+(b.action==="publish"?"draft":"published"),b.action==="publish"?{status:"published",published_at:new Date().toISOString()}:{status:"closed"},{...service,Prefer:"return=representation"},"PATCH");
+    let validated;
+    let match="";
+    if(b.action==="publish"){
+     const [row]=await api("/rest/v1/hlr_routes?"+filter+"&status=eq.draft&select=definition");
+     if(!row||b.revision&&row.definition.revision!==b.revision)throw new Fault("El borrador cambió. Actualiza las rutas.",409);
+     validated=await validatePublication(i,row.definition);
+     match="&definition->>revision="+(row.definition.revision?"eq."+row.definition.revision:"is.null");
+    }
+    const rows=await api("/rest/v1/hlr_routes?"+filter+match+"&status=eq."+(b.action==="publish"?"draft":"published"),b.action==="publish"?{definition:validated,status:"published",published_at:new Date().toISOString()}:{status:"closed"},{...service,Prefer:"return=representation"},"PATCH");
     if(rows.length!==1)throw new Fault("La ruta cambió de estado.",409);
     return out({route:view(rows[0])});
    }

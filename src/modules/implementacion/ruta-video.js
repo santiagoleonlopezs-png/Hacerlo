@@ -27,7 +27,11 @@ async function routeVideoMount(s){
  const el=document.getElementById('lr-video-player');if(!el)return;
  const c={state:s,el,progress:s.videoProgress||{},last:null,segments:[],sending:null,failed:false,ready:false,checkPause:false};routeVideo=c;
  const msg=document.getElementById('lr-video-message'),retry=document.getElementById('lr-video-retry'),v=s.step.video;
- const open=async()=>{try{if(!v.url)throw Error('El archivo de video no está disponible. Actualiza el avance o contacta al responsable.');const r=await routeRequest({action:'video',session:routeSession,step:s.next,event:'open'},routeInfo.loginRequired);if(routeVideo!==c||!el.isConnected)return;c.ready=true;retry.hidden=true;routeVideoUpdate(c,r.progress);el.src=v.url;}catch(e){msg.textContent=e.message;retry.hidden=false;}};
+ const open=async()=>{try{if(!v.url&&!v.urls?.length)throw Error('El archivo de video no está disponible. Actualiza el avance o contacta al responsable.');if(v.urls?.length&&!el.src){
+ await vlPlayParts(el,v.urls,v.mime,n=>{msg.textContent='Preparando video… '+n+'%';});
+ if(!el.isConnected||routeVideo!==c)return;
+ }
+ const r=await routeRequest({action:'video',session:routeSession,step:s.next,event:'open'},routeInfo.loginRequired);if(routeVideo!==c||!el.isConnected)return;c.ready=true;retry.hidden=true;routeVideoUpdate(c,r.progress);if(v.url)el.src=v.url;else if(el.readyState&&c.progress.position>0)el.currentTime=c.progress.position;}catch(e){msg.textContent=e.message;retry.hidden=false;}};
  retry.addEventListener('click',async()=>{retry.hidden=true;if(!c.ready){await open();return;}c.failed=false;await routeVideoFlush(c);});
  el.addEventListener('loadedmetadata',()=>{if(Math.abs(el.duration-v.duration)>1){c.failed=true;el.pause();msg.textContent='La duración del archivo cambió. Solicita al responsable actualizar el recurso.';return;}if(c.progress.position>0&&c.progress.position<el.duration-0.2)el.currentTime=c.progress.position;});
  el.addEventListener('error',()=>{msg.textContent='No se pudo reproducir el archivo. Comprueba tu conexión o actualiza el avance.';});
