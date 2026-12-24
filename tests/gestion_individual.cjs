@@ -50,3 +50,29 @@ assert.equal(gi.mergeBulkMarks({},['p6'],'assign').marks.p6,'pending');
 assert.equal(gi.mergeBulkMarks({},['p6'],'attendance').marks.p6,'yes');
 assert.equal(Object.keys(gi.mergeBulkMarks(savedMarks,[],'attendance').marks).length,5);
 assert.match(gi.view(project),/Registrar asistencia/);
+// Una lista definitiva deja el complemento de la población como ausente sin modificar a otras personas.
+bulk=gi.mergeBulkMarks({p1:'pending',p2:'yes',p3:'qr',p4:'out',outside:'yes'},['p1'],'attendance',['p1','p2','p3','p4','p4']);
+assert.equal(bulk.absent,3);assert.equal(bulk.changed,4);assert.equal(bulk.conflicts,2);
+assert.equal(JSON.stringify(bulk.marks),JSON.stringify({p1:'yes',p2:'no',p3:'no',p4:'no',outside:'yes'}));
+assert.equal(gi.mergeBulkMarks(bulk.marks,['p1'],'attendance',['p1','p2','p3','p4']).changed,0);
+assert.equal(gi.mergeBulkMarks({},[], 'attendance',['p1','p2']).marks.p2,'no');
+assert.equal(gi.mergeBulkMarks({p1:'yes'},['p1'],'absent').conflicts,1);
+assert.equal(gi.mergeBulkMarks({},['p1'],'absent').marks.p1,'no');
+// La asistencia histórica se clasifica por la dimensión de la acción vinculada, no por el nombre.
+project.actions=[{id:'s1',name:'Taller',dimension:'Entendimiento'},{id:'s2',name:'Práctica',dimension:'Aprendizaje'}];
+const recs=[{id:'r1',kind:'session',data:{key:'["id","s1"]',date:'2025-01-01',attendance:true,awareness:false,learning:false,marks:{p1:'yes',p2:'no'}}},{id:'r2',kind:'session',data:{key:'["id","s2"]',date:'2025-01-02',attendance:true,awareness:false,learning:false,marks:{p1:'yes',p2:'no'}}}];
+let historic=gi.metrics(project,p,{records:recs,routes:[]});
+assert.equal(historic.stats[0].n,2);assert.equal(historic.stats[1].n,1);assert.equal(historic.stats[2].n,1);
+historic=gi.metrics(project,project.audiencePeople[1],{records:recs,routes:[]});
+assert.equal(historic.stats[0].rate,0);assert.equal(historic.stats[1].rate,0);assert.equal(historic.stats[2].rate,0);
+assert.equal(gi.actionFlags({dimension:'Sensibilización'}).awareness,true);
+const actionRows=gi.actionRecords(project,{records:recs,actionFilter:'["id","s1"]'});
+assert.equal(actionRows.length,1);assert.equal(gi.actionMarks(actionRows,'p1','r1').join(','),'yes');assert.equal(gi.actionMarks(actionRows,'p2','r1').join(','),'no');assert.equal(gi.actionMarks(actionRows,'p2','r2').length,0);assert.equal(gi.actionMarks(actionRows,'uninvited').length,0);
+// La selección filtrada es independiente de la valoración: solamente los asistentes elegidos reciben el nuevo registro.
+ctx.crypto={randomUUID:()=> 'test-adoption'};
+const before=project.audiencePeople[1].adoptionHistory.length;
+const filteredIds=new Set(project.audiencePeople.filter(v=>gi.actionMarks(actionRows,v.id,'r1').includes('yes')).map(v=>v.id));
+assert.equal(filteredIds.size,1);
+const valuation=ctx.audRecordAdoption(project,filteredIds,{scope:'general',stage:'understands',observedOn:'2025-01-02',source:'Taller',evidence:'Explicó el propósito y la práctica esperada.',context:'observed',bulkEvidence:'on'},true);
+assert.equal(valuation.updated,1);assert.equal(project.audiencePeople[1].adoptionHistory.length,before);
+assert.equal(p.adoptionHistory.at(-1).stage,'understands');assert.equal(p.adoptionHistory.at(-1).mode,'bulk');
