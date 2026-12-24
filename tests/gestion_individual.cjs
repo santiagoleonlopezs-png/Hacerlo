@@ -36,3 +36,17 @@ setImmediate(()=>{ctx.render();assert.match(html,/1\/1 · 100%/);assert.match(ht
 const people=[{email:'a@empresa.co'},{email:'b@empresa.co'},{email:'c@empresa.co'},{email:'c@empresa.co'}];
 const result=gi.matchEmails('A@empresa.co; a@empresa.co, Ana <b@empresa.co>\nc@empresa.co\nmal\totro@empresa.co',people);
 assert.equal(result.indices.join(','),'0,1');assert.equal(result.repeats,1);assert.equal(result.issues.length,3);
+// La selección masiva puede incluir a una persona fuera de la convocatoria y preserva los demás estados.
+const savedMarks={p1:'no',p2:'yes',p3:'pending',p4:'out',p5:'qr'};
+let bulk=gi.mergeBulkMarks(savedMarks,['p1','p2','p4','p6','p6'],'attendance');
+assert.equal(bulk.changed,3);assert.equal(bulk.already,1);assert.equal(bulk.conflicts,1);
+assert.equal(JSON.stringify(bulk.marks),JSON.stringify({p1:'yes',p2:'yes',p3:'pending',p4:'yes',p5:'qr',p6:'yes'}));
+assert.equal(savedMarks.p1,'no');
+assert.equal(gi.mergeBulkMarks(bulk.marks,['p1','p2','p4','p6'],'attendance').changed,0);
+bulk=gi.mergeBulkMarks(savedMarks,['p1','p2','p4','p6'],'assign');
+assert.equal(bulk.changed,2);assert.equal(bulk.already,2);
+assert.equal(JSON.stringify(bulk.marks),JSON.stringify({p1:'no',p2:'yes',p3:'pending',p4:'pending',p5:'qr',p6:'pending'}));
+assert.equal(gi.mergeBulkMarks({},['p6'],'assign').marks.p6,'pending');
+assert.equal(gi.mergeBulkMarks({},['p6'],'attendance').marks.p6,'yes');
+assert.equal(Object.keys(gi.mergeBulkMarks(savedMarks,[],'attendance').marks).length,5);
+assert.match(gi.view(project),/Registrar asistencia/);
