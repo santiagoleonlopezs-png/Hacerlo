@@ -32,3 +32,14 @@
 .gi td label{display:flex;align-items:center;gap:6px}
 .gi td:first-child{min-width:145px}
 .gi-side .gi-message:empty{display:none}
+.gi .gi-group-report{border:1px solid #29526c;border-radius:14px;padding:14px;margin:14px 0;background:color-mix(in srgb,var(--hp-surface,#092136) 80%,#133b52 20%)}
+.gi .gi-group-report h3{margin:0 auto 0 0;font-size:16px;font-weight:550}
+.gi .gi-group-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:12px 0}
+.gi .gi-group-kpis>div{border:1px solid #31576d;border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.gi .gi-group-kpis strong{font-size:22px;font-weight:550;font-variant-numeric:tabular-nums}
+.gi .gi-group-report .gi-line{margin:8px 0;gap:8px}
+.gi .gi-group-row{padding:10px 0;border-bottom:1px solid #21465c;overflow-wrap:anywhere}
+.gi .gi-group-row:last-child{border-bottom:0}
+.gi .gi-group-row .gi-line button,.gi .gi-group-kpis button{font-size:12px;padding:6px 10px}
+.gi .gi-group-report details{padding:10px;margin:8px 0}
+
