@@ -368,7 +368,7 @@ window.GI=(()=>{
  function groupReportHTML(report,query,focused,visible){
   const n=report.people.length,ratio=c=>c.ids.length+' de '+n;
   const viewGroup=(c,label='Ver '+c.ids.length)=>c.ids.length?button(label,'emailFocus('+audArgs(c.key)+')'):'';
-  const issues=query.issues.length?fold('Ver '+query.issues.length+' correos descartados',query.issues.map(v=>'<div>'+esc(v.replace(' · fuera de la lista',' · sin persona registrada'))+'</div>').join('')):'';
+  const issues=query.issues.length?fold('Ver '+query.issues.length+' entradas por revisar',query.issues.map(v=>'<div>'+esc(v.replace(' · fuera de la lista',' · sin persona registrada'))+'</div>').join('')):'';
   return `<section class="gi-group-report"><div class="gi-line"><h3>Grupo consultado · ${n} personas</h3>${button('Editar búsqueda','emailSearch()')}${button('Quitar búsqueda','clearEmailSearch()')}</div>
    <small>${query.repeats} repetidos · ${query.issues.length} descartados. Resumen de los registros disponibles de toda la iniciativa. Esta consulta no crea grupos ni envía contenido.</small>${issues}
    ${n?`<div class="gi-group-kpis">${report.coverage.map(c=>`<div><small>${esc(c.label)}</small><strong>${ratio(c)}</strong>${viewGroup(c,'Ver personas')}</div>`).join('')}</div><small>Personas con al menos un registro completado en cada dimensión.</small>
@@ -384,16 +384,25 @@ window.GI=(()=>{
   const x=current(),o=state(x),el=panel('Buscar personas',`<form><label>Buscar por<select name="mode"><option value="name">Nombre o apellido</option><option value="email">Correo electrónico</option></select></label><label>Nombre o correos<textarea name="emails" required>${esc(o.emailQuery==='@name-selection'?'':o.emailQuery||'')}</textarea></label><small>Busca en toda la iniciativa. No modifica asistencia ni adopción.</small><div id="gi-email-preview" role="status"></div><div id="gi-name-results"></div><button type="submit" class="primary">Consultar grupo</button></form>`);
   const f=el.querySelector('form'),mail=f.elements.namedItem('emails'),mode=f.elements.namedItem('mode'),preview=el.querySelector('#gi-email-preview'),results=el.querySelector('#gi-name-results');
   mode.value=o.emailQuery&&o.emailQuery!=='@name-selection'?'email':'name';
-  const normalize=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim();
-  let matches=[];
-  const update=()=>{mail.placeholder=mode.value==='name'?'Nombre o apellido':'Pega uno o varios correos';results.innerHTML='';if(mode.value==='email'){const r=lookupEmails(x,mail.value);preview.textContent=mail.value.trim()?r.ids.length+' personas identificadas · '+r.issues.length+' descartados':'';return;}
-   const terms=normalize(mail.value).split(/\\s+/).filter(Boolean);matches=terms.length?list(x.audiencePeople).filter(p=>p.id!=null&&terms.every(t=>normalize(p.name||p.nombre).includes(t))):[];
-   preview.textContent=matches.length+' coincidencias';
-   results.innerHTML=matches.map((p,i)=>`<label><input type="checkbox" name="person" value="${i}" checked> ${esc(p.name||p.nombre)} · ${esc(p.email||p.correo||'Sin correo')} · ${esc(p.role||p.cargo||p.position||'')}</label>`).join('');
+  const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  let matches=[],issues=[],repeats=0,ambiguous=new Set();
+  const update=()=>{mail.placeholder=mode.value==='name'?'Pega un nombre por línea o separados por punto y coma':'Pega uno o varios correos';results.innerHTML='';if(mode.value==='email'){const r=lookupEmails(x,mail.value);preview.textContent=mail.value.trim()?r.ids.length+' personas identificadas · '+r.issues.length+' descartados':'';return;}
+   const names=mail.value.split(/[\r\n;\t]+/).map(v=>v.trim()).filter(Boolean),seen=new Set(),found=new Map(),confirmed=new Set();issues=[];repeats=0;
+   for(const name of names){const key=normalize(name).replace(/\s+/g,' ');if(seen.has(key)){repeats++;continue;}seen.add(key);
+    const terms=key.split(' '),directory=list(x.audiencePeople).filter(p=>p.id!=null&&String(p.id)!=='');
+    const exact=directory.filter(p=>normalize(p.name||p.nombre).replace(/\s+/g,' ')===key);
+    const hits=exact.length?exact:directory.filter(p=>terms.every(t=>normalize(p.name||p.nombre).includes(t)));
+    if(!hits.length)issues.push(name+' · sin coincidencia');
+    if(hits.length>1)issues.push(name+' · varias coincidencias, selecciona la persona');
+    for(const p of hits){found.set(String(p.id),p);if(hits.length===1)confirmed.add(String(p.id));}
+   }
+   matches=[...found.values()];ambiguous=new Set(matches.filter(p=>!confirmed.has(String(p.id))).map(p=>String(p.id)));
+   preview.textContent=matches.length+' coincidencias · '+issues.length+' por revisar · '+repeats+' repetidos';
+   results.innerHTML=issues.map(v=>'<small>'+esc(v)+'</small>').join('')+matches.map((p,i)=>'<label><input type="checkbox" name="person" value="'+i+'" '+(ambiguous.has(String(p.id))?'':'checked')+'> '+esc(p.name||p.nombre)+' · '+esc(p.email||p.correo||'Sin correo')+' · '+esc(p.role||p.cargo||p.position||'')+'</label>').join('');
   };mail.oninput=update;mode.onchange=()=>{mail.value='';update();};update();
-  f.onsubmit=e=>{e.preventDefault();if(!valid(o)||!mail.value.trim())return;if(mode.value==='name'){const chosen=[...results.querySelectorAll('input:checked')].map(v=>matches[Number(v.value)]).filter(Boolean);if(!chosen.length)return; o.emailQuery='';o.nameQueryIds=chosen.map(p=>String(p.id));o.emailQuery='@name-selection';}else{o.nameQueryIds=null;o.emailQuery=mail.value.trim();}o.emailFocus='';el.close();clearSecondaryFilters(o);};
+  f.onsubmit=e=>{e.preventDefault();if(!valid(o)||!mail.value.trim())return;if(mode.value==='name'){const chosen=[...results.querySelectorAll('input:checked')].map(v=>matches[Number(v.value)]).filter(Boolean);if(!chosen.length)return; o.emailQuery='';o.nameQueryIds=chosen.map(p=>String(p.id));o.nameQueryIssues=issues;o.nameQueryRepeats=repeats;o.emailQuery='@name-selection';}else{o.nameQueryIds=null;o.emailQuery=mail.value.trim();}o.emailFocus='';el.close();clearSecondaryFilters(o);};
  }
- function lookupPeople(x,o){return o.emailQuery==='@name-selection'?{ids:list(o.nameQueryIds).filter(id=>list(x.audiencePeople).some(p=>String(p.id)===id)),issues:[],repeats:0}:lookupEmails(x,o.emailQuery);}
+ function lookupPeople(x,o){return o.emailQuery==='@name-selection'?{ids:list(o.nameQueryIds).filter(id=>list(x.audiencePeople).some(p=>String(p.id)===id)),issues:list(o.nameQueryIssues),repeats:o.nameQueryRepeats||0}:lookupEmails(x,o.emailQuery);}
  function emailFocus(key){const o=s,x=current();if(!o.emailQuery)return;const report=groupOverview(x,o,lookupPeople(x,o).ids);if(key&&!report.cohorts.has(key))return;o.emailFocus=key;clearSecondaryFilters(o);}
  function clearEmailSearch(){s.emailQuery=null;s.emailFocus='';s.selected.clear();s.page=0;refreshTable();}
  function copyEmailResult(){
