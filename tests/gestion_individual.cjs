@@ -1,0 +1,38 @@
+/* HACERLO · Formación de audiencias: formación, representación fiel y navegación existente. */
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const read=p=>fs.readFileSync(p,'utf8');
+const project={id:'eco-1',name:'Conectados <para> crecer',
+ audiences:[{id:'a',name:'Líderes',kind:'Grupo',population:'12',authority:'Decisor'},{id:'b',name:'Operaciones',kind:'Grupo',population:'0'},{id:'c',name:'Audiencia sin registro',kind:'Grupo',population:15},{id:'d',name:'Persona anterior',kind:'Persona'}],
+ behaviors:[{id:'all',name:'Comportamiento general',scope:'all'},{id:'specific',name:'Aplicar módulo',scope:'specific',audienceIds:['a']}],
+ audiencePeople:[{id:'p1',name:'Persona 1',authority:'Influenciador Directo',audienceId:'a',additionalAudienceIds:['b','a'],adoptionHistory:[
+  {scope:'general',stage:'tries',observedOn:'2026-04-01',recordedAt:'2026-04-01T12:00:00'},
+  {scope:'general',stage:'performs',observedOn:'2026-04-02',recordedAt:'2026-04-02T12:00:00'},
+  {scope:'behavior',behaviorId:'specific',stage:'sustains',observedOn:'2026-04-02',recordedAt:'2026-04-02T12:00:00'}
+ ]},{id:'p2',name:'Persona 2',audienceId:'b',adoptionHistory:[]}]};
+let html='',saveCount=0;
+const doc={getElementById:()=>null,querySelector:()=>null,querySelectorAll:()=>[]};
+const ctx={console,Date,Intl,document:doc,current:()=>project,save:()=>saveCount++,hcxHero:()=>'',scrollY:0,scrollTo(){},
+ safe:v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])),
+ render:()=>{html=ctx.audienceManagementPage(project);}};
+ctx.window=ctx;vm.createContext(ctx);
+vm.runInContext(read('src/core/personas-audiencias.js'),ctx);
+vm.runInContext(read('src/modules/diseno/audiencias.js'),ctx);
+vm.runInContext(read('src/modules/diseno/audiencias-home.js'),ctx);
+project._cloudId='demo';project.audiencePeople[0].code='001';
+ctx.queueMicrotask=queueMicrotask;
+ctx.sb={rpc:async()=>({data:{records:[{kind:'session',data:{attendance:true,learning:true,date:'2025-01-01',marks:{p1:'yes'}}}],routes:[]}})};
+for(const file of ['implementacion/estudio-contenidos','diseno/gestion-individual'])vm.runInContext(read('src/modules/'+file+'.js'),ctx);
+const gi=ctx.GI,p=project.audiencePeople[0];
+assert.equal(gi.scope(project,{audienceIds:['a','b']}).length,2);
+assert.equal(gi.scope(project,{}).length,0);
+assert.equal(gi.imported([{Código:'001',Estado:'Asistió'}],[p]).get(p.id),'yes');
+assert.throws(()=>gi.imported([{Código:'001'},{Código:'001'}],[p]));
+const records=['yes','no','pending','excused','qr','out','partial'].map(mark=>({kind:'session',data:{date:'2025-01-01',attendance:true,awareness:true,marks:{p1:mark}}}));
+records.push({kind:'note',data:{pid:'p1',date:'2025-01-03',due:'2025-01-05'}});
+const m=gi.metrics(project,p,{records,routes:[{pid:'p1',done:true,date:'2025-01-01'},{pid:'p2',done:false,date:'2025-01-01'}]});
+assert.equal(m.stats[0].total,3);assert.equal(m.stats[0].n,1);assert.equal(m.stats[1].total,3);assert.equal(m.stats[2].rate,1);assert.ok(m.overdue);
+ctx.audHomeTab('individual');
+setImmediate(()=>{ctx.render();assert.match(html,/1\/1 · 100%/);assert.match(html,/Realiza/);assert.ok(html.indexOf('Gestión individual')<html.indexOf('Distribución y estrategias'));ctx.audHomeTab('ecosistema');assert.match(html,/Red de audiencias/);console.log('Gestión individual OK');});
+const people=[{email:'a@empresa.co'},{email:'b@empresa.co'},{email:'c@empresa.co'},{email:'c@empresa.co'}];
+const result=gi.matchEmails('A@empresa.co; a@empresa.co, Ana <b@empresa.co>\nc@empresa.co\nmal\totro@empresa.co',people);
+assert.equal(result.indices.join(','),'0,1');assert.equal(result.repeats,1);assert.equal(result.issues.length,3);

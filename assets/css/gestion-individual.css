@@ -1,0 +1,34 @@
+.gi{font-size:14px;color:#eaf5ff;min-width:0}
+.gi .gi-line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+.gi .gi-line h2{margin:0 auto 0 0;font-size:20px;font-weight:600}
+.gi details{border:1px solid #29526c;border-radius:12px;margin:10px 0;padding:12px}
+.gi summary{cursor:pointer;font-weight:550}
+.gi .gi-scroll{overflow:auto}
+.gi table{min-width:780px;width:100%;border-collapse:collapse}
+.gi td,.gi th{padding:11px 7px;text-align:left;border-bottom:1px solid #21465c}
+.gi small{display:block;color:#adcadc;line-height:1.5}
+.gi button{font-size:13px;padding:8px 12px;border-radius:10px;font-weight:500;cursor:pointer}
+.gi .gi-num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.gi button.gi-low{background:#fff0ed;color:#953628}
+.gi button.gi-high{background:#e3f7f0;color:#096347}
+.gi button.gi-mid{background:#fff4dc;color:#814d08}
+.gi input[type=checkbox]{width:auto;accent-color:#087994}
+.gi-side{margin:0 0 0 auto;width:min(590px,100vw);height:100dvh;max-height:100dvh;max-width:100vw;box-sizing:border-box;overflow:auto;border:0;padding:22px;background:var(--hp-surface,#092136)}
+.gi-side::backdrop{background:#09294460}
+.gi-side article{border-top:1px solid #29526c;padding:12px 0;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.gi-side label{display:block;margin:9px 0;flex:1 1 135px}
+.gi-side textarea,.gi-side select,.gi-side input:not([type=checkbox]){display:block;width:100%;padding:9px;border:1px solid #34647c;border-radius:8px;box-sizing:border-box}
+.gi-side textarea{min-height:94px}
+.gi .gi-roster{max-height:40vh;overflow:auto}
+.gi .gi-roster label{display:grid;grid-template-columns:1fr minmax(130px,41%);gap:8px;align-items:center}
+.gi-message{color:#ffc08f;overflow-wrap:anywhere}
+.gi-side[data-busy] form{pointer-events:none;opacity:.66}
+.gi-side::backdrop{background:#010e1ac9}
+.gi-side #gi-code img{background:white;padding:8px;max-width:100%;height:auto}
+.gi-side a{color:#75ebdb}
+.gi-side form{padding-bottom:16px}
+.gi-side .gi-line label:has(input[type=checkbox]){display:flex;align-items:center;gap:6px}
+.gi .gi-line label{min-width:128px}
+.gi td label{display:flex;align-items:center;gap:6px}
+.gi td:first-child{min-width:145px}
+.gi-side .gi-message:empty{display:none}

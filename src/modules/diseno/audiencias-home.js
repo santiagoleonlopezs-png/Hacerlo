@@ -278,7 +278,7 @@
   if(group){group.open=true;jump('#aud-groups-panel');}
  };
  window.audHomeTab=function(tab){
-  audienceTab=['ecosistema','registro','mapa'].includes(tab)?tab:'ecosistema';
+  audienceTab=['ecosistema','registro','individual','mapa'].includes(tab)?tab:'ecosistema';
   render();jump('#ah-workmode');
  };
  window.audienceRegistration=function(x){return '<div class="ah-workspace" id="ah-aud-setup">'+originalRegistration(x)+'</div>';};
@@ -297,9 +297,9 @@
   const audiences=x.audiences||[],people=x.audiencePeople||[];
   const qcounts=Object.fromEntries(QUADRANTS.map(q=>[q,0]));
   (people.length?people:audiences).forEach(a=>{const q=audQuadrant(a);if(q)qcounts[q]++;});
-  const tabs=[['ecosistema','Red de audiencias'],['registro','Personas y gestión'],['mapa','Distribución y estrategias']];
+  const tabs=[['ecosistema','Red de audiencias'],['registro','Personas y gestión'],['individual','Gestión individual'],['mapa','Distribución y estrategias']];
   const navigation=`<div class="ah-nav ae-navigation" id="ah-workmode" role="group" aria-label="Vista de gestión"><div class="ah-nav-tabs">${tabs.map(([key,label])=>`<button type="button" aria-pressed="${audienceTab===key}" class="${audienceTab===key?'is-active':''}" onclick="audHomeTab('${key}')">${label}</button>`).join('')}</div><div class="ah-nav-actions"><button type="button" class="ah-action-secondary" onclick="audHomeImport()">↑ Importar Excel</button><button type="button" class="ah-action-secondary" onclick="audOpenPersonForm()">＋ Persona</button><button type="button" class="ah-action-secondary" onclick="audHomeGroups()">＋ Grupo</button><button type="button" class="ah-action-primary" onclick="audQuickNew()">＋ Audiencia</button></div></div>`;
-  const content=audienceTab==='registro'?audienceRegistration(x):audienceTab==='mapa'?'<div class="ah-map-content">'+audienceMap(x,qcounts)+audDrawerHTML(x)+'</div>':ecosystemHTML(x);
+  const content=audienceTab==='individual'?GI.view(x):audienceTab==='registro'?audienceRegistration(x):audienceTab==='mapa'?'<div class="ah-map-content">'+audienceMap(x,qcounts)+audDrawerHTML(x)+'</div>':ecosystemHTML(x);
   return hcxHero('Gestión de audiencias',x,'Personas y grupos que hacen posible el cambio.','RDAIM · DISEÑO','◎')+'<div class="ah-home">'+navigation+content+'</div>';
  };
 })();
