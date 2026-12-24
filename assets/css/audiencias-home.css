@@ -239,6 +239,16 @@
 .aud-hidden-selection{color:var(--hp-muted,#a9c0cb);font-size:12px;font-weight:400}
 @media(max-width:600px){.aud-people-table .aud-action-cell{width:98px;padding:8px 6px}.aud-people-table .aud-ficha-button{min-width:82px;min-height:40px}.aud-people-table th,.aud-people-table td{font-size:12px}.aud-hidden-selection{display:block;margin-top:2px}}
 
-/* Células de adopción: mismos colores y siluetas de la formación. */
-.ae-view-switch{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.ae-view-switch button{font-size:12px;min-height:32px;padding:6px 12px}
-.ae-cell-sections{display:grid;gap:14px;width:100%;max-width:980px;margin:18px auto 0;min-width:0}.ae-cell-section{border:1px dashed #41687a;border-radius:24px;padding:16px;min-width:0;background:#0b2c40}.ae-cell-section>header{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;margin-bottom:12px;overflow-wrap:anywhere}.ae-cell-section>header strong{font-size:13px;color:#eaf8f8}.ae-cell-section small{font-size:11px;color:#b2c6d0}.ae-cell-grid{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:stretch}.ah-home .ae-cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;flex:0 1 190px;min-width:0;max-width:100%;padding:15px 12px;border:1px solid #477185;border-radius:38px;background:#092538;color:#eaf8f8;text-align:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none}.ae-cell strong{font-size:12px;font-weight:550;max-width:100%}.ah-home button.ae-cell:hover{border-color:#42d6c5;background:#10394a}.ah-home button.ae-cell:focus-visible{outline:2px solid #42d6c5;outline-offset:2px}.ae-cell .ae-people-field{max-width:100%;height:auto}.ae-cell-static{cursor:default}.ae-map-note[hidden]{display:none}@media(max-width:480px){.ae-cell-section{padding:12px 8px}.ae-cell-grid{gap:8px}.ah-home .ae-cell{flex:1 1 125px;padding:12px 8px;border-radius:28px}}
+
+/* Células discretas en el mismo radar: no duplican la formación de personas. */
+.ae-squad-unit{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%;width:var(--ae-squad-size,var(--ae-squad-width,154px));flex:0 0 auto;gap:2px}
+.ah-home .ae-squad-unit>.ae-squad{width:100%;min-width:0;padding-bottom:4px}
+.ae-cell-chips{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 5px;max-width:100%;min-width:0;padding:0 4px 3px}
+.ah-home .ae-cell-chip{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;min-width:0;max-width:100%;padding:3px 6px;margin:0;border:1px solid #41657570;border-radius:999px;background:transparent;color:#bcd7df;font-size:10px;line-height:1.22;font-weight:400;text-align:left;white-space:normal;box-shadow:none;cursor:pointer}
+.ae-cell-chip span{min-width:0;overflow-wrap:anywhere}.ae-cell-chip small{flex:none;color:#b5cbd4;font-size:9px;font-variant-numeric:tabular-nums}
+.ae-cell-dot{flex:0 0 11px;width:11px;height:11px;display:block;border:1px solid #a5c3cc45;border-radius:50%;background:var(--ae-dot,#597584);box-sizing:border-box}
+.ah-home .ae-cell-cross{border-style:dashed}
+.ah-home .ae-cell-chip:hover,.ah-home .ae-cell-chip:focus-visible{color:#eaf9f9;border-color:#62c4bd;background:#42d6c510}.ah-home .ae-cell-chip:focus-visible{outline:2px solid #42d6c5;outline-offset:2px}
+.ah-home .ae-cell-empty{cursor:default;opacity:.7}
+.ae-cell-extra{display:flex;flex-direction:column;gap:5px;align-items:center;max-width:100%;margin-top:13px}.ae-cell-extra>small{font-size:10px;color:#a9c0cb}
+@media(max-width:480px){.ae-squad-unit{width:calc((100% - 8px)/2)}.ae-cell-chips{padding-inline:0;gap:3px}.ah-home .ae-cell-chip{min-height:25px;padding:4px 5px}.ah-home .ae-squad-unit>.ae-squad{width:100%}}

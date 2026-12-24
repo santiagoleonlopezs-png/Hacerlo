@@ -29,7 +29,7 @@
   return {counts,total:people.length};
  }
 
- let ecosystemInitiative=null,ecosystemSelected=null,ecosystemScope=AUD_GENERAL_ADOPTION,ecosystemSearch='',ecosystemView='audiences';
+ let ecosystemInitiative=null,ecosystemSelected=null,ecosystemScope=AUD_GENERAL_ADOPTION,ecosystemSearch='';
  audienceTab='ecosistema';
 
  function jump(selector){document.querySelector(selector)?.scrollIntoView({behavior:'smooth',block:'start'});}
@@ -111,37 +111,39 @@
   }).join('');
   return '<svg class="ae-people-field" style="--ae-field-width:'+Math.round(width*.70)+'px" viewBox="0 0 '+width+' '+height+'" width="'+Math.round(width*.70)+'" height="'+Math.round(height*.70)+'" aria-hidden="true">'+glyphs+'</svg>';
  }
- function squadNode(n){
+ function squadNode(n,section){
   const selected=ecosystemSelected===n.id;
   const status=!n.applies?'No aplica':!n.total?'Sin personas registradas para esta valoración':number(n.evidenced)+' de '+number(n.total)+(n.scope===AUTHORITY_SCOPE?' clasificadas':' con evidencia');
   const authority=Object.prototype.hasOwnProperty.call(AUD_AUTH,n.a.authority)?n.a.authority:'';
   const readable=(n.a.name||'Sin nombre')+', '+number(n.population)+' personas representadas, '+number(n.assigned)+' asignadas. '+status+'.'+(authority?' Incidencia de la audiencia: '+authority+'.':'');
-  return `<button type="button" class="ae-node ae-squad${selected?' is-selected':''}${n.applies?'':' is-not-applicable'}" style="--ae-squad-width:${n.width}px" aria-pressed="${selected}" aria-label="${esc(readable)}" data-audience-id="${esc(n.id)}" onpointerenter="if(event.pointerType!=='touch')audEcoPreview(this)" onpointerleave="audEcoHidePreview()" onfocus="audEcoPreview(this)" onblur="audEcoHidePreview()" onclick="audEcoSelect(this.dataset.audienceId)">
+  return `<div class="ae-squad-unit" style="--ae-squad-width:${n.width}px"><button type="button" class="ae-node ae-squad${selected?' is-selected':''}${n.applies?'':' is-not-applicable'}" style="--ae-squad-width:${n.width}px" aria-pressed="${selected}" aria-label="${esc(readable)}" data-audience-id="${esc(n.id)}" onpointerenter="if(event.pointerType!=='touch')audEcoPreview(this)" onpointerleave="audEcoHidePreview()" onfocus="audEcoPreview(this)" onblur="audEcoHidePreview()" onclick="audEcoSelect(this.dataset.audienceId)">
     <span class="ae-squad-heading">
       <span class="ae-squad-name">${esc(n.a.name||'Sin nombre')}</span>
       <span class="ae-squad-meta"><strong>${number(n.population)}</strong> ${n.population===1?'persona':'personas'}</span>
     </span>
     <span class="ae-squad-ranks">${personField(n)}</span>
     ${!n.applies?'<span class="ae-squad-scope">No aplica</span>':''}
-   </button>`;
+   </button>${cellChips(section?.cells||[])}</div>`;
  }
  function initiativeFront(x){
   return `<div class="ae-initiative-front"><span class="ae-initiative-flag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4m0 1c4-4 9 4 15 0v11c-6 4-11-4-15 0"/></svg></span><div><small>Iniciativa</small><strong>${esc(x.name||'Iniciativa activa')}</strong></div></div>`;
  }
  function legendGlyph(key,color){return '<svg viewBox="0 0 14 24" width="10" height="17" aria-hidden="true">'+personGlyph(key,color)+'</svg>';}
- function matchingRows(rows){
-  const q=ecosystemSearch.trim().toLocaleLowerCase('es');
-  return q?rows.filter(r=>String(r.a.name||'').toLocaleLowerCase('es').includes(q)):rows;
+ function searchKey(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');}
+ function matchingRows(rows,model){
+  const q=searchKey(ecosystemSearch.trim());
+  if(!q)return rows;
+  return rows.filter(r=>searchKey(r.a.name).includes(q)||model?.sections.find(s=>s.id===r.id)?.cells.some(c=>searchKey(c.name).includes(q)));
  }
  function cellModel(x,scope=AUD_GENERAL_ADOPTION){
   const unique=people=>[...new Map(people.filter(p=>p.id!=null&&String(p.id)!=='').map(p=>[String(p.id),p])).values()];
   const all=unique(x.audiencePeople||[]),groups=audGroups(x),audiences=x.audiences||[],rows=ecosystemModel(x,scope);
-  const cross=groups.filter(g=>!g.audienceId);
-  const crossIds=new Set(unique(cross.flatMap(g=>audGroupMembers(x,g))).map(p=>String(p.id)));
-  const cell=(name,people,extra=0,applies=true)=>{
+  const cross=groups.filter(g=>!g.audienceId).map(g=>({g,people:unique(audGroupMembers(x,g))}));
+  const crossIds=new Set(cross.flatMap(({people})=>people.map(p=>String(p.id))));
+  const cell=(name,people,extra=0,applies=true,kind='local')=>{
    people=unique(people);
    const summary=scope===AUTHORITY_SCOPE?authoritySummary(people):applies?audAdoptionSummary(x,scope,people):{total:0,counts:zeroStages()};
-   return {name,people,ids:people.map(p=>String(p.id)),assigned:people.length,population:people.length+extra,total:summary.total,counts:summary.counts,scope};
+   return {name,people,ids:people.map(p=>String(p.id)),assigned:people.length,population:people.length+extra,total:summary.total,counts:summary.counts,scope,kind};
   };
   const sections=rows.map(row=>{
    const people=all.filter(p=>audPersonAudienceIds(p).includes(row.id));
@@ -149,46 +151,56 @@
    const cells=local.map(g=>cell(g.name||'Grupo sin nombre',audGroupMembers(x,g),0,row.applies));
    const localIds=new Set(cells.flatMap(c=>c.ids));
    const ungrouped=people.filter(p=>!localIds.has(String(p.id))&&!crossIds.has(String(p.id)));
-   const crossOnly=people.filter(p=>!localIds.has(String(p.id))&&crossIds.has(String(p.id)));
-   if(ungrouped.length)cells.push(cell('Sin grupo',ungrouped,0,row.applies));
-   if(crossOnly.length)cells.push(cell('Solo grupos interaudiencias',crossOnly,0,row.applies));
+   for(const {g,people:members} of cross){
+    const subset=members.filter(p=>audPersonAudienceIds(p).includes(row.id));
+    if(subset.length)cells.push(cell(g.name||'Grupo sin nombre',subset,0,row.applies,'cross'));
+   }
+   if(ungrouped.length)cells.push(cell('Sin grupo',ungrouped,0,row.applies,'ungrouped'));
    const unregistered=Math.max(0,(row.declared??0)-people.length);
-   if(unregistered)cells.push(cell('Sin registro individual',[],unregistered));
+   if(unregistered)cells.push(cell('Sin registro individual',[],unregistered,true,'unregistered'));
    return {id:row.id,name:row.a.name||'Sin nombre',total:people.length,cells};
   });
-  if(cross.length)sections.push({id:'__cross__',name:'Grupos interaudiencias',total:crossIds.size,cells:cross.map(g=>cell(g.name||'Grupo sin nombre',audGroupMembers(x,g)))});
+  if(cross.length)sections.push({id:'__cross__',name:'Grupos interaudiencias',total:crossIds.size,cells:cross.map(({g,people})=>cell(g.name||'Grupo sin nombre',people,0,true,'cross'))});
   const known=new Set(audiences.map(a=>String(a.id))),unassigned=all.filter(p=>!audPersonAudienceIds(p).some(id=>known.has(id)));
-  if(unassigned.length)sections.push({id:'__unassigned__',name:'Sin audiencia',total:unassigned.length,cells:[cell('Sin audiencia ni grupo',unassigned.filter(p=>!crossIds.has(String(p.id)))),cell('En grupos interaudiencias',unassigned.filter(p=>crossIds.has(String(p.id))))].filter(c=>c.assigned)});
+  if(unassigned.length){
+   const cells=cross.map(({g,people})=>cell(g.name||'Grupo sin nombre',people.filter(p=>!audPersonAudienceIds(p).some(id=>known.has(id))),0,true,'cross')).filter(c=>c.assigned);
+   const noGroup=unassigned.filter(p=>!crossIds.has(String(p.id)));
+   if(noGroup.length)cells.push(cell('Sin grupo',noGroup,0,true,'ungrouped'));
+   sections.push({id:'__unassigned__',name:'Sin audiencia',total:unassigned.length,cells});
+  }
   return {sections,total:all.length};
  }
- function cellsHTML(x,rows){
-  const model=cellModel(x,ecosystemScope),q=ecosystemSearch.trim().toLocaleLowerCase('es');
-  const unit=formationUnit([...rows,...model.sections.flatMap(s=>s.cells)]);
-  const visible=model.sections.map(s=>({...s,cells:!q||s.name.toLocaleLowerCase('es').includes(q)?s.cells:s.cells.filter(c=>c.name.toLocaleLowerCase('es').includes(q))})).filter(s=>!q||s.name.toLocaleLowerCase('es').includes(q)||s.cells.length);
-  const card=c=>{
-   const figures=formationFigures(c,unit),cols=Math.min(10,Math.max(1,Math.ceil(Math.sqrt(figures.length*1.35))));
-   const label=esc(c.name)+' · '+number(c.population)+' '+(c.population===1?'persona':'personas');
-   const inside='<strong>'+esc(c.name)+'</strong><small>'+number(c.population)+' '+(c.population===1?'persona':'personas')+'</small>'+personField({...c,figures,cols});
-   return c.ids.length?'<button type="button" class="ae-cell" aria-label="'+label+' · Gestionar personas" data-ids="'+esc(JSON.stringify(c.ids))+'" onclick="audEcoCell(this)">'+inside+'</button>':'<div class="ae-cell ae-cell-static">'+inside+'</div>';
-  };
-  return '<div class="ae-map-canvas"><div class="ae-formation ae-cell-formation">'+initiativeFront(x)+'<div class="ae-cell-sections">'+visible.map(s=>'<section class="ae-cell-section"><header><strong>'+esc(s.name)+'</strong><small>'+number(s.total)+' personas registradas únicas</small></header><div class="ae-cell-grid">'+(s.cells.length?s.cells.map(card).join(''):'<small>Sin grupos ni personas registradas</small>')+'</div></section>').join('')+(!visible.length?'<p>No encontramos audiencias ni grupos.</p>':'')+'</div></div><p class="ae-map-note">'+number(model.total)+' personas únicas en la iniciativa. '+(unit===1?'Cada figura representa una persona.':'Cada figura representa hasta '+number(unit)+' personas del mismo estado.')+' Las pertenencias múltiples pueden aparecer en varias células; los totales de personas únicas no se suman entre grupos.</p></div>';
+ // Las siluetas de la audiencia siguen siendo la única representación de su población.
+ // El pequeño círculo de cada célula resume estados, no agrega personas al radar.
+ function cellChip(c){
+  const segments=ranks(c.scope).map(([key,m])=>({color:m.color,n:c.counts[key]||0,label:m.label})).filter(v=>v.n);
+  if(c.assigned>c.total)segments.push({color:'#839daf',n:c.assigned-c.total,label:'No aplica'});
+  let from=0;
+  const stops=segments.map(v=>{const to=from+100*v.n/c.assigned,out=v.color+' '+from+'% '+to+'%';from=to;return out;});
+  const ring=stops.length?'conic-gradient('+stops.join(',')+')':'#597584';
+  const title=c.name+' · '+number(c.assigned)+' '+(c.assigned===1?'persona':'personas')+(c.kind==='cross'?' · Grupo interaudiencias (integrantes de esta audiencia)':'')+(segments.length?' · '+segments.map(v=>v.label+': '+number(v.n)).join(', '):'');
+  const inner='<i class="ae-cell-dot" style="--ae-dot:'+ring+'" aria-hidden="true"></i><span>'+esc(c.name)+'</span><small>'+number(c.assigned)+'</small>';
+  return c.ids.length?'<button type="button" class="ae-cell-chip'+(c.kind==='cross'?' ae-cell-cross':'')+'" title="'+esc(title)+'" aria-label="'+esc(title+' · Gestionar personas')+'" data-ids="'+esc(JSON.stringify(c.ids))+'" onclick="audEcoCell(this)">'+inner+'</button>':'<span class="ae-cell-chip ae-cell-empty" title="'+esc(title)+'">'+inner+'</span>';
+ }
+ function cellChips(cells){
+  const visible=cells.filter(c=>c.kind!=='unregistered');
+  return visible.length?'<div class="ae-cell-chips" aria-label="Células de la audiencia">'+visible.map(cellChip).join('')+'</div>':'';
  }
  function mapHTML(x,rows){
-  if(ecosystemView==='cells')return cellsHTML(x,rows);
-  const visible=matchingRows(rows);
-  if(!visible.length)return `<div class="ae-empty"><svg viewBox="0 0 42 26" width="44" height="28" aria-hidden="true">${personGlyph('unknown','#7bded5')}${'<g transform="translate(14 0)">'+personGlyph('unknown','#7bded5')+'</g><g transform="translate(28 0)">'+personGlyph('unknown','#7bded5')+'</g>'}</svg><h3>${rows.length?'No encontramos esa audiencia':'Agrega tu primera audiencia'}</h3><p>${rows.length?'Prueba con otro nombre.':'Crea una audiencia o importa tus registros para construir el mapa.'}</p>${rows.length?'<button class="secondary" type="button" onclick="audEcoClearSearch()">Limpiar búsqueda</button>':'<button class="primary" type="button" onclick="audQuickNew()">Crear audiencia</button>'}</div>`;
+  const model=cellModel(x,ecosystemScope),visible=matchingRows(rows,model),q=searchKey(ecosystemSearch.trim());
+  const extras=model.sections.filter(s=>s.id==='__unassigned__'||s.id==='__cross__').map(s=>({...s,cells:s.cells.filter(c=>(s.id!=='__cross__'||!c.assigned)&&(!q||searchKey(s.name).includes(q)||searchKey(c.name).includes(q)))})).filter(s=>s.cells.length);
+  if(!visible.length&&!extras.length)return `<div class="ae-empty"><svg viewBox="0 0 42 26" width="44" height="28" aria-hidden="true">${personGlyph('unknown','#7bded5')}${'<g transform="translate(14 0)">'+personGlyph('unknown','#7bded5')+'</g><g transform="translate(28 0)">'+personGlyph('unknown','#7bded5')+'</g>'}</svg><h3>${q?'No encontramos esa audiencia o grupo':'Agrega tu primera audiencia'}</h3><p>${q?'Prueba con otro nombre.':'Crea una audiencia o importa tus registros para construir el mapa.'}</p>${q?'<button class="secondary" type="button" onclick="audEcoClearSearch()">Limpiar búsqueda</button>':'<button class="primary" type="button" onclick="audQuickNew()">Crear audiencia</button>'}</div>`;
   const {nodes}=formationLayout(visible,rows);
-  // Limitar el frente a bloques equilibrados (p. ej. seis audiencias en 3 + 3).
-  // Las filas se adaptan al ancho disponible sin reducir el tamaño de las figuras.
   const count=nodes.length,columns=count<=4?count:count<=6||count%4===1?3:4;
-  const squadSize=Math.max(...nodes.map(n=>n.width));
-  const formationWidth=columns*squadSize+(columns-1)*12;
+  const squadSize=Math.max(138,...nodes.map(n=>n.width));
+  const formationWidth=columns*squadSize+Math.max(0,columns-1)*12;
   return `<div class="ae-map-canvas">
     <div class="ae-formation">
       ${initiativeFront(x)}
-      <div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Red de audiencias, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
-        ${nodes.map(squadNode).join('')}
-      </div>
+      ${nodes.length?`<div class="ae-squads" style="--ae-squad-size:${squadSize}px;--ae-formation-width:${formationWidth}px" role="group" aria-label="Red de audiencias, ${authorityActive()?'mayor incidencia registrada al frente':'niveles de adopción más desarrollados al frente'}">
+        ${nodes.map(n=>squadNode(n,model.sections.find(s=>s.id===n.id))).join('')}
+      </div>`:''}
+      ${extras.map(s=>'<div class="ae-cell-extra"><small>'+esc(s.name)+'</small>'+cellChips(s.cells)+'</div>').join('')}
     </div>
     <div class="ae-tooltip" id="ae-tooltip" role="tooltip" hidden><strong data-ae-name></strong><span data-ae-population></span><span data-ae-adoption></span><span data-ae-stages></span></div>
    </div>`;
@@ -213,16 +225,16 @@
    </section>`;
  }
  function ecosystemHTML(x){
-  const rows=ecosystemModel(x,ecosystemScope),visible=matchingRows(rows),active=visible.find(r=>r.id===ecosystemSelected);
+  const rows=ecosystemModel(x,ecosystemScope),visible=matchingRows(rows,cellModel(x,ecosystemScope)),active=visible.find(r=>r.id===ecosystemSelected);
   const people=[...new Map((x.audiencePeople||[]).filter(p=>p.id!=null&&String(p.id)!=='').map(p=>[String(p.id),p])).values()],classified=people.filter(p=>!!audQuadrant(p)).length;
   const associated=(x.behaviors||[]).filter(b=>rows.some(r=>behaviorAppliesToAudience(b,r.a))).length;
   const options=(x.behaviors||[]).filter(b=>b.id).map(b=>`<option value="${esc(b.id)}" ${String(b.id)===ecosystemScope?'selected':''}>${esc(audBehaviorName(b))}</option>`).join('');
   return `<section class="ae-ecosystem panel">
     <div class="ae-heading"><div><h2>Red de audiencias</h2><p>${number(rows.length)} audiencias · ${number(people.length)} personas registradas · ${number(associated)} comportamientos asociados</p></div><button type="button" class="ae-text-button" onclick="audEcoStrategic()">Mapa estratégico ↗</button></div>
     <div class="ae-compact-stats"><span>${number(classified)} de ${number(people.length)} personas clasificadas</span><button class="ae-text-button" type="button" onclick="audEcoAllPeople()">Gestionar personas ↗</button></div>
-    ${(rows.length||ecosystemView==='cells')?`<div class="ae-controls"><label>Ver en la red<select id="ae-scope" onchange="audEcoScope(this.value)"><option value="${AUD_GENERAL_ADOPTION}" ${ecosystemScope===AUD_GENERAL_ADOPTION?'selected':''}>Adopción transversal</option><option value="${AUTHORITY_SCOPE}" ${authorityActive()?'selected':''}>Incidencia de personas</option>${options?'<optgroup label="Por comportamiento">'+options+'</optgroup>':''}</select></label><label>${ecosystemView==='cells'?'Buscar audiencia o grupo':'Buscar audiencia'}<input id="ae-search" type="search" value="${esc(ecosystemSearch)}" placeholder="${ecosystemView==='cells'?'Nombre de audiencia o grupo':'Nombre de audiencia'}" oninput="audEcoSearch(this.value)"></label></div>`:''}
-    <div class="ae-view-switch" role="group" aria-label="Vista de la red"><button type="button" class="${ecosystemView==='audiences'?'primary':'secondary'}" aria-pressed="${ecosystemView==='audiences'}" onclick="audEcoView('audiences')">Por audiencias</button><button type="button" class="${ecosystemView==='cells'?'primary':'secondary'}" aria-pressed="${ecosystemView==='cells'}" onclick="audEcoView('cells')">Por células</button></div><div class="ae-workspace${active?' has-detail':''}"><div class="ae-map-pane"><div id="ae-map-content">${mapHTML(x,rows)}</div>
-       ${(rows.length||ecosystemView==='cells')?`<div class="ae-legend">${ranks(ecosystemScope).map(([key,m])=>`<span>${legendGlyph(key,m.color)}${esc(m.label)}</span>`).join('')}${ecosystemScope!==AUD_GENERAL_ADOPTION&&!authorityActive()?`<span>${legendGlyph('notApplicable','#839daf')}No aplica</span>`:''}<span>${legendGlyph('unregistered','#aec4cc')}Sin registro individual</span></div><p class="ae-map-note" ${ecosystemView==='cells'?'hidden':''}>${formationUnit(rows)===1?'Cada figura representa una persona.':'Cada figura representa hasta '+number(formationUnit(rows))+' personas del mismo estado.'} ${authorityActive()?'Mayor incidencia':'Mayor adopción'} al frente de cada grupo. Se muestra la población declarada o asignada (la mayor); una persona puede pertenecer a varias audiencias.</p>`:''}
+    ${(rows.length||people.length||audGroups(x).length)?`<div class="ae-controls"><label>Ver en la red<select id="ae-scope" onchange="audEcoScope(this.value)"><option value="${AUD_GENERAL_ADOPTION}" ${ecosystemScope===AUD_GENERAL_ADOPTION?'selected':''}>Adopción transversal</option><option value="${AUTHORITY_SCOPE}" ${authorityActive()?'selected':''}>Incidencia de personas</option>${options?'<optgroup label="Por comportamiento">'+options+'</optgroup>':''}</select></label><label>Buscar audiencia o grupo<input id="ae-search" type="search" value="${esc(ecosystemSearch)}" placeholder="Nombre de audiencia o grupo" oninput="audEcoSearch(this.value)"></label></div>`:''}
+    <div class="ae-workspace${active?' has-detail':''}"><div class="ae-map-pane"><div id="ae-map-content">${mapHTML(x,rows)}</div>
+       ${(rows.length||people.length||audGroups(x).length)?`<div class="ae-legend">${ranks(ecosystemScope).map(([key,m])=>`<span>${legendGlyph(key,m.color)}${esc(m.label)}</span>`).join('')}${ecosystemScope!==AUD_GENERAL_ADOPTION&&!authorityActive()?`<span>${legendGlyph('notApplicable','#839daf')}No aplica</span>`:''}<span>${legendGlyph('unregistered','#aec4cc')}Sin registro individual</span></div><p class="ae-map-note">${formationUnit(rows)===1?'Cada figura representa una persona.':'Cada figura representa hasta '+number(formationUnit(rows))+' personas del mismo estado.'} ${authorityActive()?'Mayor incidencia':'Mayor adopción'} al frente de cada grupo. Se muestra la población declarada o asignada (la mayor); una persona puede pertenecer a varias audiencias. Los círculos de células resumen los grupos sin sumar población.</p>`:''}
     </div>${detailHTML(x,active)}</div>
    </section>`;
  }
@@ -230,7 +242,6 @@
   audPersonFilters={audienceId:String(id),team:'',direction:'',search:''};
   audFilterRows=[];audPeoplePage=0;audPeopleView=authorityActive()?'authority':'adoption';audBehaviorId=authorityActive()?AUD_GENERAL_ADOPTION:ecosystemScope;
  }
- window.audEcoView=function(view){ecosystemView=view==='cells'?'cells':'audiences';ecosystemSelected=null;ecosystemSearch='';audUIRender();};
  window.audEcoCell=function(el){const ids=JSON.parse(el.dataset.ids||'[]');if(Array.isArray(ids)&&ids.length)GI.openCell(ids,ecosystemScope);};
  window.audEcoScope=function(scope){
   ecosystemScope=scope===AUTHORITY_SCOPE||scope===AUD_GENERAL_ADOPTION||scopeBehavior(current(),scope)?String(scope):AUD_GENERAL_ADOPTION;
@@ -238,7 +249,7 @@
  };
  window.audEcoSearch=function(value){
   ecosystemSearch=String(value||'');
-  const x=current(),rows=ecosystemModel(x,ecosystemScope),visible=matchingRows(rows);
+  const x=current(),rows=ecosystemModel(x,ecosystemScope),visible=matchingRows(rows,cellModel(x,ecosystemScope));
   if(ecosystemSelected&&!visible.some(r=>r.id===ecosystemSelected)){
    ecosystemSelected=null;
    const focus=document.getElementById('ae-search'),pos=focus?.selectionStart;
@@ -332,7 +343,7 @@
  window.audienceManagementPage=function(x){
   if(ecosystemInitiative!==String(x.id)){
    if(ecosystemInitiative!==null)audienceTab='ecosistema';
-   ecosystemInitiative=String(x.id);ecosystemSelected=null;ecosystemScope=AUD_GENERAL_ADOPTION;ecosystemSearch='';ecosystemView='audiences';
+   ecosystemInitiative=String(x.id);ecosystemSelected=null;ecosystemScope=AUD_GENERAL_ADOPTION;ecosystemSearch='';
   }
   audInitPeopleUI(x);
   if(typeof graphSyncAudiences==='function'&&graphSyncAudiences(x))save();

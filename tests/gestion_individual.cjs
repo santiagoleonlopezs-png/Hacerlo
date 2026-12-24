@@ -117,11 +117,11 @@ assert.equal(cellMap.total,5);assert.equal(a.total,2);assert.equal(b.total,3);as
 assert.equal(a.cells.find(c=>c.name==='Segundo grupo').ids.join(','),'p1');
 assert.equal(a.cells.find(c=>c.name==='Grupo líderes').ids.join(','),'p1,outside');
 assert.equal(b.cells.find(c=>c.name==='Sin grupo').ids.join(','),'p3');
-assert.equal(b.cells.find(c=>c.name==='Solo grupos interaudiencias').ids.join(','),'p1,p2');
+assert.equal(b.cells.find(c=>c.name==='Grupo interaudiencias').ids.join(','),'p1,p2');
 assert.equal(cellMap.sections.find(s=>s.id==='__unassigned__').total,1);
 assert.equal(a.cells.find(c=>c.name==='Sin registro individual').population,10);
 const behaviorCells=ctx.audEcoCellModel(cellsFixture,'specific');
-assert.equal(behaviorCells.sections.find(s=>s.id==='b').cells.find(c=>c.name==='Solo grupos interaudiencias').total,0);
+assert.equal(behaviorCells.sections.find(s=>s.id==='b').cells.find(c=>c.name==='Grupo interaudiencias').total,0);
 const personOne=cellsFixture.audiencePeople.find(p=>p.id==='p1'),personThree=cellsFixture.audiencePeople.find(p=>p.id==='p3');
 const historyBefore=JSON.stringify(personOne.adoptionHistory);
 const observation={scope:'general',stage:'understands',observedOn:'2026-04-03',source:'Ejercicio de prueba',evidence:'Identificó el cambio y sus objetivos.',context:'observed'};
@@ -133,10 +133,15 @@ assert.equal(ctx.audRecordAdoption(cellsFixture,new Set(['p1','p3','p3']),{...ob
 assert.equal(personThree.adoptionHistory.at(-1).mode,'bulk');
 assert.equal(cellModel().sections.find(s=>s.id==='b').cells.find(c=>c.name==='Sin grupo').counts.tries,1);
 setImmediate(()=>{
- ctx.audHomeTab('ecosistema');ctx.audEcoView('cells');assert.match(html,/Por células/);assert.match(html,/Sin registro individual/);
- ctx.audEcoView('audiences');assert.match(html,/ae-squad/);
+ project.audienceGroupsV1=[{id:'real-group',name:'Equipo de implementación',audienceId:'a',personIds:['p1']},{id:'cross-group',name:'Célula transversal',personIds:['p1','p2']}];
+ ctx.audHomeTab('ecosistema');assert.match(html,/ae-squad-unit/);assert.match(html,/Sin registro individual/);assert.match(html,/Equipo de implementación/);assert.match(html,/Célula transversal/);assert.match(html,/ae-cell-cross/);assert.match(html,/conic-gradient/);assert.doesNotMatch(html,/Por células|Por audiencias|ae-cell-sections|ae-view-switch/);
+ assert.equal((html.match(/class="ae-map-canvas"/g)||[]).length,1);
+ assert.equal((html.match(/data-person-count="1"/g)||[]).length,30);
+ const searchTarget={innerHTML:''};doc.getElementById=id=>id==='ae-map-content'?searchTarget:null;
+ ctx.audEcoSearch('celula transversal');assert.match(searchTarget.innerHTML,/Célula transversal/);assert.doesNotMatch(searchTarget.innerHTML,/Audiencia sin registro/);
+ ctx.audEcoClearSearch();doc.getElementById=()=>null;
  ctx.audHomeTab('individual');assert.match(html,/Actualizar/);assert.match(html,/Gestión individual/);
- gi.openCell(['p1','p1','missing'],'__general__');assert.match(html,/Grupo consultado · 1 personas/);assert.match(html,/bulkAdoption\(0\)/);
+ ctx.audEcoCell({dataset:{ids:JSON.stringify(['p1','p1','missing'])}});assert.match(html,/Grupo consultado · 1 personas/);assert.match(html,/bulkAdoption\(0\)/);
  gi.selectAll(true);ctx.render();assert.match(html,/Actualizar adopción \(1\)/);
  console.log('Células y adopción individual/masiva OK');
 });
