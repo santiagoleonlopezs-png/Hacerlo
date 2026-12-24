@@ -87,7 +87,7 @@ window.GI=(()=>{
   const ids=new Set(list(x.audiencePeople).map(p=>String(p.id)));
   for(const id of o.selected)if(!ids.has(id))o.selected.delete(id);
   if(!o.ready&&!o.loading&&!o.error)queueMicrotask(()=>{if(valid(o))load(x)});
-  return `<section class="panel gi" id="gi-root"><div class="gi-line"><h2>Gestión individual</h2>${button('Seguimiento de participantes','session()','primary')}</div>
+  return `<section class="panel gi" id="gi-root"><div class="gi-line"><h2>Gestión individual</h2>${button('Registrar asistencia','bulk()','primary')}${button('Seguimiento de participantes','session()')}</div>
    <details class="gi-filters" ${o.filters?'open':''} ontoggle="GI.filters(this.open)"><summary>Filtros y opciones de visualización</summary>
    ${audPersonFilterHTML(x)}<div class="gi-line">${audBehaviorPicker(x)}
    ${['from','to'].map((k,i)=>`<label>${i?'Hasta':'Desde'}<input type="date" value="${o[k]}" onchange="GI.filter('${k}',this.value)"></label>`).join('')}
@@ -108,7 +108,7 @@ window.GI=(()=>{
   const start=s.page*40;
   return `<div class="gi-line gi-tabs">${quick.map((q,i)=>button(q+' · '+data.filter(tests[i]).length,'tab('+i+')',i===s.tab?'primary':'secondary')).join('')}${button('Actualizar','reload()')}</div>
   <small>Atención si hay menos del 50 % de cumplimiento o un seguimiento vencido. Los pendientes de registro y las ausencias justificadas se excluyen del cálculo. Las rutas cuentan desde el inicio identificado. Adopción y compromisos muestran el estado actual.</small>
-  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${button('Limpiar selección','selectAll(false)')}${button('Crear grupo ('+s.selected.size+')','group()')}${button('Asignar acción','session(null,true)')}${button('Crear intervención','create()')}</div>
+  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${button('Limpiar selección','selectAll(false)')}${button('Crear grupo ('+s.selected.size+')','group()')}${button('Asignar acción por correos','bulk(\'assign\')')}${s.selected.size?button('Asignar seleccionados','session(null,true)'):''}${button('Crear intervención','create()')}</div>
   <div class="gi-scroll"><table><thead><tr><th>Persona</th>${labels.map((l,i)=>'<th>'+button(l+(s.sort===i?(s.order===1?' ↑':' ↓'):''),'sort('+i+')')+'</th>').join('')}<th>Adopción actual</th><th></th></tr></thead>
   <tbody>${filtered.slice(start,start+40).map(({p,stats,b,overdue,pending},j)=>`<tr><td><label><input type="checkbox" onchange="GI.toggle(${start+j},this.checked)" ${s.selected.has(String(p.id))?'checked':''}> ${esc(p.name)}</label><small>${esc(p.job||p.code)}${overdue?' · Vencido':pending.length?' · Compromiso pendiente':''}</small></td>
   ${stats.map((v,i)=>`<td>${button(v.total?v.n+'/'+v.total+' · '+Math.round(100*v.rate)+'%':v.items.length?'Sin evaluar':'—','person('+(start+j)+','+i+')','secondary gi-num '+(v.rate===null?'':v.rate<.5?'gi-low':v.rate===1?'gi-high':'gi-mid'))}</td>`).join('')}
@@ -233,6 +233,88 @@ window.GI=(()=>{
    else indices.push(i);
   }
   return {indices,issues,repeats};
+ }
+ // No reemplaza la convocatoria: actualiza únicamente las identidades reconocidas.
+ function mergeBulkMarks(previous,ids,mode){
+  const marks=new Map(Object.entries(previous||{}));
+  let changed=0,already=0,conflicts=0;
+  for(const id of new Set(ids.map(String))){
+   const old=marks.get(id);
+   if((mode==='assign'&&old&&old!=='out')||(mode!=='assign'&&old==='yes')){already++;continue;}
+   if(mode!=='assign'&&['no','partial','excused'].includes(old))conflicts++;
+   marks.set(id,mode==='assign'?'pending':'yes');changed++;
+  }
+  return {marks:Object.fromEntries(marks),changed,already,conflicts};
+ }
+ async function bulk(mode='attendance'){
+  const x=current(),o=state(x),actions=list(x.actions),assign=mode==='assign';
+  if(!actions.length)return alert('Crea una acción en el Plan de Cambio para registrar participantes.');
+  if(!list(x.audiencePeople).length)return alert('Registra primero las personas de la iniciativa.');
+  const el=panel(assign?'Asignar acción por correos':'Registrar asistencia','<p>Consultando acciones y registros…</p>');
+  await load(x);
+  if(!valid(o)||!el.isConnected)return;
+  el.querySelector('p').remove();
+  if(o.error){el.querySelector('.gi-message').textContent=o.error;return;}
+  el.insertAdjacentHTML('beforeend',`<form><label>Correos de las personas<textarea id="gi-bulk-emails" required placeholder="Pega aquí los correos desde Excel, Teams o una lista"></textarea></label>
+   <small>Busca en todas las personas de esta iniciativa, sin importar audiencia, grupo o filtro. Los correos sin coincidencia no crearán personas ni modificarán otros registros.</small>
+   <div id="gi-bulk-matches" role="status" aria-live="polite"></div>
+   <label>Acción del Plan de Cambio<select id="gi-bulk-action" required>${options([['','Selecciona la acción'],...actions.map((a,i)=>[i,(a.name||'Acción')+(a.dimension?' · '+a.dimension:'')+(a.start?' · '+a.start:'')])],'')}</select></label>
+   <div id="gi-bulk-session" hidden><label>Sesión o actividad<select id="gi-bulk-record"></select></label><label id="gi-bulk-date-label">Fecha de la actividad<input id="gi-bulk-date" type="date" ${assign?'':`max="${today()}"`}></label></div>
+   <small>${assign?'Las personas nuevas quedarán pendientes de asistencia. Las ya asignadas conservarán su estado.':'Las coincidencias quedarán como Asistió. No se marcará ausencia a quienes no estén en la lista.'}</small>
+   <div class="gi-line"><button type="submit" class="primary" disabled>${assign?'Asignar personas':'Registrar asistencia'}</button></div></form><div id="gi-bulk-result"></div>`);
+  const f=el.querySelector('form'),mail=f.querySelector('textarea'),picker=f.querySelector('#gi-bulk-action'),sessionsHost=f.querySelector('#gi-bulk-session'),record=f.querySelector('#gi-bulk-record'),date=f.querySelector('#gi-bulk-date'),dateLabel=f.querySelector('#gi-bulk-date-label'),report=f.querySelector('#gi-bulk-matches'),submit=f.querySelector('button[type=submit]');
+  let sessions=[],action=null,actionIndex=-1;
+  const people=()=>list(x.audiencePeople).filter(p=>p.id!=null&&String(p.id)!=='');
+  const match=()=>{const directory=people(),result=matchEmails(mail.value,directory);return {...result,ids:result.indices.map(i=>String(directory[i].id))};};
+  const selectedRecord=()=>sessions.find(r=>r.id===record.value);
+  const preview=()=>{
+   const result=match();
+   report.textContent=mail.value.trim()?result.ids.length+' personas identificadas · '+result.issues.length+' correos descartados · '+result.repeats+' repetidos':'';
+   if(result.issues.length)report.insertAdjacentHTML('beforeend',fold('Ver correos descartados',result.issues.map(v=>'<div>'+esc(v.replace(' · fuera de la lista',' · sin persona registrada'))+'</div>').join('')));
+   submit.disabled=!result.ids.length||!action||!record.value||record.value==='new'&&!date.value;
+   return result;
+  };
+  const updateDate=()=>{
+   const isNew=record.value==='new';
+   dateLabel.style.display=isNew?'':'none';date.disabled=!isNew;date.required=isNew;
+   preview();
+  };
+  const choose=()=>{
+   actionIndex=picker.value===''?-1:Number(picker.value);action=actions[actionIndex]||null;
+   sessionsHost.hidden=!action;record.disabled=!action;record.required=!!action;
+   if(!action){record.innerHTML='';updateDate();return;}
+   const key=action.giKey||csToken(action,actionIndex);
+   sessions=o.records.filter(r=>r.kind==='session'&&r.data.key===key&&r.data.attendance);
+   const rows=[...(sessions.length>1?[['','Selecciona una sesión']]:[]),...sessions.map(r=>[r.id,r.data.date+' · '+r.data.title]),['new','Nueva sesión o actividad']];
+   record.innerHTML=options(rows,sessions.length===1?sessions[0].id:sessions.length?'':'new');
+   const planned=String(action.start||'').slice(0,10);
+   date.value=/^\d{4}-\d{2}-\d{2}$/.test(planned)&&(assign||planned<=today())?planned:today();
+   updateDate();
+  };
+  mail.oninput=preview;picker.onchange=choose;record.onchange=updateDate;date.oninput=preview;choose();
+  f.onsubmit=run(el,async()=>{
+   if(!valid(o)||!action||!record.value||!el.isConnected)return;
+   const found=preview(),r=selectedRecord(),d=r?.data,isNew=record.value==='new';
+   if(!found.ids.length)throw Error('No hay correos identificados.');
+   if(!isNew&&!r)throw Error('Selecciona una sesión válida.');
+   const activityDate=d?.date||date.value;
+   if(!activityDate||!assign&&activityDate>today())throw Error('Selecciona una fecha de asistencia válida que no sea futura.');
+   if(isNew&&sessions.some(z=>z.data.date===activityDate&&norm(z.data.title)===norm(action.name)))throw Error('Ya existe ese registro para la fecha. Selecciónalo para actualizarlo.');
+   const result=mergeBulkMarks(d?.marks,found.ids,mode);
+   if(result.conflicts&&!confirm('Se actualizarán '+result.conflicts+' estados previos (ausencias, asistencias parciales o justificadas) a Asistió. ¿Continuar?'))return;
+   let key=action.giKey||csToken(action,actionIndex);
+   if(isNew&&!action.id&&!action.giKey&&!o.records.some(z=>z.kind==='session'&&z.data.key===key)){action.giKey=crypto.randomUUID();save();key=action.giKey;}
+   if(action.giKey&&isNew){const saved=await confirmCloudSave();if(!saved?.ok)throw Error('Sincroniza la acción antes de guardar.');}
+   if(!valid(o)||!el.isConnected)throw Error('La iniciativa cambió. Vuelve a abrir el registro.');
+   const item=d?{...d,marks:result.marks}:{key,title:action.name||'Acción',date:activityDate,behaviors:list(action.behaviorIds),attendance:true,awareness:false,learning:false,marks:result.marks};
+   if(result.changed)await persist('session',item,r);
+   if(!valid(o)||!el.isConnected)return;
+   submit.hidden=true;f.querySelectorAll('input,textarea,select').forEach(v=>v.disabled=true);
+   const done=el.querySelector('#gi-bulk-result');
+   done.innerHTML=`<article><strong>${assign?'Asignación guardada':'Asistencia registrada'}</strong><div>${esc(action.name)} · ${esc(activityDate)}</div><div>${result.changed} ${assign?'asignadas':'actualizadas'} · ${result.already} sin cambios · ${found.issues.length} descartadas</div></article>`;
+   if(!assign){const download=document.createElement('button');download.type='button';download.className='secondary';download.textContent='Descargar asistencia en Excel';download.onclick=()=>{try{exportAttendance(x,action,item,people());}catch(err){el.querySelector('.gi-message').textContent=err.message;}};done.append(download);}
+   done.scrollIntoView({block:'nearest'});
+  });
  }
  // OOXML sin fórmulas ni conexión externa. Los textos y códigos se conservan como cadenas.
  function workbook(rows){
@@ -382,7 +464,7 @@ window.GI=(()=>{
   picker.onchange=choose;choose();
  }
  function reset(){s.limits=['','',''];s.from=s.to=audBehaviorId='';s.tab=s.page=0;audClearPeopleFilters();}
- return {view,person,session,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,workbook,
+ return {view,person,session,bulk,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,mergeBulkMarks,workbook,
  filters:v=>s.filters=v,reload:()=>load(current()),tab:i=>{s.tab=i;s.page=0;refreshTable();},
  filter:(k,v)=>{s[k]=v;s.page=0;refreshTable();},limit:(i,v)=>{s.limits[i]=v;s.page=0;refreshTable();},
  page:d=>{s.page+=d;refreshTable();},sort:i=>{s.order=s.sort===i?-s.order:1;s.sort=i;refreshTable();},
