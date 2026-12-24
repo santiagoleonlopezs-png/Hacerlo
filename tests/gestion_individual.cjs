@@ -107,3 +107,36 @@ assert.equal(gi.invitationSelection(catalog,['absentAudience'],['absentGroup']).
 const custom=gi.invitationSelection(catalog,['b'],['g1']);
 const closedGroup=gi.mergeBulkMarks({outside:'yes'},['p1'],'attendance',custom);
 assert.equal(closedGroup.absent,1);assert.equal(closedGroup.marks.p1,'yes');assert.equal(closedGroup.marks.p2,'no');assert.equal(closedGroup.marks.outside,'yes');
+// Células reales: grupos superpuestos, transversales, registros sin grupo y población declarada.
+const cellsFixture=JSON.parse(JSON.stringify(populationProject));
+cellsFixture.audiencePeople.push({id:'p3',name:'Sin grupo',audienceId:'b',adoptionHistory:[]},{id:'p4',name:'Sin audiencia',adoptionHistory:[]});
+cellsFixture.audienceGroupsV1.push({id:'g3',name:'Segundo grupo',audienceId:'a',personIds:['p1','p1']});
+const cellModel=()=>ctx.audEcoCellModel(cellsFixture,'__general__');
+let cellMap=cellModel(),a=cellMap.sections.find(s=>s.id==='a'),b=cellMap.sections.find(s=>s.id==='b'),cross=cellMap.sections.find(s=>s.id==='__cross__');
+assert.equal(cellMap.total,5);assert.equal(a.total,2);assert.equal(b.total,3);assert.equal(cross.total,2);
+assert.equal(a.cells.find(c=>c.name==='Segundo grupo').ids.join(','),'p1');
+assert.equal(a.cells.find(c=>c.name==='Grupo líderes').ids.join(','),'p1,outside');
+assert.equal(b.cells.find(c=>c.name==='Sin grupo').ids.join(','),'p3');
+assert.equal(b.cells.find(c=>c.name==='Solo grupos interaudiencias').ids.join(','),'p1,p2');
+assert.equal(cellMap.sections.find(s=>s.id==='__unassigned__').total,1);
+assert.equal(a.cells.find(c=>c.name==='Sin registro individual').population,10);
+const behaviorCells=ctx.audEcoCellModel(cellsFixture,'specific');
+assert.equal(behaviorCells.sections.find(s=>s.id==='b').cells.find(c=>c.name==='Solo grupos interaudiencias').total,0);
+const personOne=cellsFixture.audiencePeople.find(p=>p.id==='p1'),personThree=cellsFixture.audiencePeople.find(p=>p.id==='p3');
+const historyBefore=JSON.stringify(personOne.adoptionHistory);
+const observation={scope:'general',stage:'understands',observedOn:'2026-04-03',source:'Ejercicio de prueba',evidence:'Identificó el cambio y sus objetivos.',context:'observed'};
+assert.equal(ctx.audRecordAdoption(cellsFixture,new Set(['p1']),observation,false).updated,1);
+assert.equal(personOne.adoptionHistory.at(-1).mode,'individual');
+assert.equal(JSON.stringify(personOne.adoptionHistory.slice(0,-1)),historyBefore);
+assert.equal(cellModel().sections.find(s=>s.id==='__cross__').cells[0].counts.understands,1);
+assert.equal(ctx.audRecordAdoption(cellsFixture,new Set(['p1','p3','p3']),{...observation,stage:'tries',bulkEvidence:'on'},true).updated,2);
+assert.equal(personThree.adoptionHistory.at(-1).mode,'bulk');
+assert.equal(cellModel().sections.find(s=>s.id==='b').cells.find(c=>c.name==='Sin grupo').counts.tries,1);
+setImmediate(()=>{
+ ctx.audHomeTab('ecosistema');ctx.audEcoView('cells');assert.match(html,/Por células/);assert.match(html,/Sin registro individual/);
+ ctx.audEcoView('audiences');assert.match(html,/ae-squad/);
+ ctx.audHomeTab('individual');assert.match(html,/Actualizar/);assert.match(html,/Gestión individual/);
+ gi.openCell(['p1','p1','missing'],'__general__');assert.match(html,/Grupo consultado · 1 personas/);assert.match(html,/bulkAdoption\(0\)/);
+ gi.selectAll(true);ctx.render();assert.match(html,/Actualizar adopción \(1\)/);
+ console.log('Células y adopción individual/masiva OK');
+});

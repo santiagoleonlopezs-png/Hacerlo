@@ -132,24 +132,25 @@ window.GI=(()=>{
   return `${query?groupReportHTML(report,query,focused,filtered.length):''}<div class="gi-line"><label>Acción del Plan de Cambio<select onchange="GI.actionFilter('actionFilter',this.value)">${options([['','Todas las acciones'],...actionOptions],s.actionFilter)}</select></label>${s.actionFilter?`<label>Sesión<select onchange="GI.actionFilter('sessionFilter',this.value)">${options([['','Todas las sesiones'],...records.map(r=>[String(r.id),r.data.date+' · '+r.data.title])],s.sessionFilter)}</select></label><label>Estado de asistencia<select onchange="GI.actionFilter('attendanceFilter',this.value)">${options([['','Todos los convocados'],...Object.entries(states).filter(([k])=>k!=='out')],s.attendanceFilter)}</select></label>`:''}</div>
   <div class="gi-line gi-tabs">${quick.map((q,i)=>button(q+' · '+data.filter(tests[i]).length,'tab('+i+')',i===s.tab?'primary':'secondary')).join('')}${button('Actualizar','reload()')}</div>
   <small>Los pendientes y ausencias justificadas se excluyen del cálculo. La participación en una acción de sensibilización o aprendizaje alimenta también su indicador correspondiente. Adopción no se infiere de la asistencia.</small>
-  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${button('Limpiar selección','selectAll(false)')}${button('Crear grupo ('+s.selected.size+')','group()')}${s.selected.size?button('Cambiar adopción ('+s.selected.size+')','bulkAdoption()','primary'):''}${button('Asignar acción por correos','bulk(\'assign\')')}${s.selected.size?button('Asignar seleccionados','session(null,true)'):''}${button('Crear intervención','create()')}</div>
+  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${button('Limpiar selección','selectAll(false)')}${button('Crear grupo ('+s.selected.size+')','group()')}${s.selected.size?button('Actualizar adopción ('+s.selected.size+')','bulkAdoption()','primary'):''}${button('Asignar acción por correos','bulk(\'assign\')')}${s.selected.size?button('Asignar seleccionados','session(null,true)'):''}${button('Crear intervención','create()')}</div>
   <div class="gi-scroll"><table><thead><tr><th>Persona</th>${s.actionFilter?'<th>Estado en la acción</th>':''}${labels.map((l,i)=>'<th>'+button(l+(s.sort===i?(s.order===1?' ↑':' ↓'):''),'sort('+i+')')+'</th>').join('')}<th>Adopción actual</th><th></th></tr></thead>
   <tbody>${filtered.slice(start,start+40).map(({p,stats,b,overdue,pending},j)=>`<tr><td><label><input type="checkbox" onchange="GI.toggle(${start+j},this.checked)" ${s.selected.has(String(p.id))?'checked':''}> ${esc(p.name)}</label><small>${esc(p.job||p.code)}${overdue?' · Vencido':pending.length?' · Compromiso pendiente':''}</small>${query?'<small>'+esc(p.email||p.correo||'')+'</small>':''}</td>${s.actionFilter?'<td>'+esc([...new Set(marksByPerson(p))].map(v=>states[v]||v).join(' · '))+'</td>':''}
   ${stats.map((v,i)=>`<td>${button(v.total?v.n+'/'+v.total+' · '+Math.round(100*v.rate)+'%':v.items.length?'Sin evaluar':'—','person('+(start+j)+','+i+')','secondary gi-num '+(v.rate===null?'':v.rate<.5?'gi-low':v.rate===1?'gi-high':'gi-mid'))}</td>`).join('')}
-  <td>${b?audStateBadge(p,b):audGeneralStateBadge(p)}</td><td>${button('Gestionar','person('+(start+j)+')')}</td></tr>`).join('')}</tbody></table></div>
+  <td>${b?audStateBadge(p,b):audGeneralStateBadge(p)} ${button('Actualizar','bulkAdoption('+(start+j)+')')}</td><td>${button('Gestionar','person('+(start+j)+')')}</td></tr>`).join('')}</tbody></table></div>
   ${!filtered.length?'<p>Sin personas para estos filtros.</p>':''}
   <div class="gi-line">${start?button('Anterior','page(-1)'):''}${filtered.length?start+1+'–'+Math.min(start+40,filtered.length)+' de '+filtered.length:''}${filtered.length>start+40?button('Siguiente','page(1)'):''}</div>`;
  }
  function refreshTable(){const el=document.getElementById('gi-list');if(el&&valid(s))el.innerHTML=table(current());}
- function bulkAdoption(){
+ function bulkAdoption(index=null){
   const x=current(),o=state(x),visible=new Set(list(o.filtered).map(m=>String(m.p.id)));
-  const selected=list(x.audiencePeople).filter(p=>o.selected.has(String(p.id))&&visible.has(String(p.id)));
+  const single=index!==null,person=single?o.filtered?.[index]?.p:null;
+  const selected=list(x.audiencePeople).filter(p=>(single?person&&String(p.id)===String(person.id):o.selected.has(String(p.id)))&&visible.has(String(p.id)));
   if(!selected.length)return alert('Selecciona las personas del filtro antes de cambiar su adopción.');
   const behaviors=audAdoptionBehaviors(x).filter(b=>selected.some(p=>audApplicable(b,p)));
   const action=list(x.actions).find((a,i)=>actionKey(a,i)===o.actionFilter),record=o.records.find(r=>String(r.id)===o.sessionFilter);
   const currentBehavior=audCurrentBehavior(x),target=behaviors.some(b=>b.id===currentBehavior?.id)?currentBehavior.id:AUD_GENERAL_ADOPTION;
   const source=action?'Acción: '+action.name+(record?' · '+record.data.title:''):'';
-  const el=panel('Cambiar adopción masivamente',`<p><strong>${selected.length} personas seleccionadas del filtro actual.</strong> La valoración se guardará para cada persona aplicable en su historial.</p>
+  const el=panel(single?'Actualizar adopción · '+person.name:'Actualizar adopción masivamente',`<p><strong>${selected.length} personas seleccionadas del filtro actual.</strong> La valoración se guardará para cada persona aplicable en su historial.</p>
    <form><label>Alcance<select name="target">${options([[AUD_GENERAL_ADOPTION,'Transversal · Estado general'],...behaviors.map(b=>[b.id,audBehaviorName(b)])],target)}</select></label>
    <div id="gi-adoption-eligible" role="status"></div>
    <label>Estado observado<select name="stage" required>${options([['','Selecciona el estado'],...Object.entries(AUD_ADOPTION_STAGES).map(([k,v])=>[k,v.label])],'')}</select></label>
@@ -159,8 +160,8 @@ window.GI=(()=>{
    <label>Evidencia observada<textarea name="evidence" required maxlength="1600" placeholder="¿Qué fue lo que demostraron o explicaron las personas?"></textarea></label>
    <label>Oportunidad de observar<select name="context">${options(Object.entries(AUD_ADOPTION_CONTEXTS),'observed')}</select></label>
    <label>Autonomía<select name="autonomy">${options([['','Sin registrar'],['supported','Con apoyo'],['independent','Sin ayuda']],'')}</select></label>
-   <label class="gi-line"><input type="checkbox" name="bulkEvidence" required> Confirmo que la evidencia aplica a todas las personas seleccionadas que correspondan a este alcance.</label>
-   <button class="primary">Guardar valoración masiva</button></form>`);
+   ${single?'':'<label class="gi-line"><input type="checkbox" name="bulkEvidence" required> Confirmo que la evidencia aplica a todas las personas seleccionadas que correspondan a este alcance.</label>'}
+   <button class="primary">Guardar valoración</button></form>`);
   const f=el.querySelector('form'),targetInput=f.elements.namedItem('target'),stage=f.elements.namedItem('stage'),eligible=el.querySelector('#gi-adoption-eligible'),help=el.querySelector('#gi-adoption-help');
   const targets=()=>{const b=behaviors.find(b=>String(b.id)===targetInput.value);return targetInput.value===AUD_GENERAL_ADOPTION?selected:selected.filter(p=>audApplicable(b,p));};
   function update(){eligible.textContent=targets().length+' aplicables de '+selected.length+' seleccionadas.';help.textContent=AUD_ADOPTION_STAGES[stage.value]?.help||'La asistencia no demuestra por sí sola comprensión o ejecución.';}
@@ -172,8 +173,8 @@ window.GI=(()=>{
    const levels=Object.keys(AUD_ADOPTION_STAGES),targetId=general?AUD_GENERAL_ADOPTION:data.behaviorId;
    const higher=targets().filter(p=>levels.indexOf(audLatestAdoption(p,targetId)?.stage)>levels.indexOf(data.stage)).length;
    if(higher&&!confirm(higher+' personas tienen un estado de adopción superior. ¿Registrar igualmente esta nueva observación?'))return;
-   const result=audRecordAdoption(x,new Set(selected.map(p=>p.id)),data,true);
-   save();o.selected.clear();refreshTable();f.querySelectorAll('input,textarea,select,button').forEach(v=>v.disabled=true);
+   const result=audRecordAdoption(x,new Set(selected.map(p=>p.id)),data,!single);
+   save();if(!single)o.selected.clear();refreshTable();f.querySelectorAll('input,textarea,select,button').forEach(v=>v.disabled=true);
    const msg=el.querySelector('.gi-message');msg.textContent=result.updated+' personas valoradas'+(result.skipped?' · '+result.skipped+' no aplicables, sin cambios':'')+'.';
    try{const synced=await confirmCloudSave();if(!synced?.ok)msg.textContent+=' Sincronización pendiente; revisa el estado de guardado.';}catch{msg.textContent+=' Sincronización pendiente; revisa el estado de guardado.';}
   });
@@ -208,7 +209,7 @@ window.GI=(()=>{
   const history=list(p.adoptionHistory).filter(r=>m.b?r.behaviorId===m.b.id:r.scope==='general').slice().sort((a,b)=>b.observedOn.localeCompare(a.observedOn));
   const el=panel(p.name,`<p>${esc(p.job)} · ${esc(audPersonAudienceLabel(x,p))}</p>
    ${m.stats.map((v,i)=>fold(labels[i]+' · '+(v.total?v.n+' de '+v.total:'Sin evaluar'),v.items.map(z=>line(z.date,z.name,z.label)).join(''),opened===i)).join('')}
-   ${fold('Evolución de la adopción · '+(m.b?audBehaviorName(m.b):'Transversal'),history.map(r=>line(r.observedOn,AUD_ADOPTION_STAGES[r.stage]?.label,r.evidence||'')).join(''))}
+   ${fold('Evolución de la adopción · '+(m.b?audBehaviorName(m.b):'Transversal'),(m.b?audStateBadge(p,m.b):audGeneralStateBadge(p))+'<div class="gi-line">'+button('Actualizar adopción','bulkAdoption('+index+')','primary')+'</div>'+history.map(r=>line(r.observedOn,AUD_ADOPTION_STAGES[r.stage]?.label,r.evidence||'')).join(''),true)}
    ${fold('Historial de gestión · '+m.notes.length,m.notes.slice().sort((a,b)=>b.data.date.localeCompare(a.data.date)).map(r=>{
     const d=r.data;
     return line(d.date,d.type+' · '+d.dimension,d.text)+(d.task||d.due?line(d.due||'Sin fecha',d.closed?'Cerrado':'Compromiso',d.task)+(d.closed?'':`<button class="secondary" data-close="${esc(r.id)}">Marcar cumplido</button>`):'');
@@ -404,6 +405,11 @@ window.GI=(()=>{
  }
  function lookupPeople(x,o){return o.emailQuery==='@name-selection'?{ids:list(o.nameQueryIds).filter(id=>list(x.audiencePeople).some(p=>String(p.id)===id)),issues:list(o.nameQueryIssues),repeats:o.nameQueryRepeats||0}:lookupEmails(x,o.emailQuery);}
  function emailFocus(key){const o=s,x=current();if(!o.emailQuery)return;const report=groupOverview(x,o,lookupPeople(x,o).ids);if(key&&!report.cohorts.has(key))return;o.emailFocus=key;clearSecondaryFilters(o);}
+ function openCell(ids,scope){
+  const x=current(),o=state(x),validIds=new Set(list(x.audiencePeople).map(p=>String(p.id)));
+  o.nameQueryIds=[...new Set(ids.map(String))].filter(id=>validIds.has(id));o.nameQueryIssues=[];o.nameQueryRepeats=0;o.emailQuery='@name-selection';o.emailFocus='';
+  audienceTab='individual';clearSecondaryFilters(o);audBehaviorId=audAdoptionBehaviors(x).some(b=>b.id===scope)?scope:AUD_GENERAL_ADOPTION;audUIRender();
+ }
  function clearEmailSearch(){s.emailQuery=null;s.emailFocus='';s.selected.clear();s.page=0;refreshTable();}
  function copyEmailResult(){
   const people=list(s.filtered).map(m=>m.p),emails=[...new Set(people.map(p=>String(p.email||p.correo||'').trim()).filter(Boolean))];
@@ -709,7 +715,7 @@ window.GI=(()=>{
   picker.onchange=choose;choose();
  }
  function reset(){s.emailQuery=null;s.emailFocus='';clearSecondaryFilters(s);}
- return {view,person,session,bulk,bulkAdoption,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,invitationCatalog,invitationSelection,actionFlags,actionRecords,actionMarks,workbook,
+ return {view,person,session,bulk,bulkAdoption,openCell,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,invitationCatalog,invitationSelection,actionFlags,actionRecords,actionMarks,workbook,
  filters:v=>s.filters=v,reload:()=>load(current()),tab:i=>{s.tab=i;s.page=0;refreshTable();},
  filter:(k,v)=>{s[k]=v;s.page=0;refreshTable();},limit:(i,v)=>{s.limits[i]=v;s.page=0;refreshTable();},
  page:d=>{s.page+=d;refreshTable();},sort:i=>{s.order=s.sort===i?-s.order:1;s.sort=i;refreshTable();},
