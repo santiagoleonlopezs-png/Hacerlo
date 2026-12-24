@@ -419,6 +419,20 @@ window.GI=(()=>{
   }
   return {marks:Object.fromEntries(marks),changed,already,conflicts,absent};
  }
+ // Usa las asociaciones reales de personas, no los totales estimados de las audiencias.
+ function invitationCatalog(x){
+  const people=list(x.audiencePeople).filter(p=>p.id!=null&&String(p.id)!==''),validIds=new Set(people.map(p=>String(p.id))),members=new Map();
+  for(const p of people)for(const id of audPersonAudienceIds(p)){
+   if(!members.has(id))members.set(id,new Set());members.get(id).add(String(p.id));
+  }
+  const audiences=list(x.audiences).filter(a=>a.id!=null&&String(a.id)!=='').map(a=>({id:String(a.id),name:a.name||'Audiencia sin nombre',ids:[...(members.get(String(a.id))||[])]}));
+  const groups=audGroups(x).filter(g=>g.id!=null&&String(g.id)!=='').map(g=>({id:String(g.id),name:g.name||'Grupo sin nombre',detail:g.audienceId?audiences.find(a=>a.id===String(g.audienceId))?.name||'Audiencia no disponible':'Interaudiencias',ids:[...new Set(audGroupMembers(x,g).map(p=>String(p.id)).filter(id=>validIds.has(id)))]}));
+  return {audiences,groups};
+ }
+ function invitationSelection(catalog,audienceIds,groupIds){
+  const audiences=new Set(audienceIds.map(String)),groups=new Set(groupIds.map(String));
+  return [...new Set([...catalog.audiences.filter(a=>audiences.has(a.id)),...catalog.groups.filter(g=>groups.has(g.id))].flatMap(v=>v.ids))];
+ }
  async function bulk(mode='attendance'){
   const x=current(),o=state(x),actions=list(x.actions),assign=mode==='assign';
   if(!actions.length)return alert('Crea una acción en el Plan de Cambio para registrar participantes.');
@@ -434,10 +448,12 @@ window.GI=(()=>{
    <label>Acción del Plan de Cambio<select id="gi-bulk-action" required>${options([['','Selecciona la acción'],...actions.map((a,i)=>[i,(a.name||'Acción')+(a.dimension?' · '+a.dimension:'')+(a.start?' · '+a.start:'')])],'')}</select></label>
    <div id="gi-bulk-session" hidden><label>Sesión o actividad<select id="gi-bulk-record"></select></label><label id="gi-bulk-date-label">Fecha de la actividad<input id="gi-bulk-date" type="date" ${assign?'':`max="${today()}"`}></label></div>
    <small id="gi-bulk-indicators"></small>
-   ${assign?'<small>Las personas nuevas quedarán pendientes de asistencia. Las ya asignadas conservarán su estado.</small>':`<section id="gi-bulk-complete" hidden><label class="gi-line"><input type="checkbox" id="gi-bulk-all"> Esta es la lista completa de asistentes: marcar al resto de invitados como No asistió</label><div id="gi-bulk-population-wrap" hidden><label>Población invitada<select id="gi-bulk-population"></select></label><div id="gi-bulk-summary" role="status" aria-live="polite"></div><small>Solo la población elegida se marcará como No asistió. Fuera de ella se conservan los registros, salvo los correos de asistentes identificados.</small></div></section><small id="gi-bulk-hint">Los demás registros no se modificarán.</small>`}
+   ${assign?'<small>Las personas nuevas quedarán pendientes de asistencia. Las ya asignadas conservarán su estado.</small>':`<section id="gi-bulk-complete" hidden><label class="gi-line"><input type="checkbox" id="gi-bulk-all"> Esta es la lista completa de asistentes: marcar al resto de invitados como No asistió</label><div id="gi-bulk-population-wrap" hidden><label>Población invitada<select id="gi-bulk-population"></select></label><div class="gi-population-options"><details id="gi-bulk-audiences-details"><summary id="gi-bulk-audiences-title">Audiencias</summary><div class="gi-population-list" id="gi-bulk-audiences"></div></details><details id="gi-bulk-groups-details"><summary id="gi-bulk-groups-title">Grupos</summary><div class="gi-population-list" id="gi-bulk-groups"></div></details><small>Selecciona las audiencias o grupos que fueron invitados. Las coincidencias entre ellos se cuentan una sola vez.</small></div><div id="gi-bulk-summary" role="status" aria-live="polite"></div><small>Solo la población elegida se marcará como No asistió. Fuera de ella se conservan los registros, salvo los correos de asistentes identificados.</small></div></section><small id="gi-bulk-hint">Los demás registros no se modificarán.</small>`}
    <div class="gi-line"><button type="submit" class="primary" disabled>${assign?'Asignar personas':'Registrar asistencia'}</button></div></form><div id="gi-bulk-result"></div>`);
   const f=el.querySelector('form'),mail=f.querySelector('textarea'),picker=f.querySelector('#gi-bulk-action'),sessionsHost=f.querySelector('#gi-bulk-session'),record=f.querySelector('#gi-bulk-record'),date=f.querySelector('#gi-bulk-date'),dateLabel=f.querySelector('#gi-bulk-date-label'),report=f.querySelector('#gi-bulk-matches'),submit=f.querySelector('button[type=submit]');
   const kind=f.querySelector('#gi-bulk-kind'),completeHost=f.querySelector('#gi-bulk-complete'),complete=f.querySelector('#gi-bulk-all'),populationWrap=f.querySelector('#gi-bulk-population-wrap'),population=f.querySelector('#gi-bulk-population'),summary=f.querySelector('#gi-bulk-summary'),hint=f.querySelector('#gi-bulk-hint'),indicatorHint=f.querySelector('#gi-bulk-indicators');
+  const audList=f.querySelector('#gi-bulk-audiences'),groupList=f.querySelector('#gi-bulk-groups'),audTitle=f.querySelector('#gi-bulk-audiences-title'),groupTitle=f.querySelector('#gi-bulk-groups-title');
+  const pickedAudiences=new Set(),pickedGroups=new Set();let catalog={audiences:[],groups:[]};
   let sessions=[],action=null,actionIndex=-1;
   const people=()=>list(x.audiencePeople).filter(p=>p.id!=null&&String(p.id)!=='');
   const match=()=>{const directory=people(),result=matchEmails(mail.value,directory);return {...result,ids:[...new Set(result.indices.map(i=>String(directory[i].id)))]};};
@@ -451,12 +467,19 @@ window.GI=(()=>{
    return {existing:[...new Set(existing)],targeted:[...new Set(targeted)],all:allIds()};
   };
   const closing=()=>!!complete?.checked&&markMode()==='attendance'&&!!action;
-  const invited=()=>closing()?invitationOptions()[population.value]||[]:[];
+  const invited=()=>closing()?population.value==='custom'?invitationSelection(invitationCatalog(x),[...pickedAudiences],[...pickedGroups]):invitationOptions()[population.value]||[]:[];
+  const refreshTitles=()=>{if(assign)return;audTitle.textContent='Audiencias · '+(pickedAudiences.size?pickedAudiences.size+' seleccionadas de ':'')+catalog.audiences.length;groupTitle.textContent='Grupos · '+(pickedGroups.size?pickedGroups.size+' seleccionados de ':'')+catalog.groups.length;};
+  const resetCustom=()=>{pickedAudiences.clear();pickedGroups.clear();if(!assign){populationWrap.querySelectorAll('.gi-population-list input').forEach(input=>input.checked=false);refreshTitles();}};
+  const renderPopulationList=(target,rows,picked)=>{
+   target.innerHTML=rows.length?rows.map(v=>`<label><input type="checkbox" value="${esc(v.id)}" ${picked.has(v.id)?'checked':''} ${v.ids.length?'':'disabled'}><span>${esc(v.name)}${v.detail?`<small>${esc(v.detail)}</small>`:''}</span><small class="gi-pop-count">${v.ids.length} ${v.ids.length===1?'persona':'personas'}</small></label>`).join(''):'<small>No hay elementos registrados.</small>';
+   target.querySelectorAll('input').forEach(input=>input.onchange=()=>{if(input.checked)picked.add(input.value);else picked.delete(input.value);population.value='custom';refreshTitles();preview();});
+  };
   const refreshPopulation=()=>{
    if(assign)return;
-   const groups=invitationOptions(),chosen=population.value;
-   const rows=[['','Selecciona quiénes fueron invitados'],...(groups.existing.length?[['existing','Invitados ya registrados · '+groups.existing.length]]:[]),...(groups.targeted.length?[['targeted','Población asociada a la acción · '+groups.targeted.length]]:[]),['all','Toda la iniciativa · '+groups.all.length]];
+   const groups=invitationOptions(),chosen=population.value;catalog=invitationCatalog(x);
+   const rows=[['','Selecciona quiénes fueron invitados'],['custom','Audiencias y grupos seleccionados'],['all','Transversal · Toda la iniciativa · '+groups.all.length],...(groups.existing.length?[['existing','Invitados ya registrados · '+groups.existing.length]]:[]),...(groups.targeted.length?[['targeted','Población asociada a la acción · '+groups.targeted.length]]:[])];
    population.innerHTML=options(rows,rows.some(([key])=>key===chosen)?chosen:'');
+   renderPopulationList(audList,catalog.audiences,pickedAudiences);renderPopulationList(groupList,catalog.groups,pickedGroups);refreshTitles();
   };
   const preview=()=>{
    const result=match();
@@ -467,7 +490,7 @@ window.GI=(()=>{
     completeHost.hidden=!(action&&markMode()==='attendance');populationWrap.hidden=!isClosing;population.disabled=!isClosing;population.required=isClosing;
     mail.required=!isClosing;
     const outside=result.ids.filter(id=>!participants.includes(id)).length;
-    summary.textContent=isClosing&&population.value?participants.length+' invitados · '+participants.filter(id=>marked.has(id)).length+' asistieron · '+absent+' no asistieron'+(outside?' · '+outside+' asistentes fuera de esta población':''):'';
+    summary.textContent=isClosing&&population.value?(participants.length?participants.length+' invitados · '+participants.filter(id=>marked.has(id)).length+' asistieron · '+absent+' no asistieron'+(outside?' · '+outside+' asistentes fuera de esta población':''):'Selecciona al menos una audiencia o grupo con personas registradas.'):'';
     hint.textContent=isClosing?'Se cerrará la asistencia de la población seleccionada.':markMode()==='absent'?'Los correos identificados quedarán como No asistió (0). Los demás registros no se modificarán.':'Los correos identificados quedarán como Asistió. Los demás registros no se modificarán.';
    }
    indicatorHint.textContent=action?(actionFlags(action).awareness?'Se reflejará en Asistencia y Sensibilización.':actionFlags(action).learning?'Se reflejará en Asistencia y Aprendizaje como participación.':'Se reflejará en Asistencia.'):'';
@@ -482,7 +505,7 @@ window.GI=(()=>{
   const choose=()=>{
    actionIndex=picker.value===''?-1:Number(picker.value);action=actions[actionIndex]||null;
    sessionsHost.hidden=!action;record.disabled=!action;record.required=!!action;
-   if(!assign){complete.checked=false;population.value='';}
+   if(!assign){complete.checked=false;population.value='';resetCustom();}
    if(!action){record.innerHTML='';updateDate();return;}
    const keys=new Set([actionKey(action,actionIndex),csToken(action,actionIndex)]);
    sessions=o.records.filter(r=>r.kind==='session'&&keys.has(r.data.key)&&r.data.attendance);
@@ -492,8 +515,8 @@ window.GI=(()=>{
    date.value=/^\d{4}-\d{2}-\d{2}$/.test(planned)&&(assign||planned<=today())?planned:today();
    updateDate();
   };
-  mail.oninput=preview;picker.onchange=choose;record.onchange=()=>{if(!assign){complete.checked=false;population.value='';}updateDate();};date.oninput=preview;
-  if(!assign){kind.onchange=()=>{if(markMode()!=='attendance')complete.checked=false;preview();};complete.onchange=preview;population.onchange=preview;}
+  mail.oninput=preview;picker.onchange=choose;record.onchange=()=>{if(!assign){complete.checked=false;population.value='';resetCustom();}updateDate();};date.oninput=preview;
+  if(!assign){kind.onchange=()=>{if(markMode()!=='attendance')complete.checked=false;preview();};complete.onchange=preview;population.onchange=()=>{if(population.value!=='custom')resetCustom();else if(!pickedAudiences.size&&!pickedGroups.size){const first=catalog.audiences.some(a=>a.ids.length)?'#gi-bulk-audiences-details':'#gi-bulk-groups-details';f.querySelector(first).open=true;}preview();};}
   choose();
   f.onsubmit=run(el,async()=>{
    if(!valid(o)||!action||!record.value||!el.isConnected)return;
@@ -669,7 +692,7 @@ window.GI=(()=>{
   picker.onchange=choose;choose();
  }
  function reset(){s.emailQuery=null;s.emailFocus='';clearSecondaryFilters(s);}
- return {view,person,session,bulk,bulkAdoption,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,actionFlags,actionRecords,actionMarks,workbook,
+ return {view,person,session,bulk,bulkAdoption,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,invitationCatalog,invitationSelection,actionFlags,actionRecords,actionMarks,workbook,
  filters:v=>s.filters=v,reload:()=>load(current()),tab:i=>{s.tab=i;s.page=0;refreshTable();},
  filter:(k,v)=>{s[k]=v;s.page=0;refreshTable();},limit:(i,v)=>{s.limits[i]=v;s.page=0;refreshTable();},
  page:d=>{s.page+=d;refreshTable();},sort:i=>{s.order=s.sort===i?-s.order:1;s.sort=i;refreshTable();},
