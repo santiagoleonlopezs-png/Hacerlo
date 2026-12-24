@@ -133,7 +133,7 @@
  function matchingRows(rows,model){
   const q=searchKey(ecosystemSearch.trim());
   if(!q)return rows;
-  return rows.filter(r=>searchKey(r.a.name).includes(q)||model?.sections.find(s=>s.id===r.id)?.cells.some(c=>searchKey(c.name).includes(q)));
+  return rows.filter(r=>searchKey(r.a.name).includes(q)||model?.sections.find(s=>s.id===r.id)?.cells.some(c=>c.kind!=='unregistered'&&searchKey(c.name).includes(q)));
  }
  function cellModel(x,scope=AUD_GENERAL_ADOPTION){
   const unique=people=>[...new Map(people.filter(p=>p.id!=null&&String(p.id)!=='').map(p=>[String(p.id),p])).values()];
