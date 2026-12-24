@@ -100,7 +100,7 @@ window.GI=(()=>{
   const ids=new Set(list(x.audiencePeople).map(p=>String(p.id)));
   for(const id of o.selected)if(!ids.has(id))o.selected.delete(id);
   if(!o.ready&&!o.loading&&!o.error)queueMicrotask(()=>{if(valid(o))load(x)});
-  return `<section class="panel gi" id="gi-root"><div class="gi-line"><h2>Gestión individual</h2>${button('Buscar por correos','emailSearch()','primary')}${button('Registrar asistencia','bulk()','primary')}${button('Seguimiento de participantes','session()')}</div>
+  return `<section class="panel gi" id="gi-root"><div class="gi-line"><h2>Gestión individual</h2>${button('Buscar personas','emailSearch()','primary')}${button('Registrar asistencia','bulk()','primary')}${button('Seguimiento de participantes','session()')}</div>
    <details class="gi-filters" ${o.filters?'open':''} ontoggle="GI.filters(this.open)"><summary>Filtros y opciones de visualización</summary>
    ${audPersonFilterHTML(x)}<div class="gi-line">${audBehaviorPicker(x)}
    ${['from','to'].map((k,i)=>`<label>${i?'Hasta':'Desde'}<input type="date" value="${o[k]}" onchange="GI.filter('${k}',this.value)"></label>`).join('')}
@@ -116,7 +116,7 @@ window.GI=(()=>{
   const records=actionRecords(x,s),indicatorMap=actionIndicators(x);
   if(s.sessionFilter&&!records.some(r=>String(r.id)===s.sessionFilter)){s.sessionFilter='';s.selected.clear();}
   const marksByPerson=p=>actionMarks(records,p.id,s.sessionFilter);
-  const query=s.emailQuery?lookupEmails(x,s.emailQuery):null,report=query?groupOverview(x,s,query.ids):null;
+  const query=s.emailQuery?lookupPeople(x,s):null,report=query?groupOverview(x,s,query.ids):null;
   if(report&&s.emailFocus&&!report.cohorts.has(s.emailFocus))s.emailFocus='';
   const focused=report&&s.emailFocus?report.cohorts.get(s.emailFocus):null;
   const emailIds=query?new Set(focused?focused.ids:query.ids):null;
@@ -375,18 +375,26 @@ window.GI=(()=>{
    <details><summary>Adopción actual · transversal</summary><div class="gi-line">${report.stages.map(c=>c.ids.length?viewGroup(c,c.label+' · '+c.ids.length):`<small>${esc(c.label)} · 0</small>`).join('')}</div></details>
    <details><summary>Sesiones y asistencias · ${report.sessions.length}</summary>${report.sessions.length?report.sessions.map(r=>`<article class="gi-group-row"><div><strong>${esc(r.title)}</strong><small>${esc(r.date)} · ${r.invited} convocados de este grupo</small></div><div class="gi-line">${r.groups.filter(c=>c.ids.length).map(c=>viewGroup(c,states[c.key.split(':').pop()]+' · '+c.ids.length)).join('')}</div></article>`).join(''):'<small>No hay registros de asistencia para este grupo.</small>'}</details>
    <details><summary>Rutas y videos con seguimiento · ${report.routes.length}</summary>${report.routes.length?report.routes.map(r=>`<article class="gi-group-row"><strong>${esc(r.title)}</strong><div class="gi-line">${viewGroup(r.started,'Iniciaron · '+r.started.ids.length)}${viewGroup(r.done,'Completaron · '+r.done.ids.length)}${viewGroup(r.pending,'En curso · '+r.pending.ids.length)}</div>${r.videos.map(v=>`<div><small>${esc(v.title)}</small><div class="gi-line">${v.seen.ids.length?viewGroup(v.seen,'Vieron · '+v.seen.ids.length):'<small>Sin reproducción registrada</small>'}${v.full.ids.length?viewGroup(v.full,'Completaron video · '+v.full.ids.length):''}${v.question&&v.answered.ids.length?viewGroup(v.answered,'Respondieron · '+v.answered.ids.length):''}</div></div>`).join('')}</article>`).join(''):'<small>No hay rutas o videos con seguimiento registrado para estas personas.</small>'}</details>
-   <details><summary>Acciones sugeridas · ${report.suggestions.length}</summary>${report.suggestions.length?report.suggestions.map(c=>`<article class="gi-group-row"><div><strong>${esc(c.preset.title)}</strong><small>${c.ids.length} · ${esc(c.label)}</small></div><div class="gi-line">${viewGroup(c,'Ver personas')}${button('Preparar acción','prepareEmailAction('+audArgs(c.key)+')','primary')}</div></article>`).join(''):'<small>No se identifican estas necesidades con los datos disponibles. Revisa la evidencia antes de tomar decisiones.</small>'}</details>`:'<p>No se encontraron personas registradas con esos correos.</p>'}
+   <details><summary>Acciones sugeridas · ${report.suggestions.length}</summary>${report.suggestions.length?report.suggestions.map(c=>`<article class="gi-group-row"><div><strong>${esc(c.preset.title)}</strong><small>${c.ids.length} · ${esc(c.label)}</small></div><div class="gi-line">${viewGroup(c,'Ver personas')}${button('Preparar acción','prepareEmailAction('+audArgs(c.key)+')','primary')}</div></article>`).join(''):'<small>No se identifican estas necesidades con los datos disponibles. Revisa la evidencia antes de tomar decisiones.</small>'}</details>`:'<p>No se encontraron personas registradas con esa búsqueda.</p>'}
    <div class="gi-line"><strong>${visible} personas en el resultado${focused?' · '+esc(focused.label):''}</strong>${focused?button('Volver al grupo completo','emailFocus(\'\')'):''}${visible?button('Copiar correos del resultado','copyEmailResult()'):''}${visible?button('Preparar acción para el resultado','prepareEmailAction()','primary'):''}</div>
    <small>La falta de un registro no significa que la persona no haya visto un comunicado o no comprenda el cambio. Los videos y rutas solo aparecen si cuentan con seguimiento identificado.</small></section>`;
  }
  function clearSecondaryFilters(o){o.selected.clear();o.limits=['','',''];o.from=o.to=audBehaviorId='';o.actionFilter=o.sessionFilter=o.attendanceFilter='';o.tab=o.page=0;audClearPeopleFilters();}
  function emailSearch(){
-  const x=current(),o=state(x),el=panel('Buscar por correos',`<form><label>Lista de correos<textarea name="emails" required placeholder="Pega los correos de las personas invitadas, desde Excel, Teams u Outlook">${esc(o.emailQuery||'')}</textarea></label><small>Busca en toda la iniciativa. No registra asistencia ni modifica el estado de adopción. Al consultar se restablecen los otros filtros para mostrar el grupo completo.</small><div id="gi-email-preview" role="status"></div><button type="submit" class="primary">Consultar grupo</button></form>`);
-  const f=el.querySelector('form'),mail=f.elements.namedItem('emails'),preview=el.querySelector('#gi-email-preview');
-  mail.oninput=()=>{const r=lookupEmails(x,mail.value);preview.textContent=mail.value.trim()?r.ids.length+' personas identificadas · '+r.issues.length+' descartados · '+r.repeats+' repetidos':'';};mail.oninput();
-  f.onsubmit=e=>{e.preventDefault();if(!valid(o)||!mail.value.trim())return;o.emailQuery=mail.value.trim();o.emailFocus='';el.close();clearSecondaryFilters(o);};
+  const x=current(),o=state(x),el=panel('Buscar personas',`<form><label>Buscar por<select name="mode"><option value="name">Nombre o apellido</option><option value="email">Correo electrónico</option></select></label><label>Nombre o correos<textarea name="emails" required>${esc(o.emailQuery==='@name-selection'?'':o.emailQuery||'')}</textarea></label><small>Busca en toda la iniciativa. No modifica asistencia ni adopción.</small><div id="gi-email-preview" role="status"></div><div id="gi-name-results"></div><button type="submit" class="primary">Consultar grupo</button></form>`);
+  const f=el.querySelector('form'),mail=f.elements.namedItem('emails'),mode=f.elements.namedItem('mode'),preview=el.querySelector('#gi-email-preview'),results=el.querySelector('#gi-name-results');
+  mode.value=o.emailQuery&&o.emailQuery!=='@name-selection'?'email':'name';
+  const normalize=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().trim();
+  let matches=[];
+  const update=()=>{mail.placeholder=mode.value==='name'?'Nombre o apellido':'Pega uno o varios correos';results.innerHTML='';if(mode.value==='email'){const r=lookupEmails(x,mail.value);preview.textContent=mail.value.trim()?r.ids.length+' personas identificadas · '+r.issues.length+' descartados':'';return;}
+   const terms=normalize(mail.value).split(/\\s+/).filter(Boolean);matches=terms.length?list(x.audiencePeople).filter(p=>p.id!=null&&terms.every(t=>normalize(p.name||p.nombre).includes(t))):[];
+   preview.textContent=matches.length+' coincidencias';
+   results.innerHTML=matches.map((p,i)=>`<label><input type="checkbox" name="person" value="${i}" checked> ${esc(p.name||p.nombre)} · ${esc(p.email||p.correo||'Sin correo')} · ${esc(p.role||p.cargo||p.position||'')}</label>`).join('');
+  };mail.oninput=update;mode.onchange=()=>{mail.value='';update();};update();
+  f.onsubmit=e=>{e.preventDefault();if(!valid(o)||!mail.value.trim())return;if(mode.value==='name'){const chosen=[...results.querySelectorAll('input:checked')].map(v=>matches[Number(v.value)]).filter(Boolean);if(!chosen.length)return; o.emailQuery='';o.nameQueryIds=chosen.map(p=>String(p.id));o.emailQuery='@name-selection';}else{o.nameQueryIds=null;o.emailQuery=mail.value.trim();}o.emailFocus='';el.close();clearSecondaryFilters(o);};
  }
- function emailFocus(key){const o=s,x=current();if(!o.emailQuery)return;const report=groupOverview(x,o,lookupEmails(x,o.emailQuery).ids);if(key&&!report.cohorts.has(key))return;o.emailFocus=key;clearSecondaryFilters(o);}
+ function lookupPeople(x,o){return o.emailQuery==='@name-selection'?{ids:list(o.nameQueryIds).filter(id=>list(x.audiencePeople).some(p=>String(p.id)===id)),issues:[],repeats:0}:lookupEmails(x,o.emailQuery);}
+ function emailFocus(key){const o=s,x=current();if(!o.emailQuery)return;const report=groupOverview(x,o,lookupPeople(x,o).ids);if(key&&!report.cohorts.has(key))return;o.emailFocus=key;clearSecondaryFilters(o);}
  function clearEmailSearch(){s.emailQuery=null;s.emailFocus='';s.selected.clear();s.page=0;refreshTable();}
  function copyEmailResult(){
   const people=list(s.filtered).map(m=>m.p),emails=[...new Set(people.map(p=>String(p.email||p.correo||'').trim()).filter(Boolean))];
@@ -396,7 +404,7 @@ window.GI=(()=>{
  }
  function prepareEmailAction(key){
   const x=current(),o=s;if(!o.emailQuery)return;
-  const report=groupOverview(x,o,lookupEmails(x,o.emailQuery).ids),c=key?report.cohorts.get(key):null;
+  const report=groupOverview(x,o,lookupPeople(x,o).ids),c=key?report.cohorts.get(key):null;
   const ids=key?(c?.ids||[]):list(o.filtered).map(m=>String(m.p.id));if(!ids.length)return alert('No hay personas en ese resultado.');
   const preset=c?.preset||{type:'communication',title:'Seguimiento al grupo consultado',description:''};
   intervention(x,ids,preset.description||'',null,preset);
