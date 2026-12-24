@@ -93,3 +93,17 @@ assert.equal(overview.cohorts.get('gap:awareness').preset.type,'communication');
 const reportHtml=gi.groupReportHTML(overview,query,null,2);
 assert.match(reportHtml,/Grupo consultado · 2 personas/);assert.match(reportHtml,/Ruta de cambio/);assert.match(reportHtml,/Vieron · 1/);assert.match(reportHtml,/Preparar acción/);assert.doesNotMatch(reportHtml,/outside@empresa.co/);
 assert.equal(gi.groupOverview(context,{records:groupRecords,routes:groupRoutes},[]).people.length,0);
+// Población invitada: se usa la pertenencia real, no la población estimada; la unión no duplica personas.
+const populationProject={...context,audienceGroupsV1:[{id:'g1',name:'Grupo interaudiencias',personIds:['p1','p2','removed']},{id:'g2',name:'Grupo líderes',audienceId:'a',personIds:['p1','p2','outside']}]};
+const catalog=gi.invitationCatalog(populationProject);
+assert.equal(catalog.audiences.find(a=>a.id==='a').ids.join(','),'p1,outside');
+assert.equal(catalog.audiences.find(a=>a.id==='b').ids.join(','),'p1,p2');
+assert.equal(catalog.audiences.find(a=>a.id==='c').ids.length,0);
+assert.equal(catalog.groups.find(g=>g.id==='g2').ids.join(','),'p1,outside');
+assert.equal(gi.invitationSelection(catalog,['b'],['g1']).sort().join(','),'p1,p2');
+assert.equal(gi.invitationSelection(catalog,['a','b'],['g1','g2']).sort().join(','),'outside,p1,p2');
+assert.equal(gi.invitationSelection(catalog,[],['g2']).sort().join(','),'outside,p1');
+assert.equal(gi.invitationSelection(catalog,['absentAudience'],['absentGroup']).length,0);
+const custom=gi.invitationSelection(catalog,['b'],['g1']);
+const closedGroup=gi.mergeBulkMarks({outside:'yes'},['p1'],'attendance',custom);
+assert.equal(closedGroup.absent,1);assert.equal(closedGroup.marks.p1,'yes');assert.equal(closedGroup.marks.p2,'no');assert.equal(closedGroup.marks.outside,'yes');
