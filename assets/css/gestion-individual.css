@@ -42,4 +42,13 @@
 .gi .gi-group-row:last-child{border-bottom:0}
 .gi .gi-group-row .gi-line button,.gi .gi-group-kpis button{font-size:12px;padding:6px 10px}
 .gi .gi-group-report details{padding:10px;margin:8px 0}
+.gi .gi-population-options details{margin:8px 0;padding:10px 12px}
+.gi .gi-population-list{display:flex;flex-direction:column;gap:4px;max-height:250px;overflow-y:auto;margin-top:10px}
+.gi-side .gi-population-list label{display:flex;align-items:center;flex:initial;gap:10px;margin:0;padding:8px 2px;border-bottom:1px solid #21465c;min-width:0;cursor:pointer}
+.gi-side .gi-population-list label:last-child{border-bottom:0}
+.gi-side .gi-population-list label span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gi-side .gi-population-list input[type=checkbox]{flex:0 0 auto;margin:0;cursor:pointer}
+.gi-side .gi-population-list .gi-pop-count{flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gi-side .gi-population-list label:has(input:disabled){opacity:.55;cursor:default}
+.gi-side #gi-bulk-summary{margin:10px 0 2px;font-weight:550;line-height:1.4}
 
