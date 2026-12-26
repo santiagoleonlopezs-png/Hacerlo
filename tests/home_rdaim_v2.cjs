@@ -66,3 +66,33 @@ assert.match(index,/centro-inteligencia\.css\?v=2\.19\.0/);
 assert.match(index,/<div class="hero"><h1>HACERLO<\/h1>/,'Banner general intacto');
 assert.match(portfolio,/portfolioPriority\(true\)/,'Matriz en Iniciativas');
 console.log('Inicio V2 OK: RDAIM, señales verificables, evidencia y medición del portafolio.');
+
+// El progreso es exclusivo de los tres espacios de Resultados.
+{
+ const stage={safe:String,indicatorTable:()=>'<table></table>',atPanel:()=>'<details>Calendario</details>',
+  renderMeasurementPage:()=>'<div>Analítica por audiencia</div>'};
+ vm.createContext(stage);
+ vm.runInContext(app.split('\n')[0]+'\n'+read('src/core/experiencia-ui.js')+'\n'+app.slice(app.indexOf('function stageCard(')),stage);
+ const data={indicators:[{}],audiencePeople:[{id:1},{id:1},{id:2}],audiences:[{}],actions:[{status:'Completada'}],
+  systemDynamicsV1:{models:{a:{variables:[{},{}],links:[{}]}}},systemVariables:[{}]};
+ const before=JSON.stringify(data);
+ const homes=[0,1,2,3,4].map(i=>stage.stageHome(data,i));
+ homes.forEach((html,i)=>{
+  assert.equal((html.match(/class="results-home-card-action"/g)||[]).length,[3,4,4,3,3][i]);
+  assert.match(html,/aria-label="Abrir /);
+  if(i)assert.doesNotMatch(html,/role="progressbar"|Pendiente|results-home-state/);
+ });
+ assert.match(homes[0],/aria-valuenow="0"/);
+ assert.match(stage.stageHome({globalResult:{target:0},objectiveBehavior:{action:'Revisar'},diagnosisFactors:[{}]},0),/aria-valuenow="3"/);
+ assert.match(homes[1],/1 audiencia · 2 personas/);
+ assert.equal(homes[1].split('Punto de partida').length-1,2);
+ assert.match(homes[2],/2 variables · 1 relación/);
+ assert.match(homes[3],/go\('Laboratorio'\)/);
+ assert.match(homes[3],/go\('Centro de activación'\)/);
+ assert.match(homes[3],/go\('Intervenciones'\)/);
+ assert.match(homes[3],/Calendario/);
+ assert.match(homes[4],/go\('Analítica'\)/);
+ assert.match(homes[4],/Tablero de medición/);
+ assert.match(homes[4],/Analítica por audiencia/);
+ assert.equal(JSON.stringify(data),before);
+}

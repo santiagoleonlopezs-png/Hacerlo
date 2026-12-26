@@ -24,6 +24,7 @@ const HCX_MODULE_ICONS={
  activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>'
 };
 const HCX_MODULE_TYPES={
+ 'Diseño':['radar','design'],'Análisis':['graph','analysis'],'Implementación':['activation','implementation'],'Medición':['chart','measurement'],
  'Inicio':['home','brand'],'Panorama del comportamiento':['activity','brand'],'Iniciativas':['portfolio','brand'],'Centro de iniciativas':['portfolio','brand'],
  'Resultados':['target','results'],'Resultado global':['target','results'],'Comportamiento objetivo':['behavior','results'],'Diagnóstico':['search','results'],'Indicadores':['chart','results'],'Encuestas y experiencias':['checklist','results'],
  'Gestión de audiencias':['users','design'],'Diseño de comportamientos':['radar','design'],'Diseño comunicacional':['message','design'],'Diseño del aprendizaje':['learning','design'],

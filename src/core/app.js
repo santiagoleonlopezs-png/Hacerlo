@@ -354,16 +354,17 @@ function render(){rememberWorkspacePosition();let x=current(),a=$('app');if(x){x
 if(!x){a.innerHTML='<div class="panel">Selecciona o crea una iniciativa desde Iniciativas. <button type="button" class="secondary" onclick="go(\'Iniciativas\')">Ver iniciativas</button></div>';return}
 let showStageSteps=page==='RDAIM';let head=`<section class="panel"><div class="flex" style="justify-content:space-between"><div><h2>${safe(x.name)}</h2><p class="muted">${safe(initiativeContextSummary(x))} · ${x.population} personas</p></div><select style="width:auto" onchange="choose(Number(this.value))">${db.initiatives.map(i=>`<option value="${i.id}" ${i.id===x.id?'selected':''}>${safe(i.name)}</option>`).join('')}</select></div>${showStageSteps?`<div class="steps">${phases.map((p,i)=>`<button class="step ${(page==='RDAIM'?phase:(HACERLO_PAGE_PHASE[page]??phase))===i?'selected':''}" style="--c:${p[2]}" onclick="if(openNavStep(${i})!==false)go('RDAIM')"><b>${p[0]}</b>${p[1]}</button>`).join('')}</div>`:''}</section>`;
 if(page==='Diseño de comportamientos')head=hcxHero('Diseño de comportamientos',x,'Define las acciones observables que producirán el resultado esperado.','RDAIM · DISEÑO','◈');
- if(page==='RDAIM'||page==='Diseño de comportamientos'){
-let p=phases[phase],body='';
-if(phase===0)body=resultadosHome(x);
-if(phase===1)body=`<div class="grid">${[['Gestión de audiencias','Caracteriza los grupos a los que necesitas movilizar.'],['Diseño de comportamientos','Define las acciones observables para cada audiencia.'],['Diseño comunicacional','Diseña mensajes clave y las acciones para comunicarlos.'],['Diseño del aprendizaje','Define los temas y actividades para cerrar brechas de aprendizaje.']].map(([title,desc])=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(title):''}<h2>${title}</h2></div><p class="muted">${desc}</p><button class="primary" onclick="go('${title}')">Abrir módulo →</button></section>`).join('')}</div>`;
-if(page==='Diseño de comportamientos')body=behaviorDesignPage(x);
-if(phase===2)body=`<div class="analysis-grid">${[['Grafo de adopción','Relaciones entre personas, equipos y barreras','Grafo de adopción','network'],['Pensamiento sistémico','Variables y relaciones causales hipotéticas','Pensamiento sistémico','workflow'],['Simulación de agentes','Simulación de adopción y análisis científico','Simulación de agentes','users'],['Inteligencia integrada','Modelo organizacional, escenarios y aprendizaje','Inteligencia integrada','brain']].map(v=>`<section class="panel hcx-stage-tool"><div class="hcx-stage-tool-title">${typeof hcxModuleMark==='function'?hcxModuleMark(v[0]):''}<h2>${v[0]}</h2></div><p class="muted">${v[1]}</p><button class="primary" onclick="go('${v[2]}')">Abrir módulo →</button></section>`).join('')}</div><section class="panel"><h2>Indicadores para contrastar hipótesis</h2>${indicatorTable(x)}<button class="secondary" onclick="go('Indicadores')">Editar indicadores</button></section>`;
-if(phase===3)body=`<section class="panel"><div class="flex" style="justify-content:space-between"><h2>Plan de cambio</h2><button class="primary" onclick="go('Intervenciones')">Gestionar acciones →</button></div></section>`+(typeof atPanel==='function'?atPanel('initiative'):'')+renderLearningLabTile();
-if(phase===4)body=renderMeasurementPage(x,true);
-
-a.innerHTML=head+body;if(phase===4&&page==='RDAIM')void medLoadExternal();return}
+if(page==='Diseño de comportamientos'){a.innerHTML=head+behaviorDesignPage(x);return}
+if(page==='RDAIM'){
+ const keepDashboard=phase===4&&a.querySelector?.('.stage-overview[data-phase="4"] > details[open]')?.dataset.initiative===String(x._cloudId||x.id);
+ a.innerHTML=head+stageHome(x,phase);
+ if(phase===4){
+  const dashboard=a.querySelector?.('.stage-overview > details');
+  if(dashboard){dashboard.dataset.initiative=String(x._cloudId||x.id);dashboard.open=!!keepDashboard;}
+  void medLoadExternal();
+ }
+ return;
+}
 if(page==='Inicio de Resultados'){a.innerHTML=hcxHero('Resultados',x,'Define qué queremos transformar y observa cómo avanza la iniciativa.','RDAIM · RESULTADOS','◉')+resultadosHome(x);return}
 if(page==='Resultado global'){a.innerHTML=hcxHero('Resultado global',x,'Define el cambio esperado y cómo medirlo.','RDAIM · RESULTADOS','◉')+resultGlobalPanel(x);return}
 if(page==='Comportamiento objetivo'){a.innerHTML=hcxHero('Comportamiento objetivo',x,'Define la conducta observable y su hipótesis de valor.','RDAIM · RESULTADOS','◎')+objectivePanel(x);return}
@@ -619,32 +620,96 @@ function objectiveSentence(b){
 }
 function saveObjectiveBehavior(e){e.preventDefault();const f=e.target,z=Object.fromEntries(new FormData(f)),conditional=['Al iniciar una actividad','Al finalizar una actividad','Ante una situación específica','Otra'];if(conditional.includes(z.frequency)&&!z.condition.trim())return alert('Especifica la actividad o situación que activa el comportamiento.');const x=current();x.objectiveBehavior=z;x.objective=objectiveSentence(z);syncInitiativeContextFromHypothesis(x);resultEditorsExpanded.objective=false;save();render()}
 
+function stageCard(title,description,detail,destination=title,badge='',tone=''){
+ const mark=typeof hcxModuleMark==='function'?hcxModuleMark(title):'';
+ return `<article class="results-home-card${tone?' results-home-card--'+tone:''}">
+  <div class="results-home-card-top">${mark}${badge}</div>
+  <div class="results-home-card-body"><h3>${safe(title)}</h3><p>${safe(description)}</p></div>
+  <div class="results-home-card-foot"><span class="results-home-card-detail">${safe(detail)}</span>
+   <button type="button" class="results-home-card-action" aria-label="Abrir ${safe(title)}" onclick="go('${destination}')">Abrir <span aria-hidden="true">↗</span></button>
+  </div></article>`;
+}
+
+function stageHeading(index,title,extra=''){
+ const name=phases[index][1];
+ return `<section class="results-home-hero" aria-labelledby="stage-heading">
+  <div class="results-home-hero-copy hcx-module-heading">${typeof hcxModuleMark==='function'?hcxModuleMark(name):''}
+   <div class="hcx-module-copy"><span class="results-home-eyebrow">RDAIM · ${safe(name.toUpperCase())}</span>
+   <h2 id="stage-heading">${safe(title)}</h2></div></div>${extra}</section>`;
+}
+
+function stageHome(x,index){
+ if(index===0)return resultadosHome(x);
+ const list=value=>Array.isArray(value)?value.filter(Boolean):[];
+ const amount=(n,one,many)=>n+' '+(n===1?one:many);
+ const count=(rows,one,many)=>amount(list(rows).length,one,many);
+ const start='<span class="stage-start">Punto de partida</span>';
+ const actions=list(x.actions);
+ let heading,cards,below='';
+ if(index===1){
+  heading='¿Qué quieres diseñar?';
+  const people=new Set(list(x.audiencePeople).map(person=>person.id==null?person:String(person.id))).size;
+  const sessions=typeof ddSessionRows==='function'?ddSessionRows(x):[];
+  cards=[
+   stageCard('Gestión de audiencias','Identifica a quiénes afecta el cambio y cómo acompañarlos.',count(x.audiences,'audiencia','audiencias')+' · '+amount(people,'persona','personas'),'Gestión de audiencias',start),
+   stageCard('Diseño de comportamientos','Define qué hará cada audiencia en su día a día.',count(x.behaviors,'comportamiento','comportamientos'),'Diseño de comportamientos',start),
+   stageCard('Diseño comunicacional','Crea una narrativa y prepara mensajes para cada audiencia.',count(x.communicationDesignV1,'diseño','diseños')+(x.planPresentation?.title?' · Con narrativa':'')),
+   stageCard('Diseño del aprendizaje','Organiza temas y actividades para practicar lo aprendido.',count(sessions,'actividad','actividades'))
+  ];
+ }else if(index===2){
+  heading='¿Qué quieres analizar?';
+  const models=Object.values(x.systemDynamicsV1?.models||{}).filter(m=>m&&typeof m==='object');
+  const variables=models.length?models.flatMap(m=>list(m.variables)):x.systemVariables;
+  const links=models.length?models.flatMap(m=>list(m.links)):x.systemLinks;
+  cards=[
+   stageCard('Grafo de adopción','Explora quién influye en el cambio y cómo se conectan las personas.',count(x.nodes,'nodo','nodos')+' · '+count(x.edges,'conexión','conexiones')),
+   stageCard('Pensamiento sistémico','Explora qué factores se refuerzan o frenan entre sí.',count(variables,'variable','variables')+' · '+count(links,'relación','relaciones')),
+   stageCard('Simulación de agentes','Compara cómo podría avanzar la adopción en distintos escenarios.',count(list(x.modelRuns).filter(run=>run.engine==='abm-v1'),'simulación','simulaciones')),
+   stageCard('Inteligencia integrada','Relaciona la evidencia de la iniciativa y explora posibles decisiones.',count(x.experiments,'escenario','escenarios')+' · '+count(x.observations,'contraste','contrastes'))
+  ];
+  below=hcxFold('Indicadores para contrastar hipótesis','',indicatorTable(x)+'<button class="secondary" onclick="go(\'Indicadores\')">Editar indicadores</button>',{count:list(x.indicators).length});
+ }else if(index===3){
+  heading='¿Qué quieres poner en marcha?';
+  const complete=actions.filter(a=>a.status==='Completada').length;
+  const drafts=actions.flatMap(a=>list(a.activationSequence)).filter(step=>step.status==='draft');
+  cards=[
+   stageCard('Plan de cambio','Organiza las acciones, sus fechas y responsables.',count(actions,'acción','acciones')+' · '+amount(complete,'completada','completadas'),'Intervenciones'),
+   stageCard('Centro de activación','Prepara comunicaciones, reconocimientos y recursos de aprendizaje.',count(drafts,'borrador','borradores')),
+   stageCard('Laboratorio','Ensaya decisiones en juegos y simulaciones.','Práctica y experimentación')
+  ];
+  below=typeof atPanel==='function'?atPanel('initiative'):'';
+ }else{
+  heading='¿Qué quieres medir?';
+  cards=[
+   stageCard('Analítica','Consulta los resultados por comportamiento y audiencia.',count(x.behaviors,'comportamiento','comportamientos')),
+   stageCard('Indicadores','Revisa los valores registrados y su evolución frente a las metas.',count(x.indicators,'indicador','indicadores')),
+   stageCard('Encuestas y experiencias','Consulta las respuestas y lo que las personas reportan.',count(x.surveys,'instrumento','instrumentos'))
+  ];
+  below=hcxFold('Tablero de medición','',renderMeasurementPage(x,true));
+ }
+ return `<div class="results-home results-stage-stack stage-overview" data-phase="${index}">${stageHeading(index,heading)}
+  <section class="results-home-main stage-grid" aria-label="Herramientas de ${safe(phases[index][1])}">${cards.join('')}</section>${below}</div>`;
+}
+
 function resultadosHome(x){
- const r=x.globalResult,b=x.objectiveBehavior;
+ const r=x.globalResult&&Object.keys(x.globalResult).length?x.globalResult:null;
+ const b=x.objectiveBehavior&&Object.keys(x.objectiveBehavior).length?x.objectiveBehavior:null;
  const findings=(x.diagnosisFindings||[]).length,indicators=(x.indicators||[]).length;
  const hasDiagnosis=Boolean(findings||(x.diagnosisFactors||[]).length||(x.diagnosisHypotheses||[]).length);
  const complete=Number(Boolean(r))+Number(Boolean(b))+Number(hasDiagnosis);
  const fmtDate=value=>{if(!value)return '';const date=new Date(value+'T00:00:00');return Number.isNaN(date.getTime())?String(value):new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',year:'numeric'}).format(date)};
  const globalDetail=r?`Meta: ${r.target??'—'}${r.dueDate?' · '+fmtDate(r.dueDate):''}`:'Sin definir';
  const behaviorDetail=b?`${b.frequency||'Frecuencia por definir'}${b.observeFrom?' · Desde '+fmtDate(b.observeFrom):''}`:'Sin definir';
- const diagnosisDetail=hasDiagnosis?`${findings} ${findings===1?'hallazgo registrado':'hallazgos registrados'}`:'Por explorar';
- const card=(number,title,subtitle,detail,ready,destination,action,tone)=>{
-  const state=ready?'Completado':'Pendiente';
-  return `<article class="results-home-card results-home-card--${tone}" aria-label="${safe(title)}: ${safe(state)}">
-   <div class="results-home-card-top">${typeof hcxModuleMark==='function'?hcxModuleMark(title):''}<span class="results-home-state ${ready?'is-ready':''}">${ready?'✓ ':''}${state}</span></div>
-   <div class="results-home-card-body"><h3>${safe(title)}</h3><p>${safe(subtitle)}</p></div>
-   <div class="results-home-card-foot"><span class="results-home-card-detail" title="${safe(detail)}">${safe(detail)}</span><button type="button" class="results-home-card-action" onclick="go('${destination}')">${action}<span aria-hidden="true">↗</span></button></div>
-  </article>`;
- };
- return `<div class="results-home results-stage-stack">
- <section class="results-home-hero" aria-labelledby="results-home-heading">
-   <div class="results-home-hero-copy hcx-module-heading">${typeof hcxModuleMark==='function'?hcxModuleMark('Resultados'):''}<div class="hcx-module-copy"><span class="results-home-eyebrow"><span class="results-home-eyebrow-dot" aria-hidden="true"></span> RDAIM · RESULTADOS</span><h2 id="results-home-heading">Avance de Resultados</h2></div></div>
-   <div class="results-home-progress"><span class="results-home-progress-label">Avance de la etapa</span><div class="results-home-progress-number">${complete}<span>/3</span></div><div class="results-home-progress-track" role="progressbar" aria-label="Espacios con información" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${complete}"><span style="width:${Math.round(complete/3*100)}%"></span></div><small>${complete===3?'Los tres espacios tienen información':complete===0?'Comienza por cualquiera de los espacios':complete===1?'1 espacio con información':complete+' espacios con información'}</small></div>
- </section>
- <section class="results-home-main" aria-label="Espacios de Resultados">
-   ${card('01','Resultado global','Define el resultado esperado y cómo medirlo.',globalDetail,Boolean(r),'Resultado global',r?'Revisar':'Definir','goal')}
-   ${card('02','Comportamiento objetivo','Establece la conducta observable y su hipótesis de valor.',behaviorDetail,Boolean(b),'Comportamiento objetivo',b?'Revisar':'Configurar','behavior')}
-   ${card('03','Diagnóstico','Explora qué facilita o dificulta el cambio.',diagnosisDetail,hasDiagnosis,'Diagnóstico','Explorar','diagnosis')}
+ const diagnosisDetail=findings?`${findings} ${findings===1?'hallazgo registrado':'hallazgos registrados'}`:hasDiagnosis?'Diagnóstico registrado':'Por explorar';
+ const badge=ready=>`<span class="results-home-state ${ready?'is-ready':''}">${ready?'✓ Completado':'Pendiente'}</span>`;
+ const progress=`   <div class="results-home-progress"><span class="results-home-progress-label">Avance de la etapa</span><div class="results-home-progress-number">${complete}<span>/3</span></div><div class="results-home-progress-track" role="progressbar" aria-label="Espacios con información" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${complete}"><span style="width:${Math.round(complete/3*100)}%"></span></div><small>${complete===3?'Los tres espacios tienen información':complete===0?'Comienza por cualquiera de los espacios':complete===1?'1 espacio con información':complete+' espacios con información'}</small></div>
+`;
+ return `<div class="results-home results-stage-stack stage-overview" data-phase="0">
+ ${stageHeading(0,'Avance de Resultados',progress)}
+ <section class="results-home-main stage-grid" aria-label="Espacios de Resultados">
+   ${stageCard('Resultado global','Define el resultado esperado y cómo medirlo.',globalDetail,'Resultado global',badge(Boolean(r)),'goal')}
+   ${stageCard('Comportamiento objetivo','Establece la conducta observable y su hipótesis de valor.',behaviorDetail,'Comportamiento objetivo',badge(Boolean(b)),'behavior')}
+   ${stageCard('Diagnóstico','Explora qué facilita o dificulta el cambio.',diagnosisDetail,'Diagnóstico',badge(hasDiagnosis),'diagnosis')}
  </section>
  <section class="results-home-bottom" aria-label="Seguimiento y accesos relacionados"><div class="results-home-bottom-summary"><span class="results-home-bottom-label">EN ESTA INICIATIVA</span><span><strong>${indicators}</strong> ${indicators===1?'indicador':'indicadores'}</span><span class="results-home-separator" aria-hidden="true"></span><span><strong>${findings}</strong> ${findings===1?'hallazgo':'hallazgos'}</span></div><div class="results-home-bottom-actions"><button type="button" class="secondary" onclick="go('Indicadores')">Ver indicadores <span aria-hidden="true">↗</span></button><button type="button" class="secondary" onclick="go('Encuestas y experiencias')">Encuestas y experiencias <span aria-hidden="true">↗</span></button></div></section>
  </div>`;
