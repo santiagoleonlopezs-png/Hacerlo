@@ -151,7 +151,8 @@ def decode_interpretation(data):
 
 
 def request_interpretation(body, headers, post_json, deadline, clock=time.monotonic):
-    for attempt, model in enumerate(INTERPRETATION_MODELS):
+    models = (*INTERPRETATION_MODELS, 'openrouter/free')
+    for attempt, model in enumerate(models):
         remaining = deadline - clock()
         if remaining <= 0:
             raise TimeoutError('Interpretation deadline exceeded')
@@ -162,7 +163,14 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
             'reasoning': {'enabled': False, 'exclude': True},
             'plugins': [{'id': 'response-healing'}],
         }
-        if attempt:
+        if model == 'openrouter/free':
+            # Keep local validation even if the provider lacks strict schema support.
+            request_body.pop('provider', None)
+            request_body['response_format'] = {'type': 'json_object'}
+            schema = body.get('response_format', {}).get('json_schema', {}).get('schema', {})
+            request_body['messages'] = [*body['messages'], {'role':'user', 'content':
+                'Devuelve JSON breve con este esquema: ' + json.dumps(schema, ensure_ascii=False)}]
+        elif attempt:
             request_body['messages'] = [
                 *body['messages'],
                 {'role': 'user', 'content': (
@@ -203,7 +211,7 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
                 diagnostic['provider_name'] = error_details['provider_name']
                 retryable = (exc.code in (404, 408, 500, 502, 503, 504) or
                              (exc.code == 429 and error_details['scope'] == 'provider'))
-            retry = attempt == 0 and retryable and deadline - clock() >= 5
+            retry = attempt + 1 < len(models) and retryable and deadline - clock() >= (12 if attempt else 5)
             print('HACERLO OPENROUTER ' + ('RETRY: ' if retry else 'PARSE: ') + json.dumps(diagnostic), flush=True)
             if not retry:
                 if isinstance(exc, (URLError, TimeoutError)):
@@ -217,3 +225,44 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
             'model': result['model'], 'attempt': attempt + 1, 'status': 'complete',
         }), flush=True)
         return result
+
+
+def request_structured(body, headers, parse, deadline, send=post_interpretation_json, clock=time.monotonic):
+    """Validate the actual draft before accepting a completion. Never add paid models."""
+    configured = body.get('model')
+    primary = configured if configured and configured != 'openrouter/free' else INTERPRETATION_MODELS[0]
+    models = (primary, 'openrouter/free')
+    # HTTP header values must be ASCII for httpx.
+    headers = dict(headers)
+    headers['X-Title'] = headers.get('X-Title', 'HACERLO').encode('ascii', 'ignore').decode()
+    for i, model in enumerate(models):
+        remaining = deadline - clock()
+        if remaining <= 0:
+            raise TimeoutError()
+        request = {**body, 'model': model, 'reasoning': {'enabled': False, 'exclude': True},
+                   'plugins': [{'id': 'response-healing'}]}
+        if model == 'openrouter/free':
+            request.pop('provider', None)
+        try:
+            data = send('https://openrouter.ai/api/v1/chat/completions', request, headers,
+                        timeout=remaining if i else min(30, remaining * .55))
+            if not isinstance(data, dict) or not data.get('choices'):
+                raise ValueError('empty response')
+            choice = data['choices'][0]
+            msg = choice['message']
+            if msg.get('refusal') or choice.get('finish_reason') == 'content_filter':
+                raise InterpretationError('refused', retryable=False)
+            if choice.get('finish_reason') == 'length' or not msg.get('content'):
+                raise ValueError('incomplete')
+            return parse(msg['content'])
+        except (URLError, TimeoutError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            retry = i + 1 < len(models) and deadline - clock() >= 5
+            if isinstance(exc, HTTPError):
+                retry = retry and (exc.code in (404, 408, 500, 502, 503, 504) or
+                                   (exc.code == 429 and provider_error_details(exc)['scope'] == 'provider'))
+            if isinstance(exc, InterpretationError) and not exc.retryable:
+                retry = False
+            print('HACERLO AI', headers['X-Title'], i + 1, type(exc).__name__,
+                  getattr(exc, 'code', ''), 'retry', retry, flush=True)
+            if not retry:
+                raise

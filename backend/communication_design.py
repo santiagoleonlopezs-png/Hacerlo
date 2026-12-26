@@ -37,7 +37,7 @@ BIASES = {
     "none": "Sin sesgo específico: mensaje directo, claro y concreto.",
 }
 
-def communication_context(state, audience_id, behavior_id, topic, bias, audience_ids=None, behavior_ids=None):
+def communication_context(state, audience_id, behavior_id, topic, bias, audience_ids=None, behavior_ids=None, group_ids=None):
     choices = [bias] if isinstance(bias, str) else bias
     if not isinstance(choices, list) or not choices or len(choices) > len(BIASES) or any(not isinstance(v, str) or v not in BIASES for v in choices):
         raise ValueError("Selecciona uno o varios sesgos o mecanismos válidos.")
@@ -53,6 +53,11 @@ def communication_context(state, audience_id, behavior_id, topic, bias, audience
         ids = list(available)
     if not ids or any(a not in available for a in ids):
         raise ValueError("La selección contiene una audiencia que no existe en esta iniciativa.")
+    selected_groups = list(dict.fromkeys(group_ids or []))
+    by_id = {str(g["id"]):g for g in (state.get("audienceGroupsV1") or [])
+             if isinstance(g, dict) and g.get("id") is not None}
+    if any(g not in by_id for g in selected_groups):
+        raise ValueError("Revisa los grupos seleccionados en esta iniciativa.")
     groups = [available[a] for a in ids]
     behaviors, behavior_transversal = resolve_behaviors(state, behavior_id, behavior_ids)
     details = behavior_details(behaviors)
@@ -65,6 +70,8 @@ def communication_context(state, audience_id, behavior_id, topic, bias, audience
         raise ValueError("Completa la audiencia, comportamiento y tema de comunicación.")
     return {
         "audiencia":group,
+        "grupos_seleccionados":[compact(by_id[g].get("name"),130) for g in selected_groups[:50]],
+        "grupos_truncados":len(selected_groups)>50,
         "comportamiento_observable":objective,
         "criterio":compact(" / ".join(b["criterio"] for b in details if b["criterio"]), 1200),
         "comportamientos": details,
