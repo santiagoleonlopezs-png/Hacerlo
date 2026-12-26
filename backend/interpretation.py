@@ -151,8 +151,10 @@ def decode_interpretation(data):
 
 
 def request_interpretation(body, headers, post_json, deadline, clock=time.monotonic):
-    models = (*INTERPRETATION_MODELS, 'openrouter/free')
-    for attempt, model in enumerate(models):
+    unavailable = False
+    for attempt, model in enumerate(INTERPRETATION_MODELS):
+        if attempt and unavailable:
+            model = 'openrouter/free'
         remaining = deadline - clock()
         if remaining <= 0:
             raise TimeoutError('Interpretation deadline exceeded')
@@ -175,7 +177,7 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
                 *body['messages'],
                 {'role': 'user', 'content': (
                     'Entrega ahora el objeto JSON completo, con todas las secciones solicitadas. '
-                    'Usa frases breves y menos de 900 palabras en total. '
+                    'Usa frases breves y menos de 500 palabras en total. '
                     'Trabaja con los mismos datos de la iniciativa; no inventes información.'
                 )},
             ]
@@ -211,7 +213,8 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
                 diagnostic['provider_name'] = error_details['provider_name']
                 retryable = (exc.code in (404, 408, 500, 502, 503, 504) or
                              (exc.code == 429 and error_details['scope'] == 'provider'))
-            retry = attempt + 1 < len(models) and retryable and deadline - clock() >= (12 if attempt else 5)
+            unavailable = isinstance(exc, HTTPError) and exc.code in (404, 502, 503)
+            retry = attempt == 0 and retryable and deadline - clock() >= 5
             print('HACERLO OPENROUTER ' + ('RETRY: ' if retry else 'PARSE: ') + json.dumps(diagnostic), flush=True)
             if not retry:
                 if isinstance(exc, (URLError, TimeoutError)):
