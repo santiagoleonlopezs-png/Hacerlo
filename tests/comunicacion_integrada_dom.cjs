@@ -158,7 +158,7 @@ async function checkDrafts(){
  const narrativeScript=d.createElement('script');
  narrativeScript.textContent=fs.readFileSync('src/modules/implementacion/plan-narrativa.js','utf8');d.body.append(narrativeScript);
  w.planExecMakeSlides=()=>[];w.planExecEsc=w.safe;w.cloudReady=true;x._cloudId='fixture';
- const before=JSON.stringify(x.planPresentation);
+ const narrativeBefore=JSON.stringify(x.planPresentation);
  d.getElementById('app').innerHTML=w.planNarrativeEditorUI(x,'design');
  const title=q('[name="title"]');title.value='Trazos';
  w.fetch=async(url,options)=>{
@@ -171,7 +171,7 @@ async function checkDrafts(){
  assert.equal(offers.length,3);assert.equal(q('[name="metaphor"]').value,'');
  offers[0].click();assert.equal(q('[name="metaphor"]').value,'Lienzo');
  assert.equal(q('[name="message"]').value,'');offers[2].click();assert.equal(q('[name="theme"]').value,'ambar');
- assert.equal(JSON.stringify(x.planPresentation),before,'No guardar hasta confirmar');
+ assert.equal(JSON.stringify(x.planPresentation),narrativeBefore,'No guardar hasta confirmar');
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});
