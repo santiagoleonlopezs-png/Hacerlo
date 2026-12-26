@@ -790,10 +790,10 @@ function renderCentroActivacion(x){
     rows.map(r=>'<option value="'+r.index+'"'+(row.index===r.index?' selected':'')+'>'+cacSafe(r.action.name||'Acción')+'</option>').join('')+
     '</select></label></div>'+
    (!editing?'<div class="cac-launch-bottom cs-launch-bottom"><div class="cac-launch-actions cs-launch-actions">'+
-    (typeof GI!=='undefined'?'<button class="secondary" type="button" onclick="GI.session('+row.index+')">Seguimiento de participantes</button>':'')+
     (typeof csLaunchActions==='function'?csLaunchActions(row):
-    '<button class="primary cac-launch-primary" type="button" onclick="cacStartDirect(\'comunicacion\')">✉ '+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</button>'+
-    '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">✧ Nuevo reconocimiento</button>')+
+     '<details><summary>Comunicaciones y reconocimientos</summary><div class="cac-launch-actions">'+
+     '<button class="primary" type="button" onclick="cacStartDirect(\'comunicacion\')">'+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</button>'+
+     '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">Nuevo reconocimiento</button></div></details>')+
     (!sequence.length?'<details class="cac-action-menu"><summary>Más opciones <span aria-hidden="true">⌄</span></summary>'+
      '<div><button type="button" class="secondary" onclick="cacBuildSequence()">＋ Crear secuencia opcional</button></div></details>':'')+
     '</div><div class="cac-launch-counts"><span>'+drafts+' '+(drafts===1?'borrador':'borradores')+'</span>'+

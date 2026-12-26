@@ -155,6 +155,23 @@ async function checkDrafts(){
  assert.equal(x.actions.length,commBefore+1);assert.equal(ca.communicationDesign.message,'Mensaje de prueba');assert.equal(ca.audienceIds.slice().sort().join(','),'a1,a2');
  w.ddCommOpen(ci,'copy');cf=q('.dd-comm-form');assert.equal(cf.elements.message.value,'Mensaje de prueba');cf.elements.name.value='Copia';submit(cf);
  assert.equal(x.actions.length,commBefore+2);assert.notEqual(x.actions.at(-1).id,ca.id);assert.equal(x.actions.at(-1).activationSequence,undefined);
+ const narrativeScript=d.createElement('script');
+ narrativeScript.textContent=fs.readFileSync('src/modules/implementacion/plan-narrativa.js','utf8');d.body.append(narrativeScript);
+ w.planExecMakeSlides=()=>[];w.planExecEsc=w.safe;w.cloudReady=true;x._cloudId='fixture';
+ const before=JSON.stringify(x.planPresentation);
+ d.getElementById('app').innerHTML=w.planNarrativeEditorUI(x,'design');
+ const title=q('[name="title"]');title.value='Trazos';
+ w.fetch=async(url,options)=>{
+  const payload=JSON.parse(options.body).payload;
+  assert.equal(payload.narrative.title,'Trazos');assert.equal(payload.include_guide_image,false);
+  return {ok:true,json:async()=>({narrative:{metaphor:'Lienzo',message:'Cada trazo cuenta',theme:'ambar'}})};
+ };
+ await w.planSuggestNarrative(q('.plan-ai button'));
+ const offers=d.querySelectorAll('[data-plan-proposal] button');
+ assert.equal(offers.length,3);assert.equal(q('[name="metaphor"]').value,'');
+ offers[0].click();assert.equal(q('[name="metaphor"]').value,'Lienzo');
+ assert.equal(q('[name="message"]').value,'');offers[2].click();assert.equal(q('[name="theme"]').value,'ambar');
+ assert.equal(JSON.stringify(x.planPresentation),before,'No guardar hasta confirmar');
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
 checkDrafts().catch(err=>{console.error(err);process.exitCode=1;});

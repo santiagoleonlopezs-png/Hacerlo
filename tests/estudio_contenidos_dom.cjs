@@ -11,7 +11,13 @@ for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion
 w.render=()=>{d.querySelector('#app').innerHTML=w.renderCentroActivacion(x)};w.go=n=>{if(!w.cacPrepareNavigation(n))return false;w.page=n;w.render()};
 const q=s=>d.querySelector(s),all=s=>Array.from(d.querySelectorAll(s)),input=(s,value)=>{const e=q(s);e.value=value;e.dispatchEvent(new w.Event('input',{bubbles:true}));};
 async function run(){
- w.render();assert.deepEqual(all('.cs-launch-card strong').map(x=>x.textContent),['Comunicaciones','Reconocimiento','Aprendizaje']);
+ w.render();assert.deepEqual(all('.cs-launch-card strong').map(x=>x.textContent),['Comunicaciones y reconocimientos','Aprendizaje']);
+ assert.ok(!d.body.textContent.includes('Seguimiento de participantes'));
+ q('.cs-comm').click();assert.equal(q('.cs-message-types').hidden,false);
+ assert.equal(q('.cs-message-types select').value,'comunicacion');
+ assert.equal(q('.cs-message-types select').options[1].value,'reconocimiento');
+ assert.equal(x.actions[0].activationSequence,undefined);
+ q('.cs-comm').click();assert.equal(q('.cs-message-types').hidden,true);
  q('.cs-learning').click();assert.ok(q('.cs-studio'));assert.equal(x.actions.length,2);assert.equal(x.actions[0].activationSequence,undefined);
  q('.cs-tile[onclick="csNew(\'guide\')"]').click();
  input('[data-cs-field="heading"]','Mi paso');input('[data-cs-field="body"]','Mi actividad');

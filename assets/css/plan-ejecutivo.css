@@ -274,3 +274,9 @@ body.plan-exec-active{overflow:hidden}
 .plan-exec-decisions .plan-decision p{font-size:clamp(13px,1.85cqw,23px);font-weight:500;line-height:1.35}
 .plan-exec-decisions .plan-decision span{font-size:clamp(12px,1.4cqw,18px);font-weight:650}
 @media print{.plan-slide-summary,.plan-slide-concept{container-type:inline-size}}
+
+.plan-ai{display:grid;gap:7px;justify-items:start}
+.plan-ai [data-plan-proposal]{width:100%}
+.plan-ai [data-plan-proposal]>div{border-left:2px solid #40bcac;padding:6px 12px;margin:10px 0;overflow-wrap:anywhere}
+.plan-ai p{margin:0 0 6px;font-size:14px;line-height:1.45}
+.plan-ai button.secondary{font-weight:500;font-size:13px}

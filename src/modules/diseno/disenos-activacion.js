@@ -251,7 +251,7 @@ function ddFormUI(x,kind){
  (invalid?'<p class="notice">Revisa las relaciones no disponibles. Las acciones existentes conservan sus vínculos.</p>':'')+
  (kind==='communication'?
  '<label>¿Qué vamos a comunicar?<textarea name="topic" oninput="ddClearSuggestions(this.form)" required rows="3" maxlength="600" placeholder="Ej. El propósito del nuevo proceso y cuándo usarlo.">'+safe(r.topic||'')+'</textarea></label>'+
- ddBiasPicker(r)+
+ ddBiasPicker(r)+(typeof planGuideOptIn==='function'?planGuideOptIn(planNarrativeConfig(x)):'')+
  '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuesta de mensaje clave</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otra propuesta':'✦ Proponer mensaje clave con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar una propuesta o escribir tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
  '<label>Mensaje clave final<textarea name="message" rows="4" maxlength="1500" placeholder="Escribe tu mensaje o genera una propuesta con IA.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
  '<label>Brecha que necesitamos cerrar (opcional)<textarea name="gap" oninput="ddClearSuggestions(this.form)" maxlength="600" rows="2" placeholder="¿Qué se les dificulta hacer hoy?">'+safe(r.gap||'')+'</textarea></label>'+
@@ -532,7 +532,8 @@ async function ddGenerateMessages(button){
  if(!x||button.disabled)return;
  const learning=form.dataset.ddKind==='learning',fields=ddFormValues(form),topic=ddClean(learning?fields.gap:fields.topic,600),biases=ddBiasIds(fields),aud=ddAudienceIds(fields),beh=ddBehaviorIds(fields);
  if(!ddPairValid(x,aud,beh)||(!learning&&(!topic||!ddBiasValid(biases)))){status.textContent=learning?'Selecciona una o varias audiencias y uno o varios comportamientos.':'Selecciona audiencias, comportamientos, tema y sesgo.';return;}
- if(!confirm(learning?'La IA recibirá las audiencias, los comportamientos, los criterios de adopción y la brecha si la escribiste. Evita datos personales o confidenciales. ¿Continuar?':'La IA recibirá el tema, las audiencias y los nombres de los grupos seleccionados, los comportamientos y sus criterios, los mecanismos y la narrativa guardada, si existe. No incluyas datos personales ni confidenciales. ¿Continuar?'))return;
+ const include_guide_image=!learning&&!!form.querySelector('[data-guide-opt-in]')?.checked;
+ if(!confirm(learning?'La IA recibirá las audiencias, los comportamientos, los criterios de adopción y la brecha si la escribiste. Evita datos personales o confidenciales. ¿Continuar?':'La IA recibirá el tema, las audiencias y los nombres de los grupos seleccionados, los comportamientos y sus criterios, los mecanismos y el concepto visual y la narrativa guardados, si existen.'+(include_guide_image?' También recibirá la imagen guía.':'')+' No incluyas datos personales ni confidenciales. ¿Continuar?'))return;
  const d=ddKeepDraft(form),token=Symbol();d.token=token;d.busy=true;d.choices=[];d.status='Puedes seguir trabajando en HACERLO y volver aquí. Mantén esta pestaña abierta sin recargarla.';ddPaintDraft(d);
  let timer;
  try{
@@ -542,7 +543,7 @@ async function ddGenerateMessages(button){
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic,...(learning?{learning:true}:{audience_group_ids:ddGroupIds(fields),biases,bias:biases[0]})}}),signal:controller.signal});
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic,...(learning?{learning:true}:{include_guide_image,audience_group_ids:ddGroupIds(fields),biases,bias:biases[0]})}}),signal:controller.signal});
   const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   if(learning)json.messages=json.topics;

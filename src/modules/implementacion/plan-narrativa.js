@@ -87,7 +87,7 @@ function planNarrativeEditorUI(x,mode='design'){
   PLAN_NARRATIVE_THEMES.map(t=>'<option value="'+t.id+'"'+(c.theme===t.id?' selected':'')+'>'+t.label+' · '+t.note+'</option>').join('')+'</select></label>';
  const form='<form onsubmit="planNarrativeSave(event)">'+
   '<div class="plan-narrative-editor-grid"><div class="plan-narrative-fields">'+
-  input('Nombre del concepto','title',c.title,'Ej. Encender nuevos hábitos',110)+
+  input('Nombre del concepto','title',c.title,'Ej. Encender nuevos hábitos',110)+planNarrativeAIControls(c)+
   '<label class="plan-narrative-field"><span>Metáfora o analogía</span><textarea name="metaphor" rows="3" maxlength="260" placeholder="Ej. La transformación como una travesía en equipo">'+planExecEsc(c.metaphor)+'</textarea></label>'+
   '<label class="plan-narrative-field"><span>Mensaje fuerza</span><textarea name="message" rows="3" maxlength="280" placeholder="Una idea para conectar el propósito y los comportamientos">'+planExecEsc(c.message)+'</textarea></label>'+
   select+
@@ -116,6 +116,62 @@ function planNarrativeEditorUI(x,mode='design'){
  const status='<p class="plan-narrative-status" id="plan-narrative-status" role="status" aria-live="polite">'+planExecEsc(planNarrativeNotice)+'</p>';
  if(mode==='slides')return '<section class="plan-narrative-module"><details class="plan-narrative-details"><summary><div><h3>Orden y visibilidad de diapositivas</h3><p>Personaliza la estructura de la presentación.</p></div><span class="plan-narrative-chevron">Configurar ↗</span></summary><div class="plan-narrative-inner">'+order+'</div></details><div class="dd-button-row"><button class="secondary" type="button" onclick="ddGoCommunication(\'narrative\')">Editar narrativa y concepto visual ↗</button></div>'+status+'</section>';
  return '<section class="plan-narrative-module"><div class="plan-narrative-details"><div class="plan-narrative-inner"><h3>Narrativa y concepto visual</h3><p class="dd-note">Define el concepto común de la iniciativa. Se reutilizará en la presentación y en las propuestas de comunicación.</p>'+form+'</div></div>'+status+'</section>';
+}
+function planNarrativeAIControls(c){
+ return '<div class="plan-ai">'+planGuideOptIn(c)+
+  '<button type="button" class="secondary" onclick="planSuggestNarrative(this)">✦ Proponer narrativa con IA</button>'+
+  '<small role="status" aria-live="polite"></small><div data-plan-proposal></div></div>';
+}
+function planGuideOptIn(c){
+ return c.image?'<label class="plan-narrative-check"><input type="checkbox" data-guide-opt-in> Incluir la imagen guía en la solicitud de IA</label>':'';
+}
+function planNarrativeInput(form){
+ const field=name=>form.elements.namedItem(name).value.trim();
+ return {title:field('title'),metaphor:field('metaphor'),message:field('message'),theme:field('theme')};
+}
+function planShowProposal(form,proposal){
+ const root=form.querySelector('[data-plan-proposal]');
+ const theme=PLAN_NARRATIVE_THEMES.find(t=>t.id===proposal?.theme);
+ if(!theme||!proposal.metaphor?.trim()||!proposal.message?.trim())throw Error('La propuesta está incompleta. Intenta de nuevo.');
+ root.replaceChildren();
+ for(const [key,label] of [['metaphor','metáfora'],['message','mensaje de fuerza'],['theme','identidad visual']]){
+  const card=document.createElement('div'),description=document.createElement('p'),apply=document.createElement('button');
+  description.textContent=key==='theme'?theme.label+' · '+theme.note:proposal[key];
+  apply.type='button';apply.className='secondary';apply.textContent='Usar '+label;
+  apply.onclick=()=>{
+   const field=form.elements.namedItem(key);
+   if(key!=='theme'&&field.value.trim()&&field.value!==proposal[key]&&!confirm('¿Reemplazar el texto actual de este campo?'))return;
+   field.value=proposal[key];field.dispatchEvent(new Event('input',{bubbles:true}));
+   card.remove();
+   form.querySelector('.plan-ai [role="status"]').textContent='Revisa los campos y pulsa Guardar narrativa para conservar los cambios.';
+  };
+  card.append(description,apply);root.append(card);
+ }
+}
+async function planSuggestNarrative(button){
+ const form=button.form,x=current(),status=form.querySelector('.plan-ai [role="status"]');
+ if(button.disabled||!x)return;
+ const narrative=planNarrativeInput(form),include_guide_image=!!form.querySelector('[data-guide-opt-in]')?.checked;
+ if(!narrative.title){status.textContent='Escribe un nombre provisional para el concepto.';form.elements.namedItem('title').focus();return;}
+ if(!cloudReady||!x._cloudId){status.textContent='Inicia sesión y sincroniza la iniciativa para usar la IA.';return;}
+ if(!confirm('La IA recibirá el concepto, la narrativa actual, la identidad visual, el nombre de la iniciativa y sus comportamientos'+(include_guide_image?' y la imagen guía':'')+'. Evita información personal o confidencial. ¿Continuar?'))return;
+ const initiative_id=x._cloudId,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),143000);
+ button.disabled=true;status.textContent='Preparando una propuesta…';
+ try{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
+  const response=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{
+   method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},
+   body:JSON.stringify({action:'communication_design',payload:{initiative_id,narrative,include_guide_image}}),signal:controller.signal
+  });
+  const json=await response.json().catch(()=>({}));
+  if(!form.isConnected||current()?._cloudId!==initiative_id)return;
+  if(JSON.stringify(narrative)!==JSON.stringify(planNarrativeInput(form))){status.textContent='Editaste el concepto. Genera una propuesta con los cambios.';return;}
+  if(!response.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la narrativa. Conservamos tus campos.');
+  planShowProposal(form,json.narrative);
+  status.textContent='Elige qué aplicar y revisa los campos antes de guardar.';
+ }catch(error){status.textContent=error.name==='AbortError'?'La IA tardó demasiado. Intenta de nuevo.':error.message;}
+ finally{clearTimeout(timeout);button.disabled=false;}
 }
 function planNarrativeSave(event){
  event.preventDefault();

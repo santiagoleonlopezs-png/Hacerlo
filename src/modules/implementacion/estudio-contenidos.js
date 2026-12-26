@@ -67,15 +67,30 @@ function csLeave(){if(csUI){csUI.sharedExport=null;csUI.routesOpen=false;}if(csU
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
 function csNavHTML(){return csActive?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button>'+(typeof lrOpen==='function'&&!csUI?.simulationOpen?'<div class="cs-learning-nav" role="group" aria-label="Aprendizaje"><button type="button" class="secondary cs-small '+(!csUI?.routesOpen?'lr-nav-active':'')+'" aria-pressed="'+!csUI?.routesOpen+'" onclick="lrCloseToStudio()">Estudio de contenidos</button><button type="button" class="secondary cs-small '+(csUI?.routesOpen?'lr-nav-active':'')+'" aria-pressed="'+!!csUI?.routesOpen+'" onclick="lrOpen()">Rutas de aprendizaje</button></div>':'<span>Aprendizaje · Estudio de contenidos</span>')+'</div>':'';}
-function csLaunchActions(row){
- const items=[
-  {label:'Comunicaciones',icon:'✉',desc:typeof cacIsDesigned==='function'&&cacIsDesigned(row.action)?'Abrir comunicado diseñado':'Crear y activar mensajes',handler:"cacStartDirect('comunicacion')",cls:'cs-comm'},
-  {label:'Reconocimiento',icon:'✧',desc:'Reconocer prácticas y avances',handler:"cacStartDirect('reconocimiento')",cls:'cs-recognition'},
-  {label:'Aprendizaje',icon:'▤',desc:csResources(row.action).length?csResources(row.action).length+' recursos · Contenidos y rutas':'Estudio de contenidos y rutas',handler:'csOpen('+row.index+')',cls:'cs-learning'}
- ];
- return '<div class="cs-launch-grid">'+items.map(r=>'<button type="button" class="cs-launch-card '+r.cls+'" onclick="'+r.handler+'"><span class="cs-launch-icon" aria-hidden="true">'+r.icon+'</span><span class="cs-launch-main"><strong>'+r.label+'</strong><small>'+r.desc+'</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span></button>').join('')+'</div>';
+function csToggleMessages(button){
+ const panel=button.closest('.cs-launch-grid').querySelector('.cs-message-types');
+ panel.hidden=!panel.hidden;
+ button.setAttribute('aria-expanded',String(!panel.hidden));
+ if(!panel.hidden)panel.querySelector('select').focus();
 }
-
+function csLaunchActions(row){
+ const designed=typeof cacIsDesigned==='function'&&cacIsDesigned(row.action);
+ const count=csResources(row.action).length;
+ return `<div class="cs-launch-grid">
+  <button type="button" class="cs-launch-card cs-comm" aria-expanded="false" aria-controls="cs-message-types" onclick="csToggleMessages(this)">
+   <span class="cs-launch-icon" aria-hidden="true">✉</span><span class="cs-launch-main"><strong>Comunicaciones y reconocimientos</strong>
+   <small>${designed?'Abrir comunicado diseñado o reconocer avances':'Crear mensajes o reconocer avances'}</small></span><span class="cs-launch-arrow" aria-hidden="true">⌄</span>
+  </button>
+  <button type="button" class="cs-launch-card cs-learning" onclick="csOpen(${row.index})">
+   <span class="cs-launch-icon" aria-hidden="true">▤</span><span class="cs-launch-main"><strong>Aprendizaje</strong>
+   <small>${count?count+' recursos · Contenidos y rutas':'Estudio de contenidos y rutas'}</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
+  </button>
+  <div class="cs-message-types" id="cs-message-types" hidden>
+   <label>Tipo de mensaje<select><option value="comunicacion">Comunicación</option><option value="reconocimiento">Reconocimiento</option></select></label>
+   <button type="button" class="primary" onclick="cacStartDirect(this.parentElement.querySelector('select').value)">Continuar</button>
+  </div>
+ </div>`;
+}
 function csSwitch(on){
  if(!on){if(csUI?.routesOpen&&typeof lrCanLeave==='function'){if(!lrCanLeave())return;lrResetEditor(lrGet(current()));}const row=csRow(current());if(row&&typeof cacActionIndex!=='undefined')cacActionIndex=row.index;csLeave();render();return;}
  if(typeof cacKeepVisibleDraft==='function'&&!cacKeepVisibleDraft())return;
