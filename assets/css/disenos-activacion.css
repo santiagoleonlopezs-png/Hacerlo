@@ -181,6 +181,7 @@
 .dd-brain-grid>div{min-width:0}
 .dd-brain svg{display:block;width:100%;max-width:515px;margin:auto}
 .dd-brain [data-region]{cursor:pointer}
+.dd-brain svg g[data-region]:focus{outline:none}
 .dd-brain .dd-lobe{fill:#123044;stroke:var(--tone);stroke-width:2;transition:filter .18s}
 .dd-brain .dd-cortex{fill:var(--tone);fill-opacity:.09}
 .dd-brain rect{fill:transparent}
