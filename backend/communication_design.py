@@ -53,6 +53,11 @@ def communication_context(state, audience_id, behavior_id, topic, bias, audience
         ids = list(available)
     if not ids or any(a not in available for a in ids):
         raise ValueError("La selección contiene una audiencia que no existe en esta iniciativa.")
+    plan = state.get("planPresentation")
+    plan = plan if isinstance(plan, dict) else {}
+    narrative = {k:compact(plan[k], 280) for k in ("title","metaphor","message") if plan.get(k)}
+    if plan.get("theme") in VISUAL_THEMES:
+        narrative["identidad_visual"] = VISUAL_THEMES[plan["theme"]]
     selected_groups = list(dict.fromkeys(group_ids or []))
     by_id = {str(g["id"]):g for g in (state.get("audienceGroupsV1") or [])
              if isinstance(g, dict) and g.get("id") is not None}
@@ -81,8 +86,7 @@ def communication_context(state, audience_id, behavior_id, topic, bias, audience
         "tema":selected_topic,
         "sesgo_o_mecanismo": " | ".join(BIASES[v] for v in choices),
         "vinculo_previo": "Sí" if linked else "Relación explícita para este diseño; no inferir que la audiencia ya estaba vinculada.",
-        "narrativa": {k: compact((state.get("planPresentation") or {}).get(k), 280)
-                      for k in ("title", "metaphor", "message")},
+        **({"narrativa":narrative} if narrative else {}),
     }
 
 def messages_from_response(raw):
@@ -272,3 +276,46 @@ def _request_learning_proposal(context, headers, send, deadline, configured_mode
             if not retry:
                 raise
     raise ValueError("Sin propuestas de aprendizaje válidas")
+
+VISUAL_THEMES = {
+    "oceano": "Oceánica · azules profundos y verde agua",
+    "ambar": "Cálida · ámbar y azul noche",
+    "violeta": "Visión · violeta y azul noche",
+}
+
+
+def narrative_context(state, title, metaphor, message, theme):
+    title = compact(title, 110)
+    if not title:
+        raise ValueError("Escribe un nombre provisional para el concepto.")
+    return {"nombre_provisional": title, "metafora_actual": compact(metaphor, 260),
+            "mensaje_actual": compact(message, 280),
+            "identidad_actual": VISUAL_THEMES.get(theme, ""),
+            "identidades_disponibles": VISUAL_THEMES,
+            "iniciativa": compact(state.get("name"), 130),
+            "comportamientos": behavior_details([b for b in (state.get("behaviors") or [])
+                                                 if isinstance(b, dict)][:12])}
+
+
+def narrative_response(raw):
+    obj = decode(raw)
+    result = {}
+    for field, size in (("metaphor", 260), ("message", 280)):
+        if not isinstance(obj.get(field), str) or not obj[field].strip() or len(obj[field].strip()) > size:
+            raise ValueError("Propuesta narrativa incompleta")
+        result[field] = obj[field].strip()
+    if obj.get("theme") not in VISUAL_THEMES:
+        raise ValueError("Identidad desconocida")
+    result["theme"] = obj["theme"]
+    return result
+
+
+def design_content(context, state, include_image):
+    import re
+    text = json.dumps(context, ensure_ascii=False)
+    plan = state.get("planPresentation")
+    image = plan.get("image") if include_image and isinstance(plan, dict) else None
+    if (not isinstance(image, str) or not 48 <= len(image) <= 310000 or
+            not re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}", image)):
+        return text
+    return [{"type":"text","text":text},{"type":"image_url","image_url":{"url":image}}]

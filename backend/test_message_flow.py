@@ -43,3 +43,20 @@ class MessageFlow(unittest.TestCase):
             with self.assertRaises(HTTPError if error else InterpretationError):
                 request_structured({}, {}, messages_from_response, 60, send, lambda:0)
             self.assertEqual(len(calls),1)
+
+    def test_narrative(self):
+        from communication_design import narrative_context, narrative_response, design_content
+        self.assertRaises(ValueError, narrative_context, {}, " ", "", "", "")
+        ctx = narrative_context({}, "Trazos", "", "", "")
+        self.assertEqual(ctx["nombre_provisional"], "Trazos")
+        proposal = dict(metaphor="Un lienzo colectivo", message="Cada trazo cuenta.", theme="ambar")
+        self.assertEqual(narrative_response(json.dumps(proposal)), proposal)
+        self.assertRaises(ValueError, narrative_response, '{"theme":"verde"}')
+        state = dict(audiences=[dict(id='a', name='Equipo')],behaviors=[dict(id='b', name='Probar')])
+        def context():
+            return communication_context(state, "a", "b", "Pruebas", "none")
+        self.assertNotIn("narrativa", context())
+        state["planPresentation"] = {**proposal, "image":"data:image/webp;base64,"+"A"*60}
+        self.assertIn("Cálida", context()["narrativa"]["identidad_visual"])
+        self.assertNotIn("base64", design_content(context(), state, False))
+        self.assertEqual(design_content(context(), state, True)[1]["type"],"image_url")
