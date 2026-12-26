@@ -141,7 +141,24 @@ setImmediate(()=>{
  ctx.audEcoSearch('celula transversal');assert.match(searchTarget.innerHTML,/Célula transversal/);assert.doesNotMatch(searchTarget.innerHTML,/Audiencia sin registro/);
  ctx.audEcoClearSearch();doc.getElementById=()=>null;
  ctx.audHomeTab('individual');assert.match(html,/Actualizar/);assert.match(html,/Gestión individual/);
- ctx.audEcoCell({dataset:{ids:JSON.stringify(['p1','p1','missing'])}});assert.match(html,/Grupo consultado · 1 personas/);assert.match(html,/bulkAdoption\(0\)/);
+ ctx.audHomeTab('ecosistema');
+ const fields={},tip={hidden:true,style:{},querySelector:k=>fields[k]??={},getBoundingClientRect:()=>({width:200,height:100})};
+ const chip={dataset:{section:'a',cell:'group:real-group'},closest:()=>({querySelector:()=>tip,getBoundingClientRect:()=>({left:0,top:0,width:600,height:350})}),getBoundingClientRect:()=>({left:50,top:80,right:110,bottom:130,width:60,height:50})};
+ ctx.audEcoCellPreview(chip);assert.equal(tip.hidden,false);assert.equal(fields['[data-ae-name]'].textContent,'Equipo de implementación');assert.match(fields['[data-ae-stages]'].textContent,/Realiza/);
+ ctx.audEcoCell(chip);assert.match(html,/ae-cell-detail/);assert.match(html,/Gestionar integrantes/);assert.match(html,/Persona 1/);
+ ctx.audEcoCloseCell();assert.doesNotMatch(html,/ae-cell-detail/);
+ ctx.audEcoCell({dataset:{section:'a',cell:'group:cross-group'}});assert.match(html,/Ver grupo interaudiencias completo/);
+ ctx.audEcoManageCell();assert.match(html,/Grupo consultado · 1 personas/);assert.match(html,/bulkAdoption\(0\)/);
  gi.selectAll(true);ctx.render();assert.match(html,/Actualizar adopción \(1\)/);
  console.log('Células y adopción individual/masiva OK');
 });
+// Diez células alrededor de la formación de 157 personas de la captura.
+const cluster=ctx.audEcoOrbitLayout({cols:7,width:173,figures:Array(32)},Array.from({length:10},(_,i)=>({kind:'local',name:'Equipo '+i})));
+assert.equal(cluster.positions.length,10);
+for(const [i,pos] of cluster.positions.entries()){
+ const dx=Math.abs(pos.x-50)*cluster.width/100,dy=Math.abs(pos.y-50)*cluster.height/100;
+ assert.ok(dx>=76||dy>=74);
+ for(const next of cluster.positions.slice(i+1)){
+  assert.ok(Math.abs(next.x-pos.x)*cluster.width/100>=64||Math.abs(next.y-pos.y)*cluster.height/100>=50);
+ }
+}

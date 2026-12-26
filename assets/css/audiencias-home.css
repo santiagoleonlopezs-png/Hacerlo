@@ -240,15 +240,23 @@
 @media(max-width:600px){.aud-people-table .aud-action-cell{width:98px;padding:8px 6px}.aud-people-table .aud-ficha-button{min-width:82px;min-height:40px}.aud-people-table th,.aud-people-table td{font-size:12px}.aud-hidden-selection{display:block;margin-top:2px}}
 
 
-/* Células discretas en el mismo radar: no duplican la formación de personas. */
-.ae-squad-unit{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%;width:var(--ae-squad-size,var(--ae-squad-width,154px));flex:0 0 auto;gap:2px}
-.ah-home .ae-squad-unit>.ae-squad{width:100%;min-width:0;padding-bottom:4px}
-.ae-cell-chips{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 5px;max-width:100%;min-width:0;padding:0 4px 3px}
-.ah-home .ae-cell-chip{display:inline-flex;align-items:center;gap:4px;width:auto;min-height:0;min-width:0;max-width:100%;padding:3px 6px;margin:0;border:1px solid #41657570;border-radius:999px;background:transparent;color:#bcd7df;font-size:10px;line-height:1.22;font-weight:400;text-align:left;white-space:normal;box-shadow:none;cursor:pointer}
-.ae-cell-chip span{min-width:0;overflow-wrap:anywhere}.ae-cell-chip small{flex:none;color:#b5cbd4;font-size:9px;font-variant-numeric:tabular-nums}
-.ae-cell-dot{flex:0 0 11px;width:11px;height:11px;display:block;border:1px solid #a5c3cc45;border-radius:50%;background:var(--ae-dot,#597584);box-sizing:border-box}
-.ah-home .ae-cell-cross{border-style:dashed}
-.ah-home .ae-cell-chip:hover,.ah-home .ae-cell-chip:focus-visible{color:#eaf9f9;border-color:#62c4bd;background:#42d6c510}.ah-home .ae-cell-chip:focus-visible{outline:2px solid #42d6c5;outline-offset:2px}
-.ah-home .ae-cell-empty{cursor:default;opacity:.7}
-.ae-cell-extra{display:flex;flex-direction:column;gap:5px;align-items:center;max-width:100%;margin-top:13px}.ae-cell-extra>small{font-size:10px;color:#a9c0cb}
-@media(max-width:480px){.ae-squad-unit{width:calc((100% - 8px)/2)}.ae-cell-chips{padding-inline:0;gap:3px}.ah-home .ae-cell-chip{min-height:25px;padding:4px 5px}.ah-home .ae-squad-unit>.ae-squad{width:100%}}
+/* Una formación central con las células en el mismo espacio. */
+.ae-squad-unit{position:relative;flex:none;width:var(--ae-unit-width);max-width:100%;min-width:0;container-type:inline-size}
+.ah-home .ae-squad-unit>.ae-squad{width:100%;box-sizing:border-box}
+.ah-home .ae-has-orbit>.ae-squad{border:0;padding:0;gap:0;background:transparent;box-shadow:none}
+.ae-has-orbit .ae-squad-heading{height:56px;box-sizing:border-box}
+.ae-has-orbit .ae-squad-ranks{height:var(--ae-cell-height);align-items:center}
+.ae-has-orbit .ae-people-field{max-width:45%}
+.ae-has-orbit .is-selected .ae-squad-name,.ae-has-orbit .ae-squad:hover .ae-squad-name{color:#86e3d7}
+.ae-cell-layer{position:absolute;top:56px;left:0;width:100%;height:var(--ae-cell-height);pointer-events:none}
+.ah-home .ae-cell-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:64px;height:50px;min-height:0;min-width:0;padding:0;margin:0;border:0;box-shadow:none;background:transparent;color:#c1dce3;cursor:pointer;pointer-events:auto}
+.ah-home .ae-cell-layer .ae-cell-chip{position:absolute;top:var(--ae-y);left:var(--ae-x);transform:translate(-50%,-50%);width:min(64px,21%)}
+.ae-cell-orb{display:grid;place-items:stretch;padding:2px;width:30px;height:30px;box-sizing:border-box;border-radius:50%;background:var(--ae-dot);flex:none}
+.ae-cell-orb b{display:grid;place-items:center;background:#103747;color:#ebfafb;font:500 11px/1 system-ui;border-radius:50%}
+.ae-cell-cross .ae-cell-orb{outline:1px dashed #91b6c4a6;outline-offset:2px}
+.ae-cell-chip .ae-cell-label{display:block;width:100%;font:400 10px/14px system-ui;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ah-home .ae-cell-chip:is(:hover,:focus-visible,.is-selected) .ae-cell-orb{outline:2px solid #89e6db;outline-offset:2px;box-shadow:0 0 13px #50cecb48}
+.ae-cell-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:6px}
+.ae-cell-extra{max-width:100%;margin-top:12px;text-align:center;color:#b4ced6}
+.ae-cell-members{max-height:215px;overflow:auto}
+@container (max-width:265px){.ae-cell-layer .ae-cell-label{font-size:9px}.ae-cell-orb{width:26px;height:26px}.ae-has-orbit .ae-people-field{max-width:38%}}
