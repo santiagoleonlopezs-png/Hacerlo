@@ -131,11 +131,11 @@ window.GI=(()=>{
   const start=s.page*40;
   return `${query?groupReportHTML(report,query,focused,filtered.length):''}<div class="gi-line"><label>Acción del Plan de Cambio<select onchange="GI.actionFilter('actionFilter',this.value)">${options([['','Todas las acciones'],...actionOptions],s.actionFilter)}</select></label>${s.actionFilter?`<label>Sesión<select onchange="GI.actionFilter('sessionFilter',this.value)">${options([['','Todas las sesiones'],...records.map(r=>[String(r.id),r.data.date+' · '+r.data.title])],s.sessionFilter)}</select></label><label>Estado de asistencia<select onchange="GI.actionFilter('attendanceFilter',this.value)">${options([['','Todos los convocados'],...Object.entries(states).filter(([k])=>k!=='out')],s.attendanceFilter)}</select></label>`:''}</div>
   <div class="gi-line gi-tabs">${quick.map((q,i)=>button(q+' · '+data.filter(tests[i]).length,'tab('+i+')',i===s.tab?'primary':'secondary')).join('')}${button('Actualizar','reload()')}</div>
-  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${button('Limpiar selección','selectAll(false)')}${button('Crear grupo ('+s.selected.size+')','group()')}${s.selected.size?button('Clasificar ('+s.selected.size+')','bulkClassification()'):''}${s.selected.size?button('Actualizar adopción ('+s.selected.size+')','bulkAdoption()','primary'):''}${button('Asignar acción por correos','bulk(\'assign\')')}${s.selected.size?button('Asignar seleccionados','session(null,true)'):''}${button('Crear intervención','create()')}</div>
-  <div class="gi-scroll"><table><thead><tr><th>Persona</th>${s.actionFilter?'<th>Estado en la acción</th>':''}${labels.map((l,i)=>'<th>'+button(l+(s.sort===i?(s.order===1?' ↑':' ↓'):''),'sort('+i+')')+'</th>').join('')}<th>Adopción actual</th><th></th></tr></thead>
+  <div class="gi-line">${button('Seleccionar filtrados','selectAll(true)')}${s.selected.size?button('Limpiar selección','selectAll(false)')+button('Gestionar selección ('+s.selected.size+')','manageSelection()','primary'):'<button type="button" class="primary" disabled>Gestionar selección (0)</button>'+button('Asignar acción por correos','bulk(\'assign\')')}</div>
+  <div class="gi-scroll"><table><thead><tr><th>Persona</th>${s.actionFilter?'<th>Estado en la acción</th>':''}${labels.map((l,i)=>'<th>'+button(l+(s.sort===i?(s.order===1?' ↑':' ↓'):''),'sort('+i+')')+'</th>').join('')}<th>Adopción actual</th></tr></thead>
   <tbody>${filtered.slice(start,start+40).map(({p,stats,b,overdue,pending},j)=>`<tr><td><label><input type="checkbox" onchange="GI.toggle(${start+j},this.checked)" ${s.selected.has(String(p.id))?'checked':''}> ${esc(p.name)}</label><small>${esc(p.job||p.code)}${overdue?' · Vencido':pending.length?' · Compromiso pendiente':''}</small>${query?'<small>'+esc(p.email||p.correo||'')+'</small>':''}</td>${s.actionFilter?'<td>'+esc([...new Set(marksByPerson(p))].map(v=>states[v]||v).join(' · '))+'</td>':''}
   ${stats.map((v,i)=>`<td>${button(v.total?v.n+'/'+v.total+' · '+Math.round(100*v.rate)+'%':v.items.length?'Sin evaluar':'—','person('+(start+j)+','+i+')','secondary gi-num '+(v.rate===null?'':v.rate<.5?'gi-low':v.rate===1?'gi-high':'gi-mid'))}</td>`).join('')}
-  <td>${b?audStateBadge(p,b):audGeneralStateBadge(p)} ${button('Actualizar','bulkAdoption('+(start+j)+')')}</td><td>${button('Gestionar','person('+(start+j)+')')}</td></tr>`).join('')}</tbody></table></div>
+  <td>${b?audStateBadge(p,b):audGeneralStateBadge(p)}</td></tr>`).join('')}</tbody></table></div>
   ${!filtered.length?'<p>Sin personas para estos filtros.</p>':''}
   <div class="gi-line">${start?button('Anterior','page(-1)'):''}${filtered.length?start+1+'–'+Math.min(start+40,filtered.length)+' de '+filtered.length:''}${filtered.length>start+40?button('Siguiente','page(1)'):''}</div>`;
  }
@@ -218,14 +218,14 @@ window.GI=(()=>{
    try{const synced=await confirmCloudSave();if(!synced?.ok)msg.textContent+=' Sincronización pendiente; revisa el estado de guardado.';}catch{msg.textContent+=' Sincronización pendiente; revisa el estado de guardado.';}
   });
  }
- function group(){
-  const x=current(),ids=[...s.selected];
+ function group(ids=[...s.selected]){
+  const x=current();
   if(!ids.length)return alert('Selecciona personas primero.');
   const name=prompt('Nombre del grupo interaudiencias para '+ids.length+' personas')?.trim();
   if(!name)return;
   if(audGroups(x).some(g=>norm(g.name)===norm(name)))return alert('Ya existe un grupo con ese nombre.');
   x.audienceGroupsV1=[...audGroups(x),{id:crypto.randomUUID(),name,audienceId:'',personIds:ids}];
-  save();s.selected.clear();audUIRender();
+  save();dialog?.close();s.selected.clear();audUIRender();
  }
  function panel(title,body){
   dialog?.close();const el=document.createElement('dialog');dialog=el;el.className='gi gi-side';
@@ -243,6 +243,50 @@ window.GI=(()=>{
  }
  function fold(label,body,open=false){return `<details ${open?'open':''}><summary>${esc(label)}</summary>${body||'<p>Sin registros.</p>'}</details>`;}
  function line(date,title,detail){return `<article><small>${esc(date)}</small><strong>${esc(title)}</strong><div>${esc(detail)}</div></article>`;}
+ function selectionActions(){
+  return fold('Acciones y grupos','<div class="gi-line">'+button('Asignar acción','selectionAction(0)')+button('Crear intervención','selectionAction(1)')+button('Crear grupo','selectionAction(2)')+'</div>');
+ }
+ function selectionAction(action){
+  const x=current(),ids=JSON.parse(dialog.dataset.targets||'[]');
+  if(!ids.length||!ids.every(id=>list(x.audiencePeople).some(p=>String(p.id)===id)))return alert('Revisa la selección antes de continuar.');
+  if(action===0)return session(null,true,ids);
+  if(action===1)return intervention(x,ids);
+  if(action===2)return group(ids);
+ }
+ function manageSelection(){
+  const x=current(),o=state(x);
+  const rows=[...new Map(list(o.filtered).filter(m=>o.selected.has(String(m.p.id))).map(m=>[String(m.p.id),m])).values()];
+  if(!rows.length||rows.length!==o.selected.size)return alert('Revisa la selección actual.');
+  if(rows.length===1)return person(o.filtered.indexOf(rows[0]));
+  const people=rows.map(m=>m.p),ids=people.map(p=>String(p.id));
+  const stats=labels.map((label,i)=>{
+   const total=rows.reduce((a,m)=>a+m.stats[i].total,0),n=rows.reduce((a,m)=>a+m.stats[i].n,0);
+   return {n,total,rate:total?n/total:null};
+  });
+  const el=panel('Gestionar selección ('+ids.length+')',`
+   ${fold('Personas seleccionadas',rows.map(m=>'<div>'+esc(m.p.name)+' · '+(m.b?audStateBadge(m.p,m.b):audGeneralStateBadge(m.p))+'</div>').join(''))}
+   <div class="gi-line">${button('Clasificar','bulkClassification()')}${button('Actualizar adopción','bulkAdoption()')}</div>
+   <div class="gi-line"><button type="button" class="primary" id="gi-add">＋ Registrar gestión</button><button type="button" class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
+   <div id="gi-suggestion"></div><div id="gi-form"></div>
+   ${selectionActions()}
+   ${labels.map((l,i)=>fold(l,rows.map(m=>'<div>'+esc(m.p.name)+' · '+(m.stats[i].total?m.stats[i].n+'/'+m.stats[i].total:'Sin evaluar')+'</div>').join(''))).join('')}
+   ${fold('Historial de gestión',rows.map(m=>fold(m.p.name,m.notes.map(r=>line(r.data.date,r.data.type,r.data.text)).join(''))).join(''))}`);
+  el.dataset.targets=JSON.stringify(ids);
+  bindManagement(el,x,{stats,b:audCurrentBehavior(x),notes:rows.flatMap(m=>m.notes),pending:rows.flatMap(m=>m.pending)},people);
+ }
+ async function saveSelectionNotes(o,el,x,ids,d){
+  if(!valid(o)||!el.isConnected||!x._cloudId)throw Error('Vuelve a abrir la selección.');
+  const people=list(current().audiencePeople).filter(p=>ids.includes(String(p.id)));
+  if(people.length!==ids.length||!ids.every(id=>o.selected.has(id)))throw Error('La selección cambió. Revísala antes de guardar.');
+  if(d.behavior&&!audAdoptionBehaviors(current()).some(b=>b.id===d.behavior&&people.every(p=>audApplicable(b,p))))throw Error('El comportamiento debe aplicar a toda la selección.');
+  const records=ids.map(pid=>({initiative_id:x._cloudId,kind:'note',data:{...d,pid},revision:crypto.randomUUID()}));
+  const res=await sb.from('gi_records').insert(records).select();
+  if(res.error)throw Error(res.error.message);
+  if(!valid(o))return;
+  o.records=[...res.data,...o.records];refreshTable();
+  el.querySelector('#gi-form').innerHTML='<p role="status">Gestión registrada para '+ids.length+' personas.</p>';
+  el.querySelector('#gi-add').disabled=true;
+ }
  function personAdoption(){
   const index=s.filtered.findIndex(m=>String(m.p.id)===dialog.dataset.personId);
   if(index<0)return alert('La persona ya no está en el filtro actual. Vuelve a buscarla.');
@@ -260,23 +304,30 @@ window.GI=(()=>{
     return line(d.date,d.type+' · '+d.dimension,d.text)+(d.task||d.due?line(d.due||'Sin fecha',d.closed?'Cerrado':'Compromiso',d.task)+(d.closed?'':`<button class="secondary" data-close="${esc(r.id)}">Marcar cumplido</button>`):'');
    }).join(''),opened===4)}
    <div class="gi-line"><button class="primary" id="gi-add">＋ Registrar gestión</button><button class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
-   <div id="gi-suggestion"></div><div id="gi-form"></div>`);
+   <div id="gi-suggestion"></div><div id="gi-form"></div>${selectionActions()}`);
   el.dataset.personId=String(p.id);bindClassification(el,[p],false);
   el.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=run(el,async()=>{
    const r=m.notes.find(n=>n.id===btn.dataset.close);await persist('note',{...r.data,closed:today()},r);el.close();
   }));
+  el.dataset.targets=JSON.stringify([String(p.id)]);
+  bindManagement(el,x,m,[p]);
+ }
+ function bindManagement(el,x,m,people){
+  const o=s,p=people[0],many=people.length>1,ids=people.map(v=>String(v.id));
+  const choices=audAdoptionBehaviors(x,p).filter(b=>people.every(v=>audApplicable(b,v)));
   const form=(proposed='')=>{
    const host=el.querySelector('#gi-form');
    host.innerHTML=`<form><label>Fecha<input type="date" required name="date" value="${today()}" max="${today()}"></label>
     <label>Tipo de gestión<select name="type">${['Conversación individual','Sensibilización','Acompañamiento','Retroalimentación','Refuerzo de aprendizaje','Observación conductual','Reconocimiento','Otro'].map(t=>'<option>'+t+'</option>').join('')}</select></label>
     <label>Dimensión<select name="dimension">${dims.map(d=>'<option>'+esc(d)+'</option>').join('')}</select></label>
-    <label>Comportamiento opcional<select name="behavior"><option value="">Transversal</option>${options(audAdoptionBehaviors(x,p).map(b=>[b.id,audBehaviorName(b)]),m.b?.id)}</select></label>
+    <label>Comportamiento opcional<select name="behavior"><option value="">Transversal</option>${options(choices.map(b=>[b.id,audBehaviorName(b)]),m.b?.id)}</select></label>
     <label>¿Qué ocurrió?<textarea name="text" required maxlength="1600" placeholder="Registra hechos concretos. Evita datos sensibles."></textarea></label>
     <label>Compromiso o siguiente acción<textarea name="task" maxlength="1500">${esc(proposed)}</textarea></label>
-    <label>Fecha de seguimiento<input type="date" name="due"></label><button class="primary">Guardar gestión</button></form>`;
+    <label>Fecha de seguimiento<input type="date" name="due"></label>${many?'<label><input type="checkbox" required> Esta gestión y su seguimiento aplican a las '+ids.length+' personas.</label>':''}<button class="primary">Guardar gestión</button></form>`;
    host.querySelector('form').onsubmit=run(el,async e=>{
     const d=Object.fromEntries(new FormData(e.target));
     if(!d.text.trim()||d.due&&d.due<d.date)throw Error('Revisa la descripción y la fecha de seguimiento.');
+    if(many)return saveSelectionNotes(o,el,x,ids,d);
     await persist('note',{...d,pid:String(p.id)});el.close();
    });host.scrollIntoView();
   };
@@ -284,10 +335,10 @@ window.GI=(()=>{
   el.querySelector('#gi-ai').onclick=run(el,async()=>{
    const area=el.querySelector('#gi-suggestion'),o=s;
    const stats=m.stats.map((v,i)=>labels[i]+' '+(v.total?v.n+'/'+v.total:'sin medir')).join(', ');
-   const stage=AUD_ADOPTION_STAGES[m.b?audAdoptionState(p,m.b):audGeneralAdoptionState(p)]?.label||'No aplica';
-   const source=list(x.actions).findIndex(a=>scope(x,a).includes(p));
+   const stage=many?Object.entries(AUD_ADOPTION_STAGES).map(([key,meta])=>meta.label+' '+people.filter(v=>(m.b?audAdoptionState(v,m.b):audGeneralAdoptionState(v))===key).length).join(', '):AUD_ADOPTION_STAGES[m.b?audAdoptionState(p,m.b):audGeneralAdoptionState(p)]?.label||'No aplica';
+   const source=list(x.actions).findIndex(a=>{const members=new Set(scope(x,a));return people.every(v=>members.has(v));});
    if(!confirm('Se consultará la IA con los indicadores, tipos de gestión y contexto de la iniciativa. No se enviarán las notas privadas. ¿Continuar?'))return;
-   const brief='Guía breve para el gestor de cambio en español claro. Propón una intervención individual según COM-B. Incluye una hipótesis por validar, una pregunta para conversar y un siguiente paso medible. No diagnostiques ni inventes causas. Datos: '+stats+', adopción '+stage+', compromisos abiertos '+m.pending.length+', gestiones recientes '+m.notes.slice(0,4).map(r=>r.data.type).join(', ')+'.';
+   const brief='Guía breve para el gestor de cambio en español claro. Propón una intervención '+(many?'grupal para '+ids.length+' personas':'individual')+' según COM-B. Incluye una hipótesis por validar, una pregunta para conversar y un siguiente paso medible. No diagnostiques ni inventes causas. Datos: '+stats+', adopción '+stage+', compromisos abiertos '+m.pending.length+', gestiones recientes '+m.notes.slice(0,4).map(r=>r.data.type).join(', ')+'.';
    const a=x.actions?.[source];
    const {data}=source<0?{}:await sb.functions.invoke('hacerlo-ai-gateway',{body:{action:'communication_design',payload:{initiative_id:x._cloudId,behavior_id:'__studio__',studio_kind:'guide',studio_action_index:source,studio_action_id:String(a?.id||''),studio_action_name:a?.name||'Gestión individual',studio_brief:brief}}});
    if(!valid(o)||!el.isConnected)return;
@@ -296,7 +347,7 @@ window.GI=(()=>{
    area.innerHTML=line(stats,proposal?'Sugerencia de IA para revisar':'IA no disponible · orientación básica',text)+'<button class="secondary">Usar como seguimiento</button>';
    area.querySelector('button').onclick=()=>form(text.slice(0,1500));
    const create=document.createElement('button');create.className='secondary';create.textContent='Crear intervención';area.append(create);
-   create.onclick=()=>intervention(x,[String(p.id)],text,m.b);
+   create.onclick=()=>intervention(x,ids,text,m.b);
    area.scrollIntoView();
   });
  }
@@ -659,9 +710,9 @@ window.GI=(()=>{
   }
   return marks;
  }
- async function session(index=null,selected=false){
+ async function session(index=null,selected=false,targets=[...s.selected]){
   const x=current(),o=state(x),actions=list(x.actions);
-  if(selected&&!s.selected.size)return alert('Selecciona personas primero.');
+  if(selected&&!targets.length)return alert('Selecciona personas primero.');
   if(!actions.length)return alert('Crea una acción en Intervenciones para registrar participantes.');
   const el=panel('Seguimiento de participantes','<p>Consultando sesiones…</p>');
   await load(x);
@@ -673,10 +724,10 @@ window.GI=(()=>{
   const choose=()=>{
    const i=Number(picker.value),a=actions[i],key=a.giKey||csToken(a,i);
    const sessions=o.records.filter(r=>r.kind==='session'&&r.data.key===key);
-   dates.innerHTML=`<label>Registro<select>${options([['','＋ Nueva sesión o actividad'],...sessions.map((r,j)=>[j,r.data.date+' · '+r.data.title])],selected||!sessions.length?'':0)}</select></label>`;
+   dates.innerHTML=`<label>Registro<select>${options([['','＋ Nueva sesión o actividad'],...(selected?[]:sessions).map((r,j)=>[j,r.data.date+' · '+r.data.title])],selected||!sessions.length?'':0)}</select></label>`;
    const show=()=>{
-    const r=sessions[dates.querySelector('select').value],d=r?.data;
-    let people=d?list(x.audiencePeople).filter(p=>Object.hasOwn(d.marks,p.id)):selected?list(x.audiencePeople).filter(p=>o.selected.has(String(p.id))):scope(x,a);
+    const r=selected?null:sessions[dates.querySelector('select').value],d=r?.data;
+    let people=d?list(x.audiencePeople).filter(p=>Object.hasOwn(d.marks,p.id)):selected?list(x.audiencePeople).filter(p=>targets.includes(String(p.id))):scope(x,a);
     const manual=!d&&!selected&&!people.length&&!audGroupIds(a).length&&!list(a.audienceIds).length;
     if(manual)people=list(x.audiencePeople);
     const flags=d?sessionIndicators(d,actionFlags(a)):actionFlags(a);
@@ -742,7 +793,7 @@ window.GI=(()=>{
      const item={key:a.giKey||key,title:fields.namedItem('title').value.trim(),date:fields.date.value,behaviors:d?.behaviors||list(a.behaviorIds),marks:Object.fromEntries(boxes.map((box,j)=>[people[j].id,box.value]))};
      keys.forEach(k=>item[k]=fields[k].checked);
      if(!item.title||!keys.some(k=>item[k])||!people.length)throw Error('Revisa el título, los indicadores y las personas.');
-     if(!r&&sessions.some(z=>z.data.date===item.date&&norm(z.data.title)===norm(item.title)))throw Error('Ya existe esa sesión. Ábrela para editar o cambia su nombre.');
+     if(!r&&sessions.some(z=>z.data.date===item.date&&norm(z.data.title)===norm(item.title)))throw Error('Ya existe esa sesión. Ábrela en Seguimiento de participantes o cambia su nombre.');
      if(ticket&&(!item.attendance||item.date!==today()))throw Error('El QR requiere una sesión de asistencia de hoy.');
      const qr=ticket?crypto.randomUUID():null;
      await persist('session',item,r,{qr,expires:qr?new Date(Date.now()+3600000).toISOString():null});
@@ -761,7 +812,7 @@ window.GI=(()=>{
   picker.onchange=choose;choose();
  }
  function reset(){s.emailQuery=null;s.emailFocus='';clearSecondaryFilters(s);}
- return {view,person,personAdoption,session,bulk,bulkAdoption,bulkClassification,openCell,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,invitationCatalog,invitationSelection,actionFlags,actionRecords,actionMarks,workbook,
+ return {view,manageSelection,selectionAction,person,personAdoption,session,bulk,bulkAdoption,bulkClassification,openCell,group,reset,create:()=>intervention(current(),[...s.selected]),metrics,scope,imported,matchEmails,lookupEmails,groupOverview,groupReportHTML,emailSearch,emailFocus,clearEmailSearch,copyEmailResult,prepareEmailAction,mergeBulkMarks,invitationCatalog,invitationSelection,actionFlags,actionRecords,actionMarks,workbook,
  filters:v=>s.filters=v,reload:()=>load(current()),tab:i=>{s.tab=i;s.page=0;refreshTable();},
  filter:(k,v)=>{s[k]=v;s.page=0;refreshTable();},limit:(i,v)=>{s.limits[i]=v;s.page=0;refreshTable();},
  page:d=>{s.page+=d;refreshTable();},sort:i=>{s.order=s.sort===i?-s.order:1;s.sort=i;refreshTable();},
