@@ -128,9 +128,73 @@ function ddBiasIds(record){const raw=Array.isArray(record?.biases)?record.biases
 function ddBiasValid(ids){return ids.length>0&&ids.length<=DD_BIASES.length&&ids.every(id=>DD_BIASES.some(b=>b.id===id))&&(!ids.includes('none')||ids.length===1);}
 function ddBiasLabels(record){return ddBiasIds(record).map(id=>DD_BIASES.find(b=>b.id===id)?.label).filter(Boolean);}
 function ddFormValues(form){const fd=new FormData(form),values=Object.fromEntries(fd);if(typeof fd.getAll==='function'){const ids=fd.getAll('biases');if(ids.length)values.biases=ids;values.audienceGroupIds=fd.getAll('audienceGroupIds');values.audienceIds=values.audienceGroupIds.length?audGroupScope(current(),values.audienceGroupIds):fd.getAll('audienceIds');values.behaviorIds=fd.getAll('behaviorIds');}return values;}
+const DD_BARRIERS = [
+ {name:'Atención y simplificación',question:'¿Cómo ayudar a las personas a enfocarse en lo esencial?',color:'#52ebd1',ids:['salience','choice_overload','simplicity','confirmation','anchoring']},
+ {name:'Contexto e interpretación',question:'¿Cómo facilitar que las personas comprendan y encuentren sentido al mensaje?',color:'#80bfff',ids:['framing','social_norms','authority','ambiguity','overconfidence','optimism','messenger']},
+ {name:'Decisión y acción',question:'¿Cómo facilitar que las personas tomen decisiones y actúen?',color:'#ffc879',ids:['status_quo','loss_aversion','present_bias','default','reciprocity','commitment','endowment','sunk_cost','planning_fallacy','goal_gradient']},
+ {name:'Memoria y recordación',question:'¿Cómo ayudar a que las personas recuerden lo importante en el momento adecuado?',color:'#c3a0ff',ids:['availability','identifiable_example','implementation_intentions','feedback']}
+];
+function ddBrainRegion(b,i,active){
+ const lower=i>1,right=i%2,x=right?406:134,y=lower?390:30;
+ const shape=lower?'M-6 9 Q-25 -3 -43 6 T-79 8 Q-111 -6 -121 13 Q-132 35 -111 53 Q-115 78 -88 86 Q-82 109 -55 108 C-39 129 -7 119 -6 97Z':'M-6 -8 Q-26 -18 -45 -9 T-80 -6 Q-108 -19 -120 -2 Q-134 -29 -113 -45 Q-119 -70 -93 -78 Q-86 -101 -63 -99 C-48 -130 -8 -126 -6 -103Z'
+ const folds=lower?'M-111 53 Q-95 41 -80 56 T-50 54 Q-39 41 -53 30 M-88 86 Q-89 68 -70 74 T-42 72 Q-21 61 -33 43 M-55 108 Q-66 94 -49 91 T-29 82 M-120 15 Q-106 36 -89 27 T-72 40 M-6 36 Q-22 32 -25 17 M-6 94 Q-18 90 -20 103':'M-113 -45 Q-95 -56 -82 -39 T-54 -41 Q-48 -56 -64 -59 M-93 -78 Q-71 -86 -77 -65 M-63 -99 Q-44 -97 -51 -80 T-37 -65 Q-19 -67 -26 -87 M-6 -51 Q-28 -56 -31 -38 T-46 -24 M-121 -20 Q-108 -32 -99 -23 M-6 -101 Q-26 -112 -35 -100'
+ return `<g role="button" tabindex="0" aria-label="${b.name}" aria-pressed="${active===i}" data-region="${i}" style="--tone:${b.color}"
+ onmouseenter="ddBrainHint(this,true)" onmouseleave="ddBrainHint(this,false)" onfocus="ddBrainHint(this,true)" onblur="ddBrainHint(this,false)"
+ onclick="ddBrainSelect(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();ddBrainSelect(this)}">
+ <g class="dd-lobe" transform="translate(270 210) scale(${right?-1:1} 1)" stroke-linecap="round">
+ <path class="dd-cortex" d="${shape}"/><path d="${folds}" fill="none"/><circle cx="-71" cy="${lower?38:-40}" r="8"/></g>
+ <path d="M${x} ${lower?364:57} v${lower?-23:23} l${right?-35:35} ${lower?-29:29}" stroke="var(--tone)" fill="none"/>
+ <rect x="${x-126}" y="${y-21}" width="252" height="42" rx="21"/>
+ <text x="${x}" y="${y+6}" text-anchor="middle">${b.name}</text></g>`;
+}
+function ddBrainHint(el,preview){
+ const root=el.closest('.dd-brain'),b=DD_BARRIERS[preview?el.dataset.region:root.dataset.active];
+ const hint=root.querySelector('[data-question]');
+ hint.textContent=b.question;hint.style.color=b.color;
+}
+function ddBrainSelect(el){
+ const root=el.closest('.dd-brain'),index=el.dataset.region,b=DD_BARRIERS[index];
+ root.dataset.active=index;
+ root.querySelectorAll('[data-region]').forEach(node=>node.setAttribute('aria-pressed',String(node===el)));
+ root.querySelectorAll('[data-category]').forEach(node=>node.hidden=node.dataset.category!==index);
+ const title=root.querySelector('[data-category-title]');
+ title.textContent=b.name;title.style.color=b.color;
+ root.querySelector('.dd-brain-options').scrollTop=0;
+ ddBrainHint(el,true);
+}
+function ddBrainChips(ids){
+ return DD_BIASES.filter(b=>b.id!=='none'&&ids.includes(b.id)).map(b=>
+  `<button type="button" aria-label="Quitar ${safe(b.label)}" data-remove="${b.id}" onclick="ddBrainRemove(this)">${safe(b.label)} ×</button>`).join('');
+}
+function ddBrainRemove(button){
+ const root=button.closest('.dd-brain');
+ const box=Array.from(button.form.querySelectorAll('input[name="biases"]')).find(c=>c.value===button.dataset.remove);
+ if(box?.checked)box.click();
+ (root.querySelector('[data-remove]')||root.querySelector('[aria-pressed="true"]')).focus({preventScroll:true});
+}
+function ddBrainCount(ids){
+ return ids.includes('none')?'Sin sesgo específico':ids.length+(ids.length===1?' seleccionado':' seleccionados');
+}
 function ddBiasPicker(record){
  const selected=ddBiasIds(record);
- return '<details class="dd-bias-picker"><summary><span>Seleccionar sesgos y mecanismos</span><small data-dd-bias-count>'+selected.length+' seleccionados</small></summary><div class="dd-bias-options">'+DD_BIASES.map(b=>'<label class="dd-bias-option"><input type="checkbox" name="biases" value="'+b.id+'"'+(selected.includes(b.id)?' checked':'')+' onchange="ddOnBias(this)"><span><strong>'+safe(b.label)+'</strong><small>'+safe(b.hint)+'</small></span></label>').join('')+'</div></details><p class="dd-note">Puedes combinar varios mecanismos; recomendamos elegir los más pertinentes para evitar mensajes confusos.</p>';
+ const active=Math.max(0,DD_BARRIERS.findIndex(b=>b.ids.includes(selected[0]))),b=DD_BARRIERS[active];
+ function option(item){
+  const i=DD_BARRIERS.findIndex(g=>g.ids.includes(item.id));
+  return `<label class="dd-bias-option" ${i<0?'':'data-category="'+i+'"'+(i===active?'':' hidden')}>
+   <input type="checkbox" name="biases" value="${item.id}"${selected.includes(item.id)?' checked':''} onchange="ddOnBias(this)">
+   <span><strong>${safe(item.label)}</strong>${i<0?'':'<small>'+safe(item.hint)+'</small>'}</span></label>`;
+ }
+ return `<section class="dd-brain" data-active="${active}">
+ <div class="dd-brain-head"><div class="dd-field-title">¿Qué barreras quieres prevenir o superar con tu comunicación?</div>
+ <small data-dd-bias-count aria-live="polite">${ddBrainCount(selected)}</small></div>
+ <div class="dd-brain-grid"><div>
+ <svg viewBox="0 0 540 420" role="group" aria-label="Barreras de comunicación">
+ <circle cx="270" cy="210" r="169" fill="none" stroke="#749aad55" stroke-dasharray="2 6"/>
+ ${DD_BARRIERS.map((g,i)=>ddBrainRegion(g,i,active)).join('')}</svg>
+ <div data-question aria-live="polite" style="color:${b.color}">${b.question}</div></div>
+ <div><div data-category-title style="color:${b.color}">${b.name}</div>
+ <div class="dd-brain-options">${DD_BIASES.filter(item=>item.id!=='none').map(option).join('')}</div></div></div>
+ <div class="dd-brain-foot"><div data-chips>${ddBrainChips(selected)}</div>${option(DD_BIASES.find(item=>item.id==='none'))}</div></section>`;
 }
 function ddPairHint(x,aud,beh){const ids=ddBehaviorIds(beh);return ids[0]==='__transversal__'?'Abarca todos los comportamientos actuales y futuros de esta iniciativa.':ddAudienceIds(aud).length&&ids.length&&!ddPreviouslyLinked(x,aud,ids)?'Algún comportamiento no tenía un vínculo previo con la audiencia. Se vinculará en este diseño, sin cambiar el alcance original.':'';}
 function ddUpdatePairHint(form){const hint=form?.querySelector('[data-dd-pair-hint]');if(hint)hint.textContent=ddPairHint(current(),ddFormAudiences(form),ddFormBehaviors(form));}
@@ -152,7 +216,10 @@ function ddClearSuggestions(form){
 function ddOnBias(box){
  const form=box.form,choices=Array.from(form.querySelectorAll('input[name="biases"]'));
  if(box.checked){if(box.value==='none')choices.forEach(c=>{if(c!==box)c.checked=false;});else choices.forEach(c=>{if(c.value==='none')c.checked=false;});}
- const count=form.querySelector('[data-dd-bias-count]');if(count)count.textContent=choices.filter(c=>c.checked).length+' seleccionados';ddClearSuggestions(form);
+ const ids=choices.filter(c=>c.checked).map(c=>c.value);
+ const count=form.querySelector('[data-dd-bias-count]');if(count)count.textContent=ddBrainCount(ids);
+ const chips=form.querySelector('[data-chips]');if(chips)chips.innerHTML=ddBrainChips(ids);
+ ddClearSuggestions(form);
 }
 function ddFormUI(x,kind){
  const c=DD_CONFIG[kind],s=ddState(x,kind),records=ddRecords(x,kind),existing=s.edit==null?null:records.find(r=>ddId(r.id)===s.edit),draft=ddDraftFor(x,s.edit),r=draft?{...existing,...draft.fields}:existing||ddSuggestions(x,kind);
@@ -167,7 +234,7 @@ function ddFormUI(x,kind){
  (invalid?'<p class="notice">Revisa las relaciones no disponibles. Las acciones existentes conservan sus vínculos.</p>':'')+
  (kind==='communication'?
  '<label>¿Qué vamos a comunicar?<textarea name="topic" oninput="ddClearSuggestions(this.form)" required rows="3" maxlength="600" placeholder="Ej. El propósito del nuevo proceso y cuándo usarlo.">'+safe(r.topic||'')+'</textarea></label>'+
- '<div class="dd-field-title">Sesgos o mecanismos a trabajar</div>'+ddBiasPicker(r)+
+ ddBiasPicker(r)+
  '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuestas de mensaje</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otras propuestas':'✦ Sugerir mensajes con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar propuestas o escribir directamente tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
  '<label>Mensaje clave final<textarea name="message" rows="4" maxlength="1500" placeholder="Elige una propuesta o escribe tu mensaje. Solo lo necesitas al guardar el diseño.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
  '<label>Brecha que necesitamos cerrar (opcional)<textarea name="gap" oninput="ddClearSuggestions(this.form)" maxlength="600" rows="2" placeholder="¿Qué se les dificulta hacer hoy?">'+safe(r.gap||'')+'</textarea></label>'+

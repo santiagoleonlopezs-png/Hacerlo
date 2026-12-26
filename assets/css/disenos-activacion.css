@@ -172,3 +172,34 @@
 }
 #nav .nav-child {font-weight:400}
 #nav .nav-stage,#nav .nav-child.active {font-weight:500}
+
+/* Selector de mecanismos del diseño comunicacional */
+.dd-brain{margin:18px 0;container-type:inline-size}
+.dd-brain-head,.dd-brain-foot,.dd-brain [data-chips]{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.dd-brain-head,.dd-brain-foot{justify-content:space-between;margin:10px 0}
+.dd-brain-grid{display:grid;grid-template-columns:1.08fr 1fr;gap:14px;padding:16px;background:#102938;color:#edfaff;border:1px solid #345363;border-radius:15px}
+.dd-brain-grid>div{min-width:0}
+.dd-brain svg{display:block;width:100%;max-width:515px;margin:auto}
+.dd-brain [data-region]{cursor:pointer}
+.dd-brain .dd-lobe{fill:#123044;stroke:var(--tone);stroke-width:2;transition:filter .18s}
+.dd-brain .dd-cortex{fill:var(--tone);fill-opacity:.09}
+.dd-brain rect{fill:transparent}
+.dd-brain text{font-size:18px;fill:#dfebf3}
+.dd-brain :is([aria-pressed=true],[data-region]:hover,[data-region]:focus-visible) .dd-lobe{filter:drop-shadow(0 0 4px var(--tone));stroke-width:2.6}
+.dd-brain [aria-pressed=true] :is(rect,.dd-cortex){fill:var(--tone);fill-opacity:.15;stroke:var(--tone)}
+.dd-brain [aria-pressed=true] .dd-lobe circle{fill:var(--tone)}
+.dd-brain [aria-pressed=true] text{fill:var(--tone);font-weight:600}
+.dd-brain [data-region]:focus-visible rect{stroke:white;stroke-width:2}
+.dd-brain [data-question]{text-align:center;font-size:15px;line-height:1.45;min-height:3em;padding:6px 10px}
+.dd-brain [data-category-title]{margin:8px 0 12px;font-size:17px;font-weight:600}
+.dd-brain-options{display:grid;gap:7px;max-height:390px;overflow:auto;padding:2px}
+.dd-brain label[hidden]{display:none!important}
+.dd-page .dd-brain label.dd-bias-option{cursor:pointer;padding:11px;line-height:1.4;color:inherit}
+.dd-brain-options .dd-bias-option{background:#132f40}
+.dd-brain-options .dd-bias-option :is(strong,small){color:#edfaff}
+.dd-brain [data-chips] button{border-radius:24px;padding:7px 13px;border:1px solid #36baa077;background:#36baa018;color:inherit;font-size:13px}
+@container (max-width:760px){
+ .dd-brain-grid{grid-template-columns:1fr;gap:4px;padding:10px}
+ .dd-brain text{font-size:19px}
+ .dd-brain-options{max-height:none}
+}
