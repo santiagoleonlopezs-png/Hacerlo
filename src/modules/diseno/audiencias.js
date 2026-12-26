@@ -712,11 +712,30 @@ function audChooseAssignedBehavior(id){const select=document.getElementById('aud
 
 function audPeopleViewLabel(x){return {position:'Posicionamiento',authority:'Capacidad de incidencia',adoption:audBehaviorId===AUD_GENERAL_ADOPTION?'Estado transversal':'Adopción',data:audCurrentDataField(x)?.label||'Campo o estado'}[audPeopleView];}
 let audGroupsOpen=false;
+const audGroupChoices=new WeakMap();
+function audChooseGroup(input){
+ const x=current();
+ if(!input.checked||!audGroups(x).some(g=>String(g.id)===input.value))return;
+ audGroupChoices.set(x,input.value);
+ input.closest('.aud-group-browser').querySelectorAll('[data-group-action]').forEach(b=>b.disabled=false);
+}
+function audRunGroupAction(button){
+ const x=current(),id=button.closest('.aud-group-browser').querySelector('input:checked')?.value;
+ if(!id||id!==audGroupChoices.get(x)||!audGroups(x).some(g=>String(g.id)===id))return;
+ if(button.dataset.groupAction==='view')audViewGroup(id);
+ else if(button.dataset.groupAction==='rename')audRenameGroup(id);
+}
 function audGroupPanel(x){
- const groups=audGroups(x);
+ const groups=audGroups(x),selected=groups.find(g=>String(g.id)===audGroupChoices.get(x));
  return `<section class="panel aud-groups-section" id="aud-groups-panel"><details class="aud-group-details" ${audGroupsOpen?'open':''} ontoggle="audGroupsOpen=this.open"><summary class="secondary"><b>Grupos de audiencia · ${groups.length}</b></summary>
  <form class="aud-group-form" onsubmit="audCreateGroup(event)"><label>Nombre del grupo<input name="name" required maxlength="100" placeholder="Ej. Líderes"></label><label>Pertenece a<select name="audienceId"><option value="">Interaudiencias · varias audiencias</option>${(x.audiences||[]).map(a=>`<option value="${safe(a.id)}">${safe(a.name)}</option>`).join('')}</select></label><button class="primary" type="submit">Crear grupo</button></form>
- ${groups.map(g=>`<div class="aud-list-toolbar"><span><b>${safe(g.name)}</b> <small class="muted">· ${safe(g.audienceId?(x.audiences||[]).find(a=>String(a.id)===String(g.audienceId))?.name||'Audiencia no disponible':'Interaudiencias')} · ${audGroupMembers(x,g).length} personas</small></span><button class="secondary" type="button" onclick="audViewGroup(${audArgs(g.id)})">Ver personas</button><button class="secondary" type="button" onclick="audRenameGroup(${audArgs(g.id)})">Renombrar</button></div>`).join('')}
+ ${groups.length?`<div class="aud-group-browser">
+ <div class="aud-group-actions"><button type="button" class="secondary" data-group-action="view" onclick="audRunGroupAction(this)" ${selected?'':'disabled'}>Ver personas</button><button type="button" class="secondary" data-group-action="rename" onclick="audRunGroupAction(this)" ${selected?'':'disabled'}>Renombrar</button></div>
+ <div role="radiogroup" aria-label="Seleccionar grupo">${groups.map(g=>{
+  const count=audGroupMembers(x,g).length;
+  const owner=g.audienceId?(x.audiences||[]).find(a=>String(a.id)===String(g.audienceId))?.name||'Audiencia no disponible':'Interaudiencias';
+  return `<label class="aud-group-option"><input type="radio" name="aud-group-choice" value="${safe(String(g.id))}" ${selected===g?'checked':''} onchange="audChooseGroup(this)"><span>${safe(g.name)}</span><small>${safe(owner)}</small><small>${count} ${count===1?'persona':'personas'}</small></label>`;
+ }).join('')}</div></div>`:''}
  <p class="muted">Selecciona personas en la tabla para agregarlas a uno o varios grupos sin cambiar sus audiencias.</p></details></section>`;
 }
 function audCreateGroup(e){

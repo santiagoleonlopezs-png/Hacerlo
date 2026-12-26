@@ -220,3 +220,22 @@ setImmediate(()=>{
  ctx.audChangeBehavior('a1');assert.match(html,/157<\/b> personas aplicables/);
  ctx.current=old;ctx.render=oldRender;console.log('Distribución por personas y 471 combinaciones OK');
 });
+setImmediate(()=>{
+ const old=project.audienceGroupsV1;
+ project.audienceGroupsV1=Array.from({length:9},(_,i)=>({id:'choice'+i,name:'Grupo '+i,personIds:['p1']}));
+ const before=ctx.audGroupPanel(project);
+ assert.equal((before.match(/type="radio"/g)||[]).length,9);
+ assert.equal((before.match(/data-group-action=/g)||[]).length,2);
+ assert.equal((before.match(/disabled/g)||[]).length,2);
+ const buttons=[{disabled:true},{disabled:true}];
+ const input={value:'choice4',checked:true,closest:()=>({querySelectorAll:()=>buttons})};
+ ctx.audChooseGroup(input);assert.ok(buttons.every(b=>!b.disabled));
+ assert.match(ctx.audGroupPanel(project),/value="choice4" checked/);
+ assert.doesNotMatch(ctx.audGroupPanel({...project}),/value="choice4" checked/);
+ const view=ctx.audViewGroup,rename=ctx.audRenameGroup,actions=[];
+ ctx.audViewGroup=id=>actions.push('view'+id);ctx.audRenameGroup=id=>actions.push('rename'+id);
+ for(const groupAction of ['view','rename'])ctx.audRunGroupAction({dataset:{groupAction},closest:()=>({querySelector:()=>input})});
+ assert.deepEqual(actions,['viewchoice4','renamechoice4']);
+ ctx.audViewGroup=view;ctx.audRenameGroup=rename;project.audienceGroupsV1=old;
+ console.log('Selección única y acciones compartidas OK');
+});
