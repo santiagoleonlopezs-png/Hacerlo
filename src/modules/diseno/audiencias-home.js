@@ -406,6 +406,11 @@
   if(group){group.open=true;jump('#aud-groups-panel');}
  };
  window.audHomeTab=function(tab){
+  // Al entrar desde el resumen individual, usar el mismo estado por persona.
+  if(tab==='mapa'&&!audBehaviorId){
+   audBehaviorId=AUD_GENERAL_ADOPTION;
+   audPersonFilters.adoptionState='';
+  }
   audienceTab=['ecosistema','registro','individual','mapa'].includes(tab)?tab:'ecosistema';
   render();jump('#ah-workmode');
  };

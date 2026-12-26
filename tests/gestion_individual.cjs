@@ -181,3 +181,19 @@ setImmediate(async()=>{
  assert.equal(JSON.stringify(one.adoptionHistory),history);
  console.log('Clasificación individual y masiva OK');
 });
+setImmediate(()=>{
+ const copy=JSON.parse(JSON.stringify(project)),old=ctx.current,oldRender=ctx.render;
+ copy.id='distribution-test';copy.audiencePeople=Array.from({length:157},(_,i)=>({id:'d'+i,audienceId:'a',adoptionHistory:[]}));
+ copy.behaviors=['a1','a2','a3','a4'].map((id,i)=>({id,name:id,scope:'specific',audienceIds:[i===3?'b':'a']}));
+ ctx.current=()=>copy;ctx.render=()=>{html=ctx.audienceManagementPage(copy)};ctx.render();
+ const valuation={scope:'general',stage:'understands',observedOn:'2025-01-01',source:'Prueba',evidence:'Explicó el cambio',context:'observed',bulkEvidence:'on'};
+ ctx.audRecordAdoption(copy,new Set(['d0','d1']),valuation,true);
+ ctx.audRecordAdoption(copy,new Set(['d1']),{...valuation,stage:'tries',observedOn:'2025-01-02'});
+ vm.runInContext("audDistributionView='adoption';audBehaviorId=''",ctx);
+ ctx.audHomeTab('mapa');
+ assert.match(html,/Adopción transversal/);assert.match(html,/Reconoce y comprende<\/span><strong>1<\/strong>/);assert.match(html,/Prueba<\/span><strong>1<\/strong>/);
+ assert.match(html,/Sin evidencia suficiente<\/span><strong>155<\/strong>/);
+ ctx.audChangeBehavior('');assert.match(html,/471 combinaciones aplicables/);
+ ctx.audChangeBehavior('a1');assert.match(html,/157<\/b> personas aplicables/);
+ ctx.current=old;ctx.render=oldRender;console.log('Distribución por personas y 471 combinaciones OK');
+});
