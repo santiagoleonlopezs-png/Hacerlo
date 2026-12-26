@@ -96,6 +96,9 @@ jobs:
           node --check src/modules/analisis/grafos.js
           node --check src/modules/analisis/explorar-acciones.js
           node tests/grafos_alertas_icono_v1.cjs
+          node --check src/modules/analisis/tableros-ia.js
+          node tests/tableros_ia_v1.cjs
+          PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_board_ai.py -v
           node tests/hallazgos_clasificados_v1.cjs
           node --check src/modules/implementacion/plan-ejecutivo.js
           node tests/plan_ejecutivo_v1.cjs
@@ -232,4 +235,5 @@ jobs:
 
       - name: Verificar version publicada en el dominio
         run: python .github/scripts/pages_release.py verify
+
 

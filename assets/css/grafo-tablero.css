@@ -36,3 +36,17 @@
 .hcg-workspace svg.hcg-node-dragging,.hcg-workspace svg.hcg-node-dragging [data-graph-node],.hcg-workspace svg.hcg-node-dragging [data-graph-label]{cursor:grabbing}
 .hcg-workspace:has(#hcg-connect-form) svg [data-graph-node],.hcg-workspace:has(#hcg-connect-form) svg [data-graph-label]{cursor:crosshair}
 .hcg-workspace .hcg-zoom{max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:flex-end}
+
+
+/* IA: únicamente un icono en la barra y el contenido del panel existente. */
+.board-ai-trigger{color:#b9a7f8!important;font-size:17px;line-height:1;min-width:36px}
+.board-ai-content{min-width:0;overflow-wrap:anywhere}
+.board-ai-modes{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.board-ai-modes button{width:auto;font-size:.82rem}
+.board-ai-result{margin-top:14px}
+.board-ai-result h3{font-size:1rem;margin:14px 0 8px}
+.board-ai-result p{white-space:pre-wrap}
+.board-ai-item{border:1px solid #355067;border-radius:9px;padding:9px;margin:8px 0}
+.board-ai-item label{display:block;font-size:.82rem;margin:5px 0}
+.board-ai-item input[type=checkbox]{width:auto;display:inline-block;margin:0 5px 0 0}
+.board-ai-item small{display:block;color:#a1b5c4;line-height:1.4}
