@@ -170,12 +170,17 @@ setImmediate(async()=>{
  ctx.FormData=class{get(k){return values[k]??null}};ctx.confirmCloudSave=async()=>({ok:true});
  const submit=async data=>{values=data;await modal.querySelector('[data-classification]').onsubmit({preventDefault(){}})};
  const [one,two]=project.audiencePeople,history=JSON.stringify(one.adoptionHistory);
- gi.manageSelection();assert.match(modal.innerHTML,/Clasificación · Poder e interés/);assert.match(modal.innerHTML,/Decisor/);
+ const checkPanel=()=>{
+  assert.doesNotMatch(modal.innerHTML,/<details[^>]*\bopen\b/);
+  assert.match(modal.innerHTML,/Historial de gestión[\s\S]*Registrar gestión[\s\S]*Sugerir intervención con IA[\s\S]*Acciones y grupos/);
+  assert.equal(modal.innerHTML.lastIndexOf('<summary>'),modal.innerHTML.indexOf('<summary>Acciones y grupos'));
+ };
+ gi.manageSelection();checkPanel();assert.match(modal.innerHTML,/Evolución de la adopción/);assert.match(modal.innerHTML,/Clasificación · Poder e interés/);assert.match(modal.innerHTML,/Decisor/);
  await submit({authority:'Decisor',position:'Promotor'});
  assert.equal(ctx.audQuadrant(one),'Q1');assert.equal(two.authority,undefined);
  gi.clearEmailSearch();ctx.render();gi.selectAll(true);ctx.render();assert.match(html,/Gestionar selección \(2\)/);
  assert.doesNotMatch(html,/GI\.bulkAdoption\(|GI\.bulkClassification\(|GI\.group\(|>Gestionar<\/button>/);
- gi.manageSelection();assert.match(modal.innerHTML,/Registrar gestión/);assert.match(modal.innerHTML,/Clasificar/);assert.match(modal.innerHTML,/Actualizar adopción/);assert.match(modal.innerHTML,/Crear grupo/);assert.match(modal.innerHTML,/Asignar acción/);
+ gi.manageSelection();checkPanel();assert.match(modal.innerHTML,/Registrar gestión/);assert.match(modal.innerHTML,/Clasificar/);assert.match(modal.innerHTML,/Actualizar adopción/);assert.match(modal.innerHTML,/Crear grupo/);assert.match(modal.innerHTML,/Asignar acción/);
  const prevForm=ctx.FormData;ctx.dims=['Aprendizaje'];ctx.FormData=class extends Map{constructor(){super(Object.entries({date:'2025-01-01',text:'Prueba',type:'Sensibilización',behavior:''}))}};
  let writes=[];ctx.sb.from=()=>({insert:rows=>({select:async()=>{writes=rows;return {data:rows.map((r,i)=>({...r,id:String(i)}))}}})});
  const host=modal.querySelector('#gi-form');host.scrollIntoView=()=>{};modal.querySelector('#gi-add').onclick();

@@ -243,6 +243,11 @@ window.GI=(()=>{
  }
  function fold(label,body,open=false){return `<details ${open?'open':''}><summary>${esc(label)}</summary>${body||'<p>Sin registros.</p>'}</details>`;}
  function line(date,title,detail){return `<article><small>${esc(date)}</small><strong>${esc(title)}</strong><div>${esc(detail)}</div></article>`;}
+ function managementFooter(){
+  return `<div class="gi-line"><button type="button" class="primary" id="gi-add">＋ Registrar gestión</button><button type="button" class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
+   <div id="gi-suggestion"></div><div id="gi-form"></div>
+   ${selectionActions()}`;
+ }
  function selectionActions(){
   return fold('Acciones y grupos','<div class="gi-line">'+button('Asignar acción','selectionAction(0)')+button('Crear intervención','selectionAction(1)')+button('Crear grupo','selectionAction(2)')+'</div>');
  }
@@ -266,11 +271,9 @@ window.GI=(()=>{
   const el=panel('Gestionar selección ('+ids.length+')',`
    ${fold('Personas seleccionadas',rows.map(m=>'<div>'+esc(m.p.name)+' · '+(m.b?audStateBadge(m.p,m.b):audGeneralStateBadge(m.p))+'</div>').join(''))}
    <div class="gi-line">${button('Clasificar','bulkClassification()')}${button('Actualizar adopción','bulkAdoption()')}</div>
-   <div class="gi-line"><button type="button" class="primary" id="gi-add">＋ Registrar gestión</button><button type="button" class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
-   <div id="gi-suggestion"></div><div id="gi-form"></div>
-   ${selectionActions()}
    ${labels.map((l,i)=>fold(l,rows.map(m=>'<div>'+esc(m.p.name)+' · '+(m.stats[i].total?m.stats[i].n+'/'+m.stats[i].total:'Sin evaluar')+'</div>').join(''))).join('')}
-   ${fold('Historial de gestión',rows.map(m=>fold(m.p.name,m.notes.map(r=>line(r.data.date,r.data.type,r.data.text)).join(''))).join(''))}`);
+   ${fold('Historial de gestión',rows.map(m=>fold(m.p.name,m.notes.map(r=>line(r.data.date,r.data.type,r.data.text)).join(''))).join(''))}
+   ${managementFooter()}`);
   el.dataset.targets=JSON.stringify(ids);
   bindManagement(el,x,{stats,b:audCurrentBehavior(x),notes:rows.flatMap(m=>m.notes),pending:rows.flatMap(m=>m.pending)},people);
  }
@@ -298,13 +301,12 @@ window.GI=(()=>{
   const el=panel(p.name,`<p>${esc(p.job)} · ${esc(audPersonAudienceLabel(x,p))}</p>
    ${fold('Clasificación · Poder e interés',classificationForm(p))}
    ${m.stats.map((v,i)=>fold(labels[i]+' · '+(v.total?v.n+' de '+v.total:'Sin evaluar'),v.items.map(z=>line(z.date,z.name,z.label)).join(''),opened===i)).join('')}
-   ${fold('Evolución de la adopción · '+(m.b?audBehaviorName(m.b):'Transversal'),(m.b?audStateBadge(p,m.b):audGeneralStateBadge(p))+'<div class="gi-line">'+button('Actualizar adopción','personAdoption()','primary')+'</div>'+history.map(r=>line(r.observedOn,AUD_ADOPTION_STAGES[r.stage]?.label,r.evidence||'')).join(''),true)}
+   ${fold('Evolución de la adopción · '+(m.b?audBehaviorName(m.b):'Transversal'),(m.b?audStateBadge(p,m.b):audGeneralStateBadge(p))+'<div class="gi-line">'+button('Actualizar adopción','personAdoption()','primary')+'</div>'+history.map(r=>line(r.observedOn,AUD_ADOPTION_STAGES[r.stage]?.label,r.evidence||'')).join(''))}
    ${fold('Historial de gestión · '+m.notes.length,m.notes.slice().sort((a,b)=>b.data.date.localeCompare(a.data.date)).map(r=>{
     const d=r.data;
     return line(d.date,d.type+' · '+d.dimension,d.text)+(d.task||d.due?line(d.due||'Sin fecha',d.closed?'Cerrado':'Compromiso',d.task)+(d.closed?'':`<button class="secondary" data-close="${esc(r.id)}">Marcar cumplido</button>`):'');
    }).join(''),opened===4)}
-   <div class="gi-line"><button class="primary" id="gi-add">＋ Registrar gestión</button><button class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
-   <div id="gi-suggestion"></div><div id="gi-form"></div>${selectionActions()}`);
+   ${managementFooter()}`);
   el.dataset.personId=String(p.id);bindClassification(el,[p],false);
   el.querySelectorAll('[data-close]').forEach(btn=>btn.onclick=run(el,async()=>{
    const r=m.notes.find(n=>n.id===btn.dataset.close);await persist('note',{...r.data,closed:today()},r);el.close();
