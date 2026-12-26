@@ -127,26 +127,45 @@ function planGuideOptIn(c){
 }
 function planNarrativeInput(form){
  const field=name=>form.elements.namedItem(name).value.trim();
- return {title:field('title'),metaphor:field('metaphor'),message:field('message'),theme:field('theme')};
+ return {title:field('title'),metaphor:field('metaphor'),message:field('message')};
 }
-function planShowProposal(form,proposal){
+function planShowProposal(form,proposals){
  const root=form.querySelector('[data-plan-proposal]');
- const theme=PLAN_NARRATIVE_THEMES.find(t=>t.id===proposal?.theme);
- if(!theme||!proposal.metaphor?.trim()||!proposal.message?.trim())throw Error('La propuesta está incompleta. Intenta de nuevo.');
- root.replaceChildren();
- for(const [key,label] of [['metaphor','metáfora'],['message','mensaje de fuerza'],['theme','identidad visual']]){
-  const card=document.createElement('div'),description=document.createElement('p'),apply=document.createElement('button');
-  description.textContent=key==='theme'?theme.label+' · '+theme.note:proposal[key];
-  apply.type='button';apply.className='secondary';apply.textContent='Usar '+label;
-  apply.onclick=()=>{
-   const field=form.elements.namedItem(key);
-   if(key!=='theme'&&field.value.trim()&&field.value!==proposal[key]&&!confirm('¿Reemplazar el texto actual de este campo?'))return;
-   field.value=proposal[key];field.dispatchEvent(new Event('input',{bubbles:true}));
-   card.remove();
-   form.querySelector('.plan-ai [role="status"]').textContent='Revisa los campos y pulsa Guardar narrativa para conservar los cambios.';
-  };
-  card.append(description,apply);root.append(card);
+ if(!Array.isArray(proposals)||proposals.length<2||!proposals.every(p=>p?.metaphor?.trim()&&p.message?.trim())){
+  throw Error('Faltan alternativas para comparar. Intenta de nuevo.');
  }
+ root.replaceChildren();
+ proposals.slice(0,3).forEach((proposal,index)=>{
+  const card=document.createElement('div'),title=document.createElement('strong');
+  title.textContent='Opción '+(index+1);
+  card.append(title);
+  for(const [key,label] of [['metaphor','Metáfora'],['message','Mensaje de fuerza']]){
+   const field=form.elements.namedItem(key);
+   const apply=document.createElement('button'),caption=document.createElement('span'),text=document.createElement('span');
+   apply.type='button';apply.className='plan-ai-pick';apply.dataset.part=key;
+   caption.textContent=label;text.textContent=proposal[key];apply.append(caption,text);
+   apply.onclick=()=>{
+    if(field.value.trim()&&field.value!==proposal[key]&&!confirm('¿Reemplazar el texto actual de este campo?'))return;
+    field.value=proposal[key];field.dispatchEvent(new Event('input',{bubbles:true}));
+    form.querySelector('.plan-ai [role="status"]').textContent='Revisa los campos y pulsa Guardar narrativa para conservar los cambios.';
+   };
+   card.append(apply);
+  }
+  root.append(card);
+ });
+ const update=()=>root.querySelectorAll('[data-part]').forEach(button=>{
+  const chosen=form.elements.namedItem(button.dataset.part).value===button.lastElementChild.textContent;
+  button.setAttribute('aria-pressed',String(chosen));
+ });
+ if(form.planChoiceListener)form.removeEventListener('input',form.planChoiceListener);
+ form.planChoiceListener=event=>{
+  if(event.target.name==='title'){
+   root.replaceChildren();
+   form.querySelector('.plan-ai [role="status"]').textContent='';
+  }else update();
+ };
+ form.addEventListener('input',form.planChoiceListener);
+ update();
 }
 async function planSuggestNarrative(button){
  const form=button.form,x=current(),status=form.querySelector('.plan-ai [role="status"]');
@@ -154,9 +173,9 @@ async function planSuggestNarrative(button){
  const narrative=planNarrativeInput(form),include_guide_image=!!form.querySelector('[data-guide-opt-in]')?.checked;
  if(!narrative.title){status.textContent='Escribe un nombre provisional para el concepto.';form.elements.namedItem('title').focus();return;}
  if(!cloudReady||!x._cloudId){status.textContent='Inicia sesión y sincroniza la iniciativa para usar la IA.';return;}
- if(!confirm('La IA recibirá el concepto, la narrativa actual, la identidad visual, el nombre de la iniciativa y sus comportamientos'+(include_guide_image?' y la imagen guía':'')+'. Evita información personal o confidencial. ¿Continuar?'))return;
+ if(!confirm('La IA recibirá el concepto, la narrativa actual, el nombre de la iniciativa y sus comportamientos'+(include_guide_image?' y la imagen guía':'')+'. Evita información personal o confidencial. ¿Continuar?'))return;
  const initiative_id=x._cloudId,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),143000);
- button.disabled=true;status.textContent='Preparando una propuesta…';
+ button.disabled=true;status.textContent='Preparando alternativas…';
  try{
   const {data:{session}}=await sb.auth.getSession();
   if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
@@ -168,8 +187,8 @@ async function planSuggestNarrative(button){
   if(!form.isConnected||current()?._cloudId!==initiative_id)return;
   if(JSON.stringify(narrative)!==JSON.stringify(planNarrativeInput(form))){status.textContent='Editaste el concepto. Genera una propuesta con los cambios.';return;}
   if(!response.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la narrativa. Conservamos tus campos.');
-  planShowProposal(form,json.narrative);
-  status.textContent='Elige qué aplicar y revisa los campos antes de guardar.';
+  planShowProposal(form,json.narratives);
+  status.textContent='Elige una metáfora y un mensaje. Puedes combinarlos y editarlos antes de guardar.';
  }catch(error){status.textContent=error.name==='AbortError'?'La IA tardó demasiado. Intenta de nuevo.':error.message;}
  finally{clearTimeout(timeout);button.disabled=false;}
 }

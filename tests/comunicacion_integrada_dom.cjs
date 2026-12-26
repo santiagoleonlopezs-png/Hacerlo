@@ -161,16 +161,27 @@ async function checkDrafts(){
  const narrativeBefore=JSON.stringify(x.planPresentation);
  d.getElementById('app').innerHTML=w.planNarrativeEditorUI(x,'design');
  const title=q('[name="title"]');title.value='Trazos';
+ q('[name="theme"]').value='violeta';
  w.fetch=async(url,options)=>{
   const payload=JSON.parse(options.body).payload;
   assert.equal(payload.narrative.title,'Trazos');assert.equal(payload.include_guide_image,false);
-  return {ok:true,json:async()=>({narrative:{metaphor:'Lienzo',message:'Cada trazo cuenta',theme:'ambar'}})};
+  assert.equal(payload.narrative.theme,undefined);
+  return {ok:true,json:async()=>({narratives:[
+   {metaphor:'Lienzo',message:'Cada trazo cuenta'},
+   {metaphor:'Mapa',message:'Traza el camino'},
+   {metaphor:'Mural',message:'Construyamos juntos'}
+  ]})};
  };
  await w.planSuggestNarrative(q('.plan-ai button'));
  const offers=d.querySelectorAll('[data-plan-proposal] button');
- assert.equal(offers.length,3);assert.equal(q('[name="metaphor"]').value,'');
+ assert.equal(offers.length,6);assert.equal(q('[name="metaphor"]').value,'');
+ assert.equal(q('[data-plan-proposal] [data-part="theme"]'),null);
  offers[0].click();assert.equal(q('[name="metaphor"]').value,'Lienzo');
- assert.equal(q('[name="message"]').value,'');offers[2].click();assert.equal(q('[name="theme"]').value,'ambar');
+ assert.equal(q('[name="message"]').value,'');offers[3].click();
+ assert.equal(q('[name="message"]').value,'Traza el camino');
+ assert.equal(offers[3].getAttribute('aria-pressed'),'true');
+ assert.equal(q('[name="theme"]').value,'violeta');
+ assert.equal(d.querySelectorAll('[data-plan-proposal] button').length,6);
  assert.equal(JSON.stringify(x.planPresentation),narrativeBefore,'No guardar hasta confirmar');
  assert.equal(errors.length,0,errors.map(String).join('; '));dom.window.close();
 }
