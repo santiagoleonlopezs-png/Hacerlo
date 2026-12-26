@@ -261,9 +261,19 @@
 .ae-cell-members{max-height:215px;overflow:auto}
 @container (max-width:265px){.ae-cell-layer .ae-cell-label{font-size:9px}.ae-cell-orb{width:26px;height:26px}.ae-has-orbit .ae-people-field{max-width:38%}}
 
-/* Las acciones pueden pasar debajo, las cuatro vistas permanecen en una fila. */
-.ah-home .ae-navigation{flex-flow:row wrap;gap:8px 12px;min-width:0}
-.ah-home .ae-navigation .ah-nav-tabs{display:flex;flex:1 1 max-content;min-width:0;max-width:100%;flex-wrap:nowrap;gap:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px;box-sizing:border-box}
-.ah-home .ae-navigation .ah-nav-tabs button{flex:0 0 auto;width:auto;white-space:nowrap;font-size:12px;padding:9px 10px;line-height:1.4}
-.ah-home .ae-navigation .ah-nav-actions{margin-left:auto;max-width:100%}
-@media(max-width:770px){.ah-home .ae-navigation .ah-nav-actions{width:100%}.ah-home .ae-navigation .ah-nav-tabs button{padding:10px 8px}}
+/* Navegación y acciones centradas en dos filas independientes. */
+.ah-home .ae-navigation{display:flex;flex-flow:column nowrap;align-items:center;gap:9px;min-width:0;padding:12px;container-type:inline-size}
+.ah-home .ae-navigation :is(.ah-nav-tabs,.ah-nav-actions){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:8px;width:100%;min-width:0;margin:0 auto}
+.ah-home .ae-navigation .ah-nav-tabs{max-width:840px}
+.ah-home .ae-navigation .ah-nav-actions{max-width:560px}
+.ah-home .ae-navigation :is(.ah-nav-tabs,.ah-nav-actions) button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;width:100%;margin:0;text-align:center;white-space:normal;text-wrap:balance;line-height:1.25;font-size:12px;border-radius:9px;overflow-wrap:anywhere}
+.ah-home .ae-navigation .ah-nav-tabs button{padding:8px 7px;min-height:40px;font-weight:550}
+.ah-home .ae-navigation .ah-nav-tabs button:not(.is-active){border:1px solid var(--hp-line-active,#376680);background:rgba(var(--hp-raised-rgb,26,66,89),.44);color:#d3edf7}
+.ah-home .ae-navigation .ah-nav-tabs button:not(.is-active):hover{border-color:#62c4bd;background:#17415a}
+.ah-home .ae-navigation .ah-nav-actions button{padding:6px 5px;min-height:33px;font-weight:500}
+.ah-home .ae-navigation .ah-nav-actions .ah-action-secondary{background:transparent}
+.ah-home .ae-navigation .ah-nav-actions .ah-action-primary{background:#54dfb7;border-color:#54dfb7;color:#062737;font-weight:600}
+@container (max-width:540px){
+ .ah-home .ae-navigation :is(.ah-nav-tabs,.ah-nav-actions){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ah-home .ae-navigation .ah-nav-actions button{min-height:40px}
+}
