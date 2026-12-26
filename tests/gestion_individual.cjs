@@ -162,3 +162,22 @@ for(const [i,pos] of cluster.positions.entries()){
   assert.ok(Math.abs(next.x-pos.x)*cluster.width/100>=64||Math.abs(next.y-pos.y)*cluster.height/100>=50);
  }
 }
+// Probar los dos formularios contra el mismo registro que alimenta la matriz.
+setImmediate(async()=>{
+ let modal,values;
+ const element=()=>({dataset:{},isConnected:true,children:{},querySelector(k){return this.children[k]??=element()},querySelectorAll(){return []},addEventListener(){},close(){this.isConnected=false},showModal(){}});
+ doc.createElement=()=>modal=element();doc.body={append(){}};
+ ctx.FormData=class{get(k){return values[k]??null}};ctx.confirmCloudSave=async()=>({ok:true});
+ const submit=async data=>{values=data;await modal.querySelector('[data-classification]').onsubmit({preventDefault(){}})};
+ const [one,two]=project.audiencePeople,history=JSON.stringify(one.adoptionHistory);
+ gi.person(0);assert.match(modal.innerHTML,/Clasificación · Poder e interés/);assert.match(modal.innerHTML,/Decisor/);
+ await submit({authority:'Decisor',position:'Promotor'});
+ assert.equal(ctx.audQuadrant(one),'Q1');assert.equal(two.authority,undefined);
+ gi.clearEmailSearch();ctx.render();gi.selectAll(true);ctx.render();assert.match(html,/Clasificar \(2\)/);
+ gi.bulkClassification();assert.match(modal.innerHTML,/No modificar/);
+ await submit({authority:'',position:'Probable Resistente'});
+ assert.equal(one.authority,'Decisor');assert.equal(two.authority,undefined);
+ assert.equal(ctx.audQuadrant(one),'Q2');assert.equal(two.position,'Probable Resistente');
+ assert.equal(JSON.stringify(one.adoptionHistory),history);
+ console.log('Clasificación individual y masiva OK');
+});
