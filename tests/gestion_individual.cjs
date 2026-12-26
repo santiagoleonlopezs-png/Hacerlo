@@ -32,7 +32,7 @@ records.push({kind:'note',data:{pid:'p1',date:'2025-01-03',due:'2025-01-05'}});
 const m=gi.metrics(project,p,{records,routes:[{pid:'p1',done:true,date:'2025-01-01'},{pid:'p2',done:false,date:'2025-01-01'}]});
 assert.equal(m.stats[0].total,3);assert.equal(m.stats[0].n,1);assert.equal(m.stats[1].total,3);assert.equal(m.stats[2].rate,1);assert.ok(m.overdue);
 ctx.audHomeTab('individual');
-setImmediate(()=>{ctx.render();assert.match(html,/1\/1 · 100%/);assert.match(html,/Realiza/);assert.ok(html.indexOf('Gestión individual')<html.indexOf('Distribución y estrategias'));ctx.audHomeTab('ecosistema');assert.match(html,/Red de audiencias/);console.log('Gestión individual OK');});
+setImmediate(()=>{ctx.render();assert.match(html,/1\/1 · 100%/);assert.match(html,/Realiza/);assert.deepEqual(Array.from(html.matchAll(/onclick="audHomeTab\('[^']+'\)">([^<]+)<\/button>/g),m=>m[1]).slice(0,4),['Red de audiencias','Caracterización de audiencias','Gestión individual','Distribución y estrategia']);ctx.audHomeTab('ecosistema');assert.match(html,/Red de audiencias/);console.log('Gestión individual OK');});
 const people=[{email:'a@empresa.co'},{email:'b@empresa.co'},{email:'c@empresa.co'},{email:'c@empresa.co'}];
 const result=gi.matchEmails('A@empresa.co; a@empresa.co, Ana <b@empresa.co>\nc@empresa.co\nmal\totro@empresa.co',people);
 assert.equal(result.indices.join(','),'0,1');assert.equal(result.repeats,1);assert.equal(result.issues.length,3);
