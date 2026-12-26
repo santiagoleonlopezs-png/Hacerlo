@@ -47,8 +47,25 @@ function ddDiscardDraft(){
  if(!confirm('¿Descartar este borrador y sus propuestas?'))return;
  ddDrafts.delete(ddDraftKey(x,s.edit));s.editor=true;render();
 }
+function ddOfferKeyMessage(d){
+ const message=ddClean(d.choices[0].message,1500);
+ const visible=ddUI?.kind===d.kind&&ddUI.key===d.scope&&ddDraftKey(current(),ddUI.edit)===d.key;
+ const form=visible?document.getElementById('dd-design-form'):null;
+ const field=form?.dataset.ddKind===d.kind?form.elements.namedItem('message'):null;
+ if((field?.value||d.fields.message||'').trim()){
+  d.status='Conservamos tu texto. Puedes revisar la propuesta antes de reemplazarlo.';
+  return;
+ }
+ d.fields.message=message;
+ d.status='La propuesta está en «Mensaje clave final». Revísala antes de guardar.';
+ if(field){
+  field.value=message;
+  ddTrackDraft(form);
+ }
+}
 function ddProposalUI(d){
  if(!d?.choices.length)return '';
+ if(d.kind==='communication'&&d.choices.length===1&&d.fields?.message===d.choices[0].message)return d.choices[0].reason?'<p class="dd-note">'+safe(d.choices[0].reason)+'</p>':'';
  return '<div class="dd-suggestions">'+d.choices.map((m,i)=>'<article><p>'+safe(m.message)+'</p><small>'+safe(m.reason||'')+'</small><button type="button" class="secondary" onclick="ddUseMessage('+i+')">'+(d.kind==='learning'?'Agregar tema':'Usar mensaje')+'</button></article>').join('')+'</div>';
 }
 function ddPaintDraft(d){
@@ -57,7 +74,7 @@ function ddPaintDraft(d){
  const form=document.getElementById('dd-design-form');if(form?.dataset.ddKind!==d.kind)return;
  form.querySelector('[data-dd-ai-status]').textContent=d.status;
  form.querySelector('[data-dd-suggestions]').innerHTML=ddProposalUI(d);
- const button=form.querySelector('[data-dd-generate]');button.disabled=d.busy;button.textContent=d.busy?'Generando…':d.choices.length?'Generar otras propuestas':d.kind==='learning'?'✦ Sugerir temas con IA':'✦ Sugerir mensajes con IA';
+ const button=form.querySelector('[data-dd-generate]');button.disabled=d.busy;button.textContent=d.busy?'Generando…':d.choices.length?(d.kind==='learning'?'Generar otras propuestas':'Generar otra propuesta'):d.kind==='learning'?'✦ Sugerir temas con IA':'✦ Proponer mensaje clave con IA';
  form.querySelector('[data-dd-discard]').hidden=false;
 }
 
@@ -235,8 +252,8 @@ function ddFormUI(x,kind){
  (kind==='communication'?
  '<label>¿Qué vamos a comunicar?<textarea name="topic" oninput="ddClearSuggestions(this.form)" required rows="3" maxlength="600" placeholder="Ej. El propósito del nuevo proceso y cuándo usarlo.">'+safe(r.topic||'')+'</textarea></label>'+
  ddBiasPicker(r)+
- '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuestas de mensaje</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otras propuestas':'✦ Sugerir mensajes con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar propuestas o escribir directamente tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
- '<label>Mensaje clave final<textarea name="message" rows="4" maxlength="1500" placeholder="Elige una propuesta o escribe tu mensaje. Solo lo necesitas al guardar el diseño.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
+ '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuesta de mensaje clave</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otra propuesta':'✦ Proponer mensaje clave con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar una propuesta o escribir tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
+ '<label>Mensaje clave final<textarea name="message" rows="4" maxlength="1500" placeholder="Escribe tu mensaje o genera una propuesta con IA.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
  '<label>Brecha que necesitamos cerrar (opcional)<textarea name="gap" oninput="ddClearSuggestions(this.form)" maxlength="600" rows="2" placeholder="¿Qué se les dificulta hacer hoy?">'+safe(r.gap||'')+'</textarea></label>'+
  '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>¿Qué podemos entrenar?</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otras propuestas':'✦ Sugerir temas con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Con las audiencias y los comportamientos basta para recibir propuestas de temas y ejercicios.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
  '<label>Temas de entrenamiento (opcional)<textarea name="topics" rows="4" maxlength="2400" placeholder="Escribe un tema por línea, en el orden en que se aprenderán.">'+safe(Array.isArray(r.topics)?r.topics.join('\n'):r.topics||'')+'</textarea></label><p class="dd-note">El orden inicial define los momentos. Después puedes reorganizar los temas en la malla.</p><div class="dd-draft-tools"><button type="button" data-dd-discard class="secondary" '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>')+
@@ -515,7 +532,7 @@ async function ddGenerateMessages(button){
  if(!x||button.disabled)return;
  const learning=form.dataset.ddKind==='learning',fields=ddFormValues(form),topic=ddClean(learning?fields.gap:fields.topic,600),biases=ddBiasIds(fields),aud=ddAudienceIds(fields),beh=ddBehaviorIds(fields);
  if(!ddPairValid(x,aud,beh)||(!learning&&(!topic||!ddBiasValid(biases)))){status.textContent=learning?'Selecciona una o varias audiencias y uno o varios comportamientos.':'Selecciona audiencias, comportamientos, tema y sesgo.';return;}
- if(!confirm(learning?'La IA recibirá las audiencias, los comportamientos, los criterios de adopción y la brecha si la escribiste. Evita datos personales o confidenciales. ¿Continuar?':'La IA recibirá el tema y un resumen de los comportamientos, de las audiencias y de los mecanismos y la narrativa guardada, si existe. No incluyas datos personales ni confidenciales. ¿Continuar?'))return;
+ if(!confirm(learning?'La IA recibirá las audiencias, los comportamientos, los criterios de adopción y la brecha si la escribiste. Evita datos personales o confidenciales. ¿Continuar?':'La IA recibirá el tema, las audiencias y los nombres de los grupos seleccionados, los comportamientos y sus criterios, los mecanismos y la narrativa guardada, si existe. No incluyas datos personales ni confidenciales. ¿Continuar?'))return;
  const d=ddKeepDraft(form),token=Symbol();d.token=token;d.busy=true;d.choices=[];d.status='Puedes seguir trabajando en HACERLO y volver aquí. Mantén esta pestaña abierta sin recargarla.';ddPaintDraft(d);
  let timer;
  try{
@@ -525,14 +542,15 @@ async function ddGenerateMessages(button){
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic,...(learning?{learning:true}:{biases,bias:biases[0]})}}),signal:controller.signal});
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic,...(learning?{learning:true}:{audience_group_ids:ddGroupIds(fields),biases,bias:biases[0]})}}),signal:controller.signal});
   const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   if(learning)json.messages=json.topics;
   if(!Array.isArray(json.messages))throw Error('La IA no entregó propuestas válidas.');
   d.choices=json.messages.filter(m=>typeof m?.message==='string'&&m.message.trim()).slice(0,3);
   if(!d.choices.length)throw Error('La IA no entregó mensajes válidos.');
-  d.status=learning?'Agrega los temas que te sirvan o escribe los tuyos.':'Elige una propuesta para editarla. Tu texto solo cambia cuando la seleccionas.';
+  if(learning)d.status='Agrega los temas que te sirvan o escribe los tuyos.';
+  else ddOfferKeyMessage(d);
  }catch(err){if(d.token===token)d.status=err.name==='AbortError'?'La IA tardó demasiado. Puedes reintentar.':err.message;}
  finally{clearTimeout(timer);if(d.token===token){d.busy=false;ddPaintDraft(d);}}
 }
