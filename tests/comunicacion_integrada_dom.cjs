@@ -42,7 +42,12 @@ async function checkDrafts(){
  let release;const wait=new Promise(r=>{release=r});w.fetch=async(url,options)=>{assert.deepEqual(JSON.parse(options.body).payload.behavior_ids,['b1','b2']);await wait;return {ok:true,json:async()=>({messages:[{message:'Mensaje generado de prueba'}]})}};
  const job=w.ddGenerateMessages(form.querySelector('[data-dd-generate]'));
  w.ddSelectTab('plan');release();await job;w.ddResetCommunication();w.render();w.ddSelectTab('messages');
- assert.equal(q('[name="topic"]').value,'Acompañamiento');assert.equal(q('[name="message"]').value,'');
+ assert.equal(q('[name="topic"]').value,'Acompañamiento');assert.equal(q('[name="message"]').value,'Mensaje generado de prueba','La propuesta completa el campo vacío aunque se cambie de pestaña');
+ assert.equal(q('.dd-suggestions button'),null);
+ const draftField=q('[name="message"]');
+ draftField.value='Mensaje escrito manualmente';draftField.dispatchEvent(new w.Event('input',{bubbles:true}));
+ await w.ddGenerateMessages(q('[data-dd-generate]'));
+ assert.equal(draftField.value,'Mensaje escrito manualmente','Se conserva el texto propio');
  q('.dd-suggestions button').click();assert.equal(q('[name="message"]').value,'Mensaje generado de prueba');
  w.render=()=>{d.getElementById('app').innerHTML=w.ddDesignPage(x,'learning')};w.render();
  assert.equal(q('.dd-session-card'),null);
