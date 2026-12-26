@@ -284,29 +284,40 @@ VISUAL_THEMES = {
 }
 
 
-def narrative_context(state, title, metaphor, message, theme):
+def narrative_context(state, title, metaphor, message):
     title = compact(title, 110)
     if not title:
         raise ValueError("Escribe un nombre provisional para el concepto.")
     return {"nombre_provisional": title, "metafora_actual": compact(metaphor, 260),
             "mensaje_actual": compact(message, 280),
-            "identidad_actual": VISUAL_THEMES.get(theme, ""),
-            "identidades_disponibles": VISUAL_THEMES,
             "iniciativa": compact(state.get("name"), 130),
             "comportamientos": behavior_details([b for b in (state.get("behaviors") or [])
                                                  if isinstance(b, dict)][:12])}
 
 
 def narrative_response(raw):
-    obj = decode(raw)
-    result = {}
-    for field, size in (("metaphor", 260), ("message", 280)):
-        if not isinstance(obj.get(field), str) or not obj[field].strip() or len(obj[field].strip()) > size:
-            raise ValueError("Propuesta narrativa incompleta")
-        result[field] = obj[field].strip()
-    if obj.get("theme") not in VISUAL_THEMES:
-        raise ValueError("Identidad desconocida")
-    result["theme"] = obj["theme"]
+    options = decode(raw).get("options")
+    if not isinstance(options, list):
+        raise ValueError("Faltan las alternativas narrativas")
+    result, seen = [], set()
+    for option in options:
+        if not isinstance(option, dict):
+            continue
+        metaphor, message = option.get("metaphor"), option.get("message")
+        if not isinstance(metaphor, str) or not isinstance(message, str):
+            continue
+        metaphor, message = metaphor.strip(), message.strip()
+        if not (0 < len(metaphor) <= 260 and 0 < len(message) <= 280):
+            continue
+        key = " ".join(message.casefold().split()).rstrip(".!?")
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        result.append({"metaphor": metaphor, "message": message})
+        if len(result) == 3:
+            break
+    if len(result) < 2:
+        raise ValueError("Se necesitan al menos dos mensajes distintos")
     return result
 
 

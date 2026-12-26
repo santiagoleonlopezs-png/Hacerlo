@@ -46,11 +46,20 @@ class MessageFlow(unittest.TestCase):
 
     def test_narrative(self):
         from communication_design import narrative_context, narrative_response, design_content
-        self.assertRaises(ValueError, narrative_context, {}, " ", "", "", "")
-        ctx = narrative_context({}, "Trazos", "", "", "")
+        self.assertRaises(ValueError, narrative_context, {}, " ", "", "")
+        ctx = narrative_context({}, "Trazos", "", "")
         self.assertEqual(ctx["nombre_provisional"], "Trazos")
         proposal = dict(metaphor="Un lienzo colectivo", message="Cada trazo cuenta.", theme="ambar")
-        self.assertEqual(narrative_response(json.dumps(proposal)), proposal)
+        self.assertNotIn("identidades_disponibles",ctx)
+        second = dict(metaphor="Un mapa",message="Dibuja el siguiente paso.")
+        third = dict(metaphor="Un mural",message="Sumemos nuestros trazos.")
+        def parse(*items):
+            return narrative_response(json.dumps({"options":items}))
+        self.assertEqual(parse(proposal, second, third, second), [
+            dict(metaphor=proposal["metaphor"],message=proposal["message"]),second,third])
+        self.assertEqual(len(parse(second, second, third)), 2)
+        self.assertRaises(ValueError, parse, second, dict(second, message=second["message"].upper()))
+        self.assertRaises(ValueError, parse, third, dict(message="Sin metáfora"))
         self.assertRaises(ValueError, narrative_response, '{"theme":"verde"}')
         state = dict(audiences=[dict(id='a', name='Equipo')],behaviors=[dict(id='b', name='Probar')])
         def context():
