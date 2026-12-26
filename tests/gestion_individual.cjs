@@ -172,7 +172,7 @@ setImmediate(async()=>{
  const [one,two]=project.audiencePeople,history=JSON.stringify(one.adoptionHistory);
  const checkPanel=()=>{
   assert.doesNotMatch(modal.innerHTML,/<details[^>]*\bopen\b/);
-  assert.match(modal.innerHTML,/Historial de gestión[\s\S]*Registrar gestión[\s\S]*Sugerir intervención con IA[\s\S]*Acciones y grupos/);
+  assert.match(modal.innerHTML,/Historial de gestión[\s\S]*Acciones y grupos[\s\S]*Registrar gestión[\s\S]*Sugerir intervención con IA/);
   assert.equal(modal.innerHTML.lastIndexOf('<summary>'),modal.innerHTML.indexOf('<summary>Acciones y grupos'));
  };
  gi.manageSelection();checkPanel();assert.match(modal.innerHTML,/Evolución de la adopción/);assert.match(modal.innerHTML,/Clasificación · Poder e interés/);assert.match(modal.innerHTML,/Decisor/);

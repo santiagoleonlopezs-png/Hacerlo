@@ -244,9 +244,9 @@ window.GI=(()=>{
  function fold(label,body,open=false){return `<details ${open?'open':''}><summary>${esc(label)}</summary>${body||'<p>Sin registros.</p>'}</details>`;}
  function line(date,title,detail){return `<article><small>${esc(date)}</small><strong>${esc(title)}</strong><div>${esc(detail)}</div></article>`;}
  function managementFooter(){
-  return `<div class="gi-line"><button type="button" class="primary" id="gi-add">＋ Registrar gestión</button><button type="button" class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
-   <div id="gi-suggestion"></div><div id="gi-form"></div>
-   ${selectionActions()}`;
+  return `${selectionActions()}
+   <div class="gi-line"><button type="button" class="primary" id="gi-add">＋ Registrar gestión</button><button type="button" class="secondary" id="gi-ai">✦ Sugerir intervención con IA</button></div>
+   <div id="gi-suggestion"></div><div id="gi-form"></div>`;
  }
  function selectionActions(){
   return fold('Acciones y grupos','<div class="gi-line">'+button('Asignar acción','selectionAction(0)')+button('Crear intervención','selectionAction(1)')+button('Crear grupo','selectionAction(2)')+'</div>');
