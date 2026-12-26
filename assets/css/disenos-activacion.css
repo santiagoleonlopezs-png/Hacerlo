@@ -159,3 +159,16 @@
 .iv-filter-fields-with-groups{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1100px){.iv-filter-fields-with-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.iv-filter-fields-with-groups{grid-template-columns:1fr}}
+
+/* Mensajes y sesgos */
+#dd-editor:has(> form[data-dd-kind="communication"]) > summary strong,
+#dd-design-form[data-dd-kind="communication"] .dd-field-title {font-weight:600}
+#dd-design-form[data-dd-kind="communication"] :is(label,button,summary,.dd-picker-group) {font-weight:500}
+#dd-design-form[data-dd-kind="communication"] :is(input,textarea,select,.dd-bias-option,.dd-bias-option strong,.dd-bias-option span,summary span,small) {font-weight:400}
+#dd-design-form[data-dd-kind="communication"] :is(.dd-member-count,[data-dd-bias-count]) {font-size:12px;opacity:.85}
+#dd-design-form[data-dd-kind="communication"] .dd-bias-option:has(input:checked) {
+ border-color:rgba(52,210,187,.6);
+ background-color:rgba(52,210,187,.1);
+}
+#nav .nav-child {font-weight:400}
+#nav .nav-stage,#nav .nav-child.active {font-weight:500}
