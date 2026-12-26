@@ -174,3 +174,7 @@ button.nav-group-title:hover,button.nav-group-title.is-current{color:#d4f8ff;bac
 .aud-filter-popover-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;border-top:1px solid var(--hp-line,#294853);margin-top:5px;padding:7px 4px 2px}
 .aud-filter-popover-actions .aud-filter-link{font-size:12px}
 @media(max-width:600px){.aud-simple-filter-row>.aud-filter-field{flex-basis:calc(100% - 44px)}.aud-filter-multi>summary{min-height:42px}.aud-filter-options label.aud-filter-choice{min-height:34px}}
+
+/* Mantener el desplazamiento del menú sin mostrar una segunda barra. */
+aside:has(> #nav),aside > #nav{scrollbar-width:none}
+aside:has(> #nav)::-webkit-scrollbar,aside > #nav::-webkit-scrollbar{display:none;width:0;height:0}
