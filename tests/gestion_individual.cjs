@@ -239,3 +239,21 @@ setImmediate(()=>{
  ctx.audViewGroup=view;ctx.audRenameGroup=rename;project.audienceGroupsV1=old;
  console.log('Selección única y acciones compartidas OK');
 });
+setImmediate(()=>{
+ const original=ctx.current,render=ctx.render,save=ctx.save,confirm=ctx.confirm;
+ const fixture={audiences:[{id:'a',name:'Primera'},{id:'b',name:'Segunda'}],audiencePeople:[{id:'p',audienceId:'b',additionalAudienceIds:['a']}]};
+ ctx.current=()=>fixture;ctx.render=()=>{};ctx.save=()=>{};
+ const markup=ctx.audAudienceListHTML(fixture);
+ assert.equal((markup.match(/data-audience-action=/g)||[]).length,2);
+ assert.equal((markup.match(/type="radio"/g)||[]).length,2);
+ let selected=null;
+ const remove={dataset:{audienceAction:'delete'},closest:()=>({querySelector:()=>selected})};
+ ctx.confirm=()=>{throw Error('No debe eliminar sin selección')};ctx.audRunAudienceAction(remove);
+ selected={value:'b'};ctx.confirm=message=>{assert.match(message,/Segunda/);return false};
+ ctx.audRunAudienceAction(remove);assert.equal(fixture.audiences.length,2);
+ ctx.confirm=()=>true;ctx.audRunAudienceAction(remove);
+ assert.equal(fixture.audiences.length,1);assert.equal(fixture.audiences[0].id,'a');
+ assert.equal(fixture.audiencePeople[0].audienceId,'a');
+ ctx.current=original;ctx.render=render;ctx.save=save;ctx.confirm=confirm;
+ console.log('Selección y confirmación de audiencia OK');
+});

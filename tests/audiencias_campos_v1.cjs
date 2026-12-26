@@ -139,7 +139,11 @@ async function exercise(){
  // El editor de audiencias mantiene su estado real y el borrador al redibujar filtros.
  const audienceEditor=()=>d.getElementById('aud-audience-editor');
  assert.equal(audienceEditor().open,false);
- d.querySelector('.aud-v22-list button[onclick^="audEditAudience"]').click();
+ const editAudience=d.querySelector('#aud-audience-list [data-audience-action="edit"]');
+ assert.ok(editAudience.disabled);
+ d.querySelector('#aud-audience-list input[type="radio"]').click();
+ assert.equal(editAudience.disabled,false);
+ editAudience.click();
  assert.equal(audienceEditor().open,true);assert.match(audienceEditor().querySelector('summary').textContent,/Editar audiencia/);
  audienceEditor().querySelector('[name="name"]').value='Borrador sin guardar';
  audienceEditor().querySelector('summary').click();assert.equal(audienceEditor().open,false);
