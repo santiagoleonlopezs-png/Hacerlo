@@ -17,6 +17,21 @@ def compact(value: Any, limit: int = 240) -> str:
     return " ".join(value.split())[:limit]
 
 
+def production_scope(state, index, open_id, kind):
+    """Resolver solo sobre el estado autorizado. Nunca añadir producciones al plan."""
+    if not open_id:
+        if index is None:
+            raise ValueError("Selecciona una acción o producción.")
+        return state, index
+    rows = state.get("openProductionsV1") or []
+    if index is not None or not isinstance(rows, list):
+        raise ValueError("Origen de producción inválido.")
+    matches = [r for r in rows if isinstance(r, dict) and r.get("id") == str(open_id)]
+    if len(matches) != 1 or matches[0].get("openKind") != kind:
+        raise ValueError("La producción no está disponible. Vuelve a seleccionarla.")
+    return {**state, "actions": matches}, 0
+
+
 def activation_context(state: dict, action_index: int, kind: str,
                        stage: str, audience_ids: list, draft: dict) -> dict:
     """Arma un resumen sin personas identificables para un mensaje editado por un humano."""
@@ -163,20 +178,27 @@ def operational_context(state, index, step_id, kind, catalog):
     context["grupos"] = [compact(g.get("name"), 120) for g in state.get("audienceGroupsV1") or []
                          if isinstance(g, dict) and str(g.get("id")) in groups][:20]
     if kind != "comunicacion":
+        design = action.get("communicationDesign") or {}
+        if isinstance(design, dict) and design.get("type") == "reconocimiento":
+            context["reconocimiento"] = {
+                "aporte": compact(design.get("topic"), 500),
+                "proposito": compact(design.get("purpose"), 160),
+                "insumo": compact(design.get("message"), 500),
+            }
         return context
     origin = action.get("designOrigin") or {}
     source = next((v for v in state.get("communicationDesignV1") or []
                    if isinstance(v, dict) and origin.get("kind") == "communication"
                    and v.get("id") and str(v["id"]) == str(origin.get("id"))), {})
     design = action.get("communicationDesign") or {}
-    ids = step.get("biases", source.get("biases", design.get("biases", [])))
+    ids = step.get("biases", design.get("biases", source.get("biases", [])))
     if not isinstance(ids, list) or any(not isinstance(k, str) or k not in catalog for k in ids):
         raise ValueError("Revisa los mecanismos conductuales del mensaje.")
     if source or design or ids:
         context["estrategia"] = {
-            "tema": compact(source.get("topic") or design.get("topic"), 500),
-            "mensaje_macro": compact(source.get("message") or design.get("message"), 1500),
-            "proposito": compact(source.get("purpose"), 220),
+            "tema": compact(design.get("topic", source.get("topic")), 500),
+            "mensaje_macro": compact(design.get("message", source.get("message")), 1500),
+            "proposito": compact(design.get("purpose", source.get("purpose")), 220),
             "momento": compact(source.get("momentLabel"), 120),
             "mecanismos": [catalog[k] for k in dict.fromkeys(ids) if k != "none"],
         }

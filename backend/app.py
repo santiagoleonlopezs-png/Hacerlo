@@ -4,7 +4,7 @@ import time
 from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional
 from uuid import UUID
-from activation_drafting import activation_context, activation_sources, decode_activation_reply
+from activation_drafting import activation_context, activation_sources, decode_activation_reply, production_scope
 from interpretation import (request_structured, InterpretationError, INTERPRETATION_MODELS,
                             post_interpretation_json, provider_error_details, request_interpretation)
 from urllib.request import Request, urlopen
@@ -324,7 +324,8 @@ def ai_interpret(
 class ActivationMessageRequest(BaseModel):
     step_id: str = Field(default="", max_length=150)
     initiative_id: str = Field(min_length=36, max_length=36)
-    action_index: int = Field(ge=0, le=5000)
+    action_index: Optional[int] = Field(default=None, ge=0, le=5000)
+    open_production_id: Optional[UUID] = None
     kind: str = Field(pattern=r'^(comunicacion|reconocimiento)$')
     stage: str = Field(pattern=r'^(sentido|activar|recordar|sostener)$')
     audience_ids: List[str] = Field(default_factory=list, max_length=20)
@@ -389,15 +390,16 @@ def ai_activation_message(
         raise HTTPException(403, 'No tienes acceso a esta iniciativa.') from exc
 
     try:
+        state, index = production_scope(state, payload.action_index, payload.open_production_id, payload.kind)
         context = activation_context(
-            state, payload.action_index, payload.kind, payload.stage,
+            state, index, payload.kind, payload.stage,
             payload.audience_ids,
             {'subject': payload.subject, 'message': payload.message, 'cta': payload.cta},
         )
         if payload.step_id:
             from activation_drafting import operational_context
             from communication_design import BIASES
-            context.update(operational_context(state, payload.action_index, payload.step_id, payload.kind, BIASES))
+            context.update(operational_context(state, index, payload.step_id, payload.kind, BIASES))
             if "estrategia" in context:
                 # Una hipótesis de origen puede enumerar mecanismos que se descartaron.
                 context["intervencion"].pop("hipotesis", None)
@@ -660,6 +662,7 @@ class CommunicationDesignRequest(BaseModel):
     learning_group_ids: Optional[List[str]] = Field(default=None, max_length=500)
     studio_kind: Optional[str] = Field(default=None, max_length=30)
     studio_action_index: Optional[int] = Field(default=None, ge=0)
+    open_production_id: Optional[UUID] = None
     studio_action_id: str = Field(default="", max_length=100)
     studio_action_name: str = Field(default="", max_length=600)
     studio_brief: str = Field(default="", max_length=800)
@@ -705,8 +708,14 @@ def ai_communication_design(payload: CommunicationDesignRequest, authorization: 
             draft = payload.narrative
             context = narrative_context(state, draft.title, draft.metaphor, draft.message)
         elif payload.studio_kind:
-            context = studio_context(state, payload.studio_action_index, payload.studio_action_id,
+            state, index = production_scope(state, payload.studio_action_index, payload.open_production_id, "learning")
+            context = studio_context(state, index, payload.studio_action_id,
                                      payload.studio_action_name, payload.studio_kind, payload.studio_brief)
+        elif payload.open_production_id and payload.learning and payload.instructional_design:
+            from communication_design import open_instruction_context
+            state, _ = production_scope(state, None, payload.open_production_id, "learning")
+            context = open_instruction_context(state, payload.topic, payload.learning_topic,
+                                               payload.learning_subtopics)
         else:
             context = learning_context(state,payload.audience_id,payload.behavior_id,payload.topic,payload.audience_ids,payload.behavior_ids,payload.learning_topic,payload.learning_subtopics) if payload.learning else communication_context(state, payload.audience_id, payload.behavior_id, payload.topic, payload.biases if payload.biases is not None else payload.bias,payload.audience_ids,payload.behavior_ids,payload.audience_group_ids)
         if not payload.studio_kind and payload.learning and payload.instructional_design:
