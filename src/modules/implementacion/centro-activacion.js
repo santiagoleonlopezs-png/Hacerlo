@@ -495,8 +495,7 @@ function cacReview(x,row,step,form,draft){
   return issue(2,'manualEmail','Revisa la dirección del correo individual.');
  if(manualEmail&&!manualName&&[draft.title,draft.body,draft.cta].some(value=>value.includes('{{nombre}}')))
   return issue(2,'manualName','Escribe el nombre del destinatario para personalizar el mensaje con {{nombre}}.');
- if(audienceIds.length>20)return issue(2,'audience_ids','Selecciona hasta 20 audiencias por envío.');
- const emails=new Set(),labels=[],contacts=new Set(contactIds);
+ const emails=new Set(),labels=[],contacts=new Set(contactIds),audienceSet=new Set(audienceIds);
  const collect=p=>{
   const email=String(p.email||p.correo||'').trim().toLowerCase();
   if(!valid(email))return false;
@@ -505,24 +504,23 @@ function cacReview(x,row,step,form,draft){
  };
  if(manualEmail){emails.add(manualEmail);labels.push(manualName?manualName+' · '+manualEmail:manualEmail);}
  if(target)labels.push(...target.names);
- const audiences=(x.audiences||[]).filter(a=>audienceIds.includes(String(a.id)));
+ const audiences=(x.audiences||[]).filter(a=>audienceSet.has(String(a.id)));
  if(audiences.length!==audienceIds.length)return issue(2,'audience_ids','Revisa las audiencias seleccionadas. Una ya no está disponible.');
  for(const a of audiences){collect(a);labels.push(a.name||'Audiencia');}
  let selected=0;
  for(const p of x.audiencePeople||[]){
   const id=String(p.id),chosen=contacts.has(id);
-  if(!chosen&&(!audienceIds.length||!audPersonAudienceIds(p).some(v=>audienceIds.includes(v))))continue;
+  if(!chosen&&(!audienceIds.length||!audPersonAudienceIds(p).some(v=>audienceSet.has(v))))continue;
   const ok=collect(p);
   if(chosen){
    if(!ok)return issue(2,target?'ca-group':'contact_ids','Revisa las personas seleccionadas. Hay un correo que ya no es válido.');
    selected++;
    if(!target)labels.push(p.name||p.email||p.correo);
   }
-  if(ok&&(p.additionalAudienceIds||[]).some(v=>audienceIds.includes(String(v))))contacts.add(id);
+  if(ok&&(p.additionalAudienceIds||[]).some(v=>audienceSet.has(String(v))))contacts.add(id);
  }
  if(selected!==contactIds.length)return issue(2,'contact_ids','Revisa las personas seleccionadas. Una ya no está disponible.');
  if(!emails.size)return issue(2,'audience_ids','La selección no tiene correos válidos. Elige otra audiencia o agrega un destinatario.');
- if(emails.size>40||contacts.size>40)return issue(2,target?'ca-group':audienceIds.length?'audience_ids':'contact_ids','El envío supera el límite de 40 destinatarios. Reduce la selección para continuar.');
  return {labels,count:emails.size,contactIds:[...contacts]};
 }
 function cacActivationValidation(draft,authorized,connected,synced){
@@ -564,7 +562,6 @@ function cacShowPanel(form,n){
   b.setAttribute('aria-selected',String(i+1===n));b.tabIndex=i+1===n?0:-1;
  });
  form.querySelectorAll('[role=tabpanel]').forEach(p=>p.hidden=p.id!=='cac-panel-'+n);
- editor.querySelector('.cac-preview-panel').hidden=n===2;
  form.querySelector('[data-cac-prev]').hidden=n===1;
  const next=form.querySelector('[data-cac-next]');
  next.hidden=n===3;next.textContent=n===1?'Destinatarios →':'Confirmación →';
@@ -686,8 +683,9 @@ async function cacActivateStep(){
   const preview=await cacFunctionCall({...payload,mode:'preview'});
   const n=Number(preview.recipient_count||0);
   if(!Number.isSafeInteger(n)||n<1)throw Error('No se encontraron destinatarios válidos. Comprueba sus correos.');
-  const names=[...(preview.contacts||[]),...(preview.audiences||[]),
-    ...(preview.manual_count?['Correo individual: '+draft.manualEmail]:[])].join(', ');
+  const targets=[...(preview.manual_count?['Correo individual: '+draft.manualEmail]:[]),
+    ...(preview.audiences||[]),...(preview.contacts||[])];
+  const names=targets.slice(0,5).join(', ')+(targets.length>5?' y '+(targets.length-5)+' más':'');
   const countNote=document.getElementById?.('cac-recipient-check');
   if(countNote)countNote.textContent=n+' correo(s) único(s) validados · '+names;
   const scheduled=draft.scheduledFor?new Date(draft.scheduledFor):null;
@@ -702,15 +700,19 @@ async function cacActivateStep(){
    return;
   }
   if(sendBtn)sendBtn.textContent=scheduled?'Programando en Resend…':'Enviando…';
-  cacActionFeedback('Confirmación recibida. Procesando el envío en Resend…','info');
+  cacActionFeedback('Procesando el envío. Mantén esta ventana abierta hasta que termine.','info');
+  let offset=0;
   // Un rechazo definitivo del proveedor (sin correos aceptados) permite
   // generar otro identificador; un resultado incierto conserva el anterior.
   if(step.requestKey){
    const {data:lastAttempt,error:lookupError}=await sb.from('activation_sends')
-    .select('status,accepted_count,failure_summary')
+    .select('status,accepted_count,failed_count,failure_summary,dispatch_cursor')
     .eq('initiative_id',x._cloudId).eq('request_key',step.requestKey).maybeSingle();
    if(lookupError)throw Error('No se pudo comprobar el envío anterior. Consulta el historial antes de reintentar.');
-   if(lastAttempt){
+   if(lastAttempt?.status==='processing'&&lastAttempt.dispatch_cursor){
+    offset=Number(lastAttempt.accepted_count)+Number(lastAttempt.failed_count);
+    if(!Number.isSafeInteger(offset)||offset<=0||offset>=n)throw Error('Revisa el avance en Seguimiento.');
+   }else if(lastAttempt){
     const confirmedRejected=lastAttempt.status==='failed'&&Number(lastAttempt.accepted_count)===0&&
      /Resend rechazó uno o más mensajes \((?:400|401|403|422)\)/.test(String(lastAttempt.failure_summary||''));
     if(!confirmedRejected)throw Error('Este intento ya se procesó o está pendiente. Consulta el historial antes de reintentar.');
@@ -727,13 +729,26 @@ async function cacActivateStep(){
   // Reutilizar el identificador ante fallos inciertos evita envíos duplicados.
   const key=step.requestKey||crypto.randomUUID();
   step.requestKey=key;save();
-  const result=await cacFunctionCall({...payload,mode:'send',request_key:key,expected_count:n,consent_attested:true});
+  const synced=await confirmCloudSave();
+  if(!synced?.ok)throw Error('No fue posible sincronizar la confirmación.');
+  const request={...payload,mode:'send',request_key:key,expected_count:n,consent_attested:true,supports_continuation:true};
+  let result;
+  do{
+   if(offset) cacActionFeedback('Procesados '+offset+' de '+n+' correos. Mantén esta ventana abierta.','info');
+   result=await cacFunctionCall({...request,offset});
+   if(result.status!=='processing')break;
+   if(!Number.isSafeInteger(result.next_offset)||result.next_offset<=offset||result.next_offset>=n)
+    throw Error('No se pudo validar el avance del envío.');
+   offset=result.next_offset;
+  }while(offset<n);
+  if(!['sent','scheduled','partial'].includes(result.status))throw Error('No se pudo confirmar el estado del envío.');
   step.status=result.status==='scheduled'?'scheduled':result.status==='partial'?'partial':'sent';
   step.logId=result.log_id||'';
   step.acceptedCount=result.accepted_count||0;
   step.failedCount=result.failed_count||0;
   step.activatedAt=new Date().toISOString();
-  cacActionFeedback(step.status==='scheduled'?
+  if(step.status==='partial')cacActionFeedback('Resend aceptó '+step.acceptedCount+' de '+n+' correos. Consulta Seguimiento antes de reintentar para evitar duplicados.','warning');
+  else cacActionFeedback(step.status==='scheduled'?
    'Solicitud programada en Resend. Consulta Seguimiento para confirmar su entrega.':
    'Solicitud aceptada por Resend. Puedes consultar el estado de entrega en Seguimiento.','success');
   save();void cacLoadHistory(true);render();
@@ -757,6 +772,7 @@ function cacHistoryHtml(){
   const count=key=>Math.max(0,Number(r?.[key])||0);
   const accepted=count('accepted_count'),delivered=count('delivered_count');
   const bounced=count('bounced_count'),failed=count('failed_delivery_count'),blocked=count('suppressed_count');
+  if(r.status==='processing'||r.status==='partial')return labels[r.status];
   if(delivered&&accepted&&delivered>=accepted)return 'Entregado';
   if(delivered||((bounced||failed||blocked)&&accepted>1))return 'Entrega parcial';
   if(bounced)return 'Rebotado';
@@ -897,7 +913,7 @@ function cacStepEditor(x,row,step){
    '<span class="cac-step-kicker">02 · DESTINATARIOS</span><h4>¿A quién va dirigido?</h4>'+
    (groupTarget?'<p>Grupos seleccionados · '+cacSafe(groupTarget.names.join(', '))+'</p>':'<p>Puedes elegir una persona, una audiencia o combinar ambas opciones.</p>')+'</div>'+
    cacGroupsHTML(x,groupTarget,immutable)+
-   (groupTarget?'<div class="cac-target-chooser"><p>'+groupTarget.contacts.length+' personas con correo válido, de '+groupTarget.people.length+' integrantes. Se contactará únicamente a integrantes de los grupos seleccionados.</p>'+(!groupTarget.valid?'<p class="notice">Revisa los grupos en Gestión de audiencias.</p>':groupTarget.contacts.length>40?'<p class="notice">Divide el grupo: máximo 40 contactos por activación.</p>':'')+'</div>':'<div class="cac-target-chooser"><div class="cac-target-direct"><span class="cac-target-label">✉ Correo individual</span>'+
+   (groupTarget?'<div class="cac-target-chooser"><p>'+groupTarget.contacts.length+' personas con correo válido, de '+groupTarget.people.length+' integrantes. Se contactará únicamente a integrantes de los grupos seleccionados.</p>'+(!groupTarget.valid?'<p class="notice">Revisa los grupos en Gestión de audiencias.</p>':'')+'</div>':'<div class="cac-target-chooser"><div class="cac-target-direct"><span class="cac-target-label">✉ Correo individual</span>'+
    '<div class="cac-two">'+
     field('Dirección de correo','<input type="email" name="manualEmail" maxlength="254" value="'+cacSafe(step.manualEmail||'')+
      '" placeholder="persona@empresa.com"'+(immutable?' readonly':'')+'>')+
@@ -911,7 +927,7 @@ function cacStepEditor(x,row,step){
      audienceOptions.replace(/^<div class="cac-audience-grid">/,'').replace(/<\/div>$/,'')+
     '</div></div></div></details>'+
     cacContactOptions(x,step)+'</div>'+
-   (immutable?'':'<p class="cac-inline-help">HACERLO verifica correos únicos antes del envío. Hasta 40 personas por activación.</p>')+
+   (immutable?'':'<p class="cac-inline-help">Cada persona recibe un correo privado. Las direcciones repetidas se cuentan una sola vez.</p>')+
    '</div>')+
    (immutable||groupTarget?'':'<button class="secondary cac-other-version" type="button" onclick="cacDuplicateForAudience()">Versión para otro destinatario</button>')+'</section>'+
    '<section class="cac-confirm-block"'+panel(3)+'>'+(immutable?history:

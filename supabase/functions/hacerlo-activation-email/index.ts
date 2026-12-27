@@ -83,7 +83,7 @@ Deno.serve(async(request:Request)=>{
   const {data:items,error:itemsError}=await service.from('activation_email_items')
    .select('id,activation_id,organization_id,resend_email_id,last_synced_at,provider_last_event,delivered_at,opened_at,clicked_at,bounced_at,complained_at,suppressed_at,failed_at,delayed_at,delivery_status')
    .in('activation_id',ids).eq('organization_id',initiative.organization_id)
-   .order('created_at',{ascending:false}).limit(100);
+   .order('last_synced_at',{ascending:true,nullsFirst:true}).order('created_at',{ascending:false}).limit(100);
   if(itemsError)return json({error:'No se pudieron consultar los identificadores de los correos.'},503);
   let checked=0,changed=0,failed=0,denied=0,throttled=0;
   const counts:Record<string,number>={};
@@ -130,19 +130,13 @@ Deno.serve(async(request:Request)=>{
    }catch{failed++;}
   }
   for(const activationId of touched){
-   const {data:rows,error:statsError}=await service.from('activation_email_items')
-    .select('provider_last_event,delivered_at,opened_at,clicked_at,bounced_at,complained_at,suppressed_at,failed_at,delayed_at')
-    .eq('activation_id',activationId).eq('organization_id',initiative.organization_id);
-   if(statsError){failed++;continue;}
-   const count=(key:string)=>(rows||[]).filter((row:any)=>!!row[key]).length;
-   const byState:Record<string,number>={};
-   for(const record of rows||[]){const status=record.provider_last_event||'unknown';byState[status]=(byState[status]||0)+1;}
+   const {data:totals,error:statsError}=await service.rpc('activation_delivery_totals',{
+    p_activation:activationId,p_org:initiative.organization_id
+   });
+   if(statsError||!totals){failed++;continue;}
+   const {by_state:byState,...metrics}=totals;
    const {error:totalError}=await service.from('activation_sends').update({
-    delivery_check_at:now(),delivery_check_result:byState,
-    delivered_count:count('delivered_at'),opened_count:count('opened_at'),
-    clicked_count:count('clicked_at'),bounced_count:count('bounced_at'),
-    complained_count:count('complained_at'),suppressed_count:count('suppressed_at'),
-    failed_delivery_count:count('failed_at'),delayed_count:count('delayed_at'),
+    ...metrics,delivery_check_at:now(),delivery_check_result:byState,
     event_updated_at:now()
    }).eq('id',activationId).eq('initiative_id',initiativeId).eq('organization_id',initiative.organization_id);
    if(totalError)failed++;
@@ -170,21 +164,23 @@ Deno.serve(async(request:Request)=>{
    [...new Set(body.contact_ids.filter((a:unknown)=>typeof a==='string'&&a.length<=100))]:[];
  const manualEmail=text(body?.manual_email,254).toLowerCase();
  const manualName=text(body?.manual_name,120);
- if(contactIds.length>40||(manualEmail&&!validEmail(manualEmail))||
+ if((manualEmail&&!validEmail(manualEmail))||
     (body?.manual_email!=null&&typeof body.manual_email!=='string'))
   return json({error:'Revisa los contactos y el correo manual.'},400);
  if(!['preview','send'].includes(mode)||!uuid.test(initiativeId)||
     (isOpen?(typeof openId!=='string'||!uuid.test(openId)||actionIndex!==undefined||!sequenceId||!!body.pulse_publication_id)
            :(!Number.isSafeInteger(actionIndex)||actionIndex<0))||
     !['comunicacion','reconocimiento'].includes(kind)||
-    audienceIds.length>20||(!audienceIds.length&&!contactIds.length&&!manualEmail)||
+    (!audienceIds.length&&!contactIds.length&&!manualEmail)||
     !subject||!message)return json({error:'Selecciona una audiencia, un contacto o escribe un correo individual válido.'},400);
  if(mode==='send'&&!uuid.test(requestKey))return json({error:'Identificador de envío inválido.'},400);
  if(mode==='send'&&body?.consent_attested!==true)return json({error:'Confirma que tienes autorización para comunicarte con estos destinatarios.'},403);
+ const offset=body?.offset??0;
+ if(!Number.isSafeInteger(offset)||offset<0||(offset&&mode!=='send'))return json({error:'Progreso de envío inválido.'},400);
  let scheduledIso='';
  if(scheduledFor){
   const when=new Date(scheduledFor),delta=when.getTime()-Date.now();
-  if(!Number.isFinite(when.getTime())||delta<10*60*1000||delta>30*24*60*60*1000)return json({error:'Programa el envío entre 10 minutos y 30 días a partir de ahora.'},422);
+  if(!Number.isFinite(when.getTime())||delta<(offset?1:10*60*1000)||delta>30*24*60*60*1000)return json({error:'Programa el envío entre 10 minutos y 30 días a partir de ahora.'},422);
   scheduledIso=when.toISOString();
  }
  const {data:initiative,error:initiativeError}=await caller.from('initiatives')
@@ -205,7 +201,8 @@ Deno.serve(async(request:Request)=>{
    (action?.mechanismRecords?Object.keys(action.mechanismRecords):[]);
  if(!action||!mechanisms.includes(kind))return json({error:'Esta intervención no tiene habilitado el mecanismo seleccionado.'},400);
  const audiences=Array.isArray(state.audiences)?state.audiences:[];
- const selected=audiences.filter((a:any)=>audienceIds.includes(String(a?.id)));
+ const audienceSet=new Set(audienceIds),contactSet=new Set(contactIds);
+ const selected=audiences.filter((a:any)=>audienceSet.has(String(a?.id)));
  if(selected.length!==audienceIds.length)return json({error:'Una o más audiencias ya no existen.'},409);
  // Resolver los IDs de personas dentro del tenant; nunca confiar en emails asociados a IDs enviados por cliente.
  const recipients=new Map<string,{name:string,source:string}>();
@@ -219,11 +216,11 @@ Deno.serve(async(request:Request)=>{
   }
  };
  const people=Array.isArray(state.audiencePeople)?state.audiencePeople:[];
- const contacts=people.filter((p:any)=>contactIds.includes(String(p?.id)));
+ const contacts=people.filter((p:any)=>contactSet.has(String(p?.id)));
  if(contacts.length!==contactIds.length)return json({error:'Alguna persona seleccionada ya no existe en esta iniciativa.'},409);
  for(const audience of selected)addEmail(audience?.email||audience?.correo,audience?.name,'audiencia');
  for(const person of people){
-  if(audienceIds.includes(String(person?.audienceId)))addEmail(person?.email||person?.correo,person?.name,'audiencia');
+  if(audienceSet.has(String(person?.audienceId)))addEmail(person?.email||person?.correo,person?.name,'audiencia');
  }
  for(const person of contacts){
   const email=String(person?.email||person?.correo||'').trim().toLowerCase();
@@ -235,7 +232,6 @@ Deno.serve(async(request:Request)=>{
  if(!count)return json({error:'No hay destinatarios con correos válidos.'},422);
  if(manualEmail&&(message.includes('{{nombre}}')||subject.includes('{{nombre}}')||cta.includes('{{nombre}}'))&&!manualName)
   return json({error:'Para usar {{nombre}} con el correo manual, escribe el nombre del destinatario.'},422);
- if(count>40)return json({error:'Por seguridad, el primer envío admite hasta 40 destinatarios únicos. Divide el envío en audiencias más pequeñas.'},422);
  const audienceNames=selected.map((a:any)=>text(a?.name,100)||'Audiencia');
  const contactNames=contacts.map((p:any)=>text(p?.name,100)||'Persona registrada');
  if(mode==='preview')return json({ok:true,recipient_count:count,audiences:audienceNames,
@@ -267,35 +263,52 @@ Deno.serve(async(request:Request)=>{
   error:'El envío está deshabilitado porque falta configurar Resend en Supabase. No se ha enviado ningún correo.',
   code:'EMAIL_NOT_CONFIGURED',missing:[...(!resendKey?['RESEND_API_KEY']:[]),...(!from?['SENDER_INVALID']:[])]
  },503);
- // Cuota por fábrica: reduce envíos accidentales y el uso indebido del proveedor.
- const midnight=new Date();midnight.setUTCHours(0,0,0,0);
- const {data:existingQuota,error:quotaError}=await service.from('activation_sends').select('recipient_count')
-  .eq('organization_id',initiative.organization_id).gte('submitted_at',midnight.toISOString())
-  .in('status',['processing','sent','scheduled','partial']);
- if(quotaError)return json({error:'No se pudo comprobar el límite de envío.'},503);
- const used=(existingQuota||[]).reduce((sum:number,row:any)=>sum+Number(row.recipient_count||0),0);
- if(used+count>160)return json({error:'Se alcanzó el límite de seguridad de 160 destinatarios diarios por fábrica.'},429);
- if(manualEmail){
+ // Conservar la protección para direcciones externas introducidas a mano.
+ if(manualEmail&&!offset){
+  const midnight=new Date();midnight.setUTCHours(0,0,0,0);
   const {data:recent,error:recentError}=await service.from('activation_sends')
-   .select('manual_email_count').eq('sender_user_id',user.id)
+   .select('manual_email_count').eq('sender_user_id',user.id).eq('manual_email_count',1)
    .gte('submitted_at',midnight.toISOString()).in('status',['processing','sent','scheduled','partial']);
   if(recentError)return json({error:'No se pudo verificar el límite de correos manuales.'},503);
   const usedManual=(recent||[]).reduce((n:number,r:any)=>n+Number(r.manual_email_count||0),0);
   if(usedManual>=20)return json({error:'Límite inicial de 20 correos manuales por usuario y día.'},429);
  }
- const insert={
-  initiative_id:initiative.id,organization_id:initiative.organization_id,sender_user_id:user.id,
-  // El registro histórico requiere un entero. Las producciones abiertas usan
-  // un valor fuera del rango de acciones y se identifican por sequence_id.
-  request_key:requestKey,action_index:isOpen?2147483647:actionIndex,kind,audience_ids:audienceIds,
-  subject,message,cta,recipient_count:count,status:'processing',
-  contact_ids:contactIds,manual_email_count:manualEmail?1:0,
-  scheduled_for:scheduledIso||null,sequence_step:sequenceStep||null,sequence_id:sequenceId||null
+ // Un envío grande puede ocupar varias invocaciones. Vincular el avance al contenido,
+ // al orden exacto de los destinatarios y al usuario sin guardar sus direcciones.
+ const entries=[...recipients.entries()];
+ const checkpoint=async(position:number)=>{
+  const input=JSON.stringify([user.id,initiative.id,initiative.organization_id,requestKey,kind,openId,actionIndex,
+   sequenceId,sequenceStep,subject,message,cta,action.name,pulseUrl,scheduledIso,from,replyTo,entries,position]);
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
  };
- const {data:log,error:insertError}=await service.from('activation_sends').insert(insert).select('id').single();
- if(insertError){
-  if(insertError.code==='23505')return json({error:'Este envío ya fue procesado o se encuentra en curso. Consulta el historial antes de intentarlo otra vez.'},409);
-  return json({error:'No fue posible registrar el envío. Ningún correo fue enviado.'},503);
+ let log:{id:string,accepted_count?:number,failed_count?:number,failure_summary?:string|null};
+ if(offset){
+  if(offset>=count)return json({error:'Progreso de envío inválido.'},409);
+  // Consumir la continuación una sola vez, incluso ante solicitudes simultáneas.
+  const claim=await service.from('activation_sends').update({dispatch_cursor:null})
+   .eq('initiative_id',initiative.id).eq('organization_id',initiative.organization_id).eq('sender_user_id',user.id)
+   .eq('request_key',requestKey).eq('status','processing').eq('dispatch_cursor',await checkpoint(offset))
+   .select('id,accepted_count,failed_count,failure_summary').maybeSingle();
+  if(claim.error||!claim.data)return json({error:'El envío ya avanzó o la selección cambió. Revisa Seguimiento antes de continuar.'},409);
+  log=claim.data;
+ }else{
+  const insert={
+   initiative_id:initiative.id,organization_id:initiative.organization_id,sender_user_id:user.id,
+   // El registro histórico requiere un entero. Las producciones abiertas usan
+   // un valor fuera del rango de acciones y se identifican por sequence_id.
+   request_key:requestKey,action_index:isOpen?2147483647:actionIndex,kind,audience_ids:audienceIds,
+   subject,message,cta,recipient_count:count,status:'processing',
+   contact_ids:contactIds,manual_email_count:manualEmail?1:0,
+   scheduled_for:scheduledIso||null,sequence_step:sequenceStep||null,sequence_id:sequenceId||null
+  };
+  const {data:created,error:insertError}=await service.from('activation_sends').insert(insert).select('id').single();
+  if(insertError){
+   if(insertError.code==='23505')return json({error:'Este envío ya fue procesado o se encuentra en curso. Consulta el historial antes de intentarlo otra vez.'},409);
+   return json({error:'No fue posible registrar el envío. Ningún correo fue enviado.'},503);
+  }
+  if(!created)return json({error:'No se pudo iniciar el envío.'},503);
+  log=created;
  }
  // Personalización individual, escapada antes de componer HTML.
  const personalize=(src:string,name:string)=>src
@@ -312,43 +325,79 @@ Deno.serve(async(request:Request)=>{
    '<div style="font-size:11px;font-weight:500;line-height:1.4;letter-spacing:.35px;color:#60777b;text-align:right;border-top:1px solid #e1ebeb;padding-top:12px;margin:24px 0 0">✣ HACERLO</div></div>';
   return {subject:individualSubject,html,text:textBody};
  };
- let accepted=0,failed=0,lastError='';
- // Mensajes individuales: nunca exponemos las demás direcciones en To/Cc.
- // No reintentar el mismo request_key evita duplicados tras un resultado parcial.
- for(const [i,[email,recipient]] of [...recipients.entries()].entries()){
+ let accepted=Number(log.accepted_count||0),failed=Number(log.failed_count||0),lastError=log.failure_summary||'';
+ const started=Date.now();
+ // Cada objeto contiene un único To. La programación de Resend usa el endpoint individual.
+ const size=scheduledIso?1:100;
+ const pause=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
+ for(let i=offset;i<count;i+=size){
+  if(scheduledIso&&Date.parse(scheduledIso)<=Date.now()){
+   failed+=count-i;lastError='Se alcanzó la hora programada. No se enviaron los correos restantes.';break;
+  }
+  const emails=entries.slice(i,i+size).map(([email,recipient])=>({
+   from,to:[email],reply_to:replyTo,...contentFor(recipient.name),...(scheduledIso?{scheduled_at:scheduledIso}:{})
+  }));
+  const batch=emails.length>1;
+  const options={method:'POST',headers:{
+   Authorization:'Bearer '+resendKey,'Content-Type':'application/json',
+   'Idempotency-Key':requestKey+'-'+i
+  },body:JSON.stringify(batch?emails:emails[0])};
+  let stop=false;
   try{
-   const content=contentFor(recipient.name);
-   const response=await fetch('https://api.resend.com/emails',{
-    method:'POST',headers:{
-     Authorization:'Bearer '+resendKey,'Content-Type':'application/json',
-     'Idempotency-Key':requestKey+'-'+i
-    },
-    body:JSON.stringify({from,to:[email],reply_to:replyTo,...content,...(scheduledIso?{scheduled_at:scheduledIso}:{})})
-   });
+   const endpoint='https://api.resend.com/emails'+(batch?'/batch':'');
+   let response=await fetch(endpoint,options);
+   let result=await response.json().catch(()=>null);
+   for(let retry=0;response.status===429&&retry<2;retry++){
+    const seconds=Number(response.headers.get('retry-after')||1);
+    if(!Number.isFinite(seconds)||seconds>8||/quota_exceeded/.test(result?.name||''))break;
+    await pause(Math.max(1,seconds)*1000);
+    if(scheduledIso&&Date.parse(scheduledIso)<=Date.now())break;
+    response=await fetch(endpoint,options);
+    result=await response.json().catch(()=>null);
+   }
    if(response.ok){
-    const result=await response.json().catch(()=>null);
-    // Vincular cada correo al envío sin guardar nombres ni direcciones.
-    const providerId=typeof result?.id==='string'?result.id:'';
-    accepted++;
-    if(providerId){
-     const {error:trackError}=await service.from('activation_email_items').insert({
+    accepted+=emails.length;
+    const ids=(batch?(Array.isArray(result?.data)?result.data:[]):[result])
+     .map((item:any)=>item?.id).filter((id:unknown)=>typeof id==='string'&&id.length>0);
+    if(ids.length!==emails.length)lastError='Resend aceptó correos sin proporcionar todo el seguimiento.';
+    if(ids.length){
+     const tracking=ids.map((providerId:string)=>({
       activation_id:log.id,organization_id:initiative.organization_id,
       resend_email_id:providerId,delivery_status:'accepted'
-     });
-     if(trackError)lastError='Resend aceptó el mensaje, pero falló el registro del seguimiento. Revisa Resend antes de reintentar.';
-    }else lastError='Resend aceptó el mensaje sin identificador de seguimiento.';
-   }else{failed++;lastError='Resend rechazó uno o más mensajes ('+response.status+').';}
-  }catch{failed++;lastError='Error de comunicación con el servicio de correo.';}
-  await service.from('activation_sends').update({
-   accepted_count:accepted,failed_count:failed,
-   failure_summary:lastError
-  }).eq('id',log.id);
+     }));
+     try{
+      const {error}=await service.from('activation_email_items').insert(tracking);
+      if(error)throw error;
+     }catch{lastError='Resend aceptó el envío, pero faltan datos de seguimiento. No lo repitas.';}
+    }
+   }else{
+    failed+=emails.length;
+    lastError=/quota_exceeded/.test(result?.name||'')?'Se alcanzó la cuota de correo del proveedor.':
+     'Resend rechazó uno o más mensajes ('+response.status+').';
+    stop=response.status===429||response.status===401||response.status===403||response.status>=500;
+   }
+  }catch{failed+=emails.length;lastError='Error de comunicación con el servicio de correo. Revisa Seguimiento antes de reintentar.';stop=true;}
+  const next=i+emails.length;
+  if(stop){failed+=count-next;break;}
+  if(next===count)break;
+  // Dar tiempo al navegador para renovar la solicitud sin duplicar el envío ni la confirmación.
+  const more=body?.supports_continuation===true&&Date.now()-started>=25000;
+  if(more||batch||next%10===0){
+   const {error}=await service.from('activation_sends').update({
+    accepted_count:accepted,failed_count:failed,failure_summary:lastError,
+    dispatch_cursor:more?await checkpoint(next):null
+   }).eq('id',log.id);
+   if(error)return json({error:'No se pudo guardar el progreso. Verifica el estado del envío antes de repetirlo.'},503);
+  }
+  if(more)return json({ok:true,status:'processing',accepted_count:accepted,failed_count:failed,
+   recipient_count:count,log_id:log.id,next_offset:next});
  }
  const status=failed===0?(scheduledIso?'scheduled':'sent'):accepted>0?'partial':'failed';
- await service.from('activation_sends').update({
+ const {error:finalError}=await service.from('activation_sends').update({
   status,accepted_count:accepted,failed_count:failed,finished_at:now(),
   failure_summary:lastError
  }).eq('id',log.id);
+ if(finalError)return json({error:'No se pudo actualizar el historial. Verifica el estado del envío antes de repetirlo.'},503);
  return json({ok:accepted>0,status,accepted_count:accepted,failed_count:failed,
   ...(accepted===0?{error:lastError||'Resend no aceptó el envío; no se registraron destinatarios aceptados.'}:{}),
   recipient_count:count,log_id:log.id,

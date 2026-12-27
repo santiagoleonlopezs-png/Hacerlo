@@ -8,7 +8,7 @@ const events=new Set([
  'email.opened','email.clicked','email.bounced','email.failed',
  'email.complained','email.suppressed'
 ]);
-function decodeBase64(s:string):Uint8Array{
+function decodeBase64(s:string){
  const normalized=s.replace(/-/g,'+').replace(/_/g,'/');
  const bytes=atob(normalized);
  return Uint8Array.from(bytes,c=>c.charCodeAt(0));
@@ -100,23 +100,16 @@ Deno.serve(async(req:Request)=>{
    return output(503,'No se pudo aplicar el evento');
   }
  }
- const {data:rows,error:sumError}=await db.from('activation_email_items')
-  .select('delivered_at,opened_at,clicked_at,bounced_at,complained_at,suppressed_at,failed_at,delayed_at')
-  .eq('activation_id',item.activation_id);
- if(sumError){
+ const {data:totals,error:sumError}=await db.rpc('activation_delivery_totals',{
+  p_activation:item.activation_id,p_org:item.organization_id
+ });
+ if(sumError||!totals){
   await db.from('activation_email_events').delete().eq('event_id',id);
   return output(503,'No se pudo consolidar');
  }
- const sum=(key:string)=>(rows||[]).filter((r:any)=>!!r[key]).length;
+ const {by_state:_,...metrics}=totals;
  const {error:totalError}=await db.from('activation_sends').update({
-  delivered_count:sum('delivered_at'),
-  opened_count:sum('opened_at'),
-  clicked_count:sum('clicked_at'),
-  bounced_count:sum('bounced_at'),
-  complained_count:sum('complained_at'),
-  suppressed_count:sum('suppressed_at'),
-  failed_delivery_count:sum('failed_at'),
-  delayed_count:sum('delayed_at'),
+  ...metrics,
   event_updated_at:new Date().toISOString()
  }).eq('id',item.activation_id).eq('organization_id',item.organization_id);
  if(totalError){

@@ -71,6 +71,22 @@ ctx.cacLoadHistory=async()=>{};
  assert.equal(confirms,2);
  assert.equal(step.status,'sent');
  assert.match(nodes['cac-notice'].textContent,/aceptada por Resend/i);
+ // Una sola confirmación permite completar la audiencia en varias solicitudes del mismo envío.
+ step.status='draft';step.requestKey='';step.logId='';form.values.manualEmail='';
+ x.audiences=[{id:'a',name:'Equipo'}];
+ x.audiencePeople=Array.from({length:257},(_,i)=>({name:'Persona '+i,id:'p'+i,audienceId:'a',email:'p'+i+'@example.invalid'}));
+ form.querySelectorAll=s=>s.includes('audience_ids')?[{value:'a'}]:[];
+ const parts=[];
+ ctx.sb.functions.invoke=async(name,{body})=>{
+  if(body.mode==='status')return {data:{ok:true,configured:true}};
+  if(body.mode==='preview')return {data:{ok:true,recipient_count:257,audiences:['Equipo']}};
+  parts.push(body);
+  return {data:body.offset<200?{status:'processing',next_offset:body.offset+100}:{status:'sent',accepted_count:257,log_id:'log-2'}};
+ };
+ await ctx.cacActivateStep();
+ assert.equal(confirms,3);assert.equal(step.status,'sent');assert.equal(step.acceptedCount,257);
+ assert.deepEqual(parts.map(p=>p.offset),[0,100,200]);
+ assert.ok(parts.every(p=>p.request_key===step.requestKey&&p.expected_count===257&&p.consent_attested));
  // El editor trae feedback junto al botón, con los datos de conexión en el lugar de decisión.
  const editor=ctx.cacStepEditor(x,{action,index:0},{...step,status:'draft'});
  assert.match(editor,/id="cac-action-feedback"/);
