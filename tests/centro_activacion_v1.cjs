@@ -20,8 +20,9 @@ const ctx={console,Date,Number,crypto:{randomUUID:()=>String(calls.save+1).padSt
  document:{getElementById:()=>null},
  sb:{functions:{invoke:()=>{calls.network++;throw Error('No deberia enviar')}}}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/core/personas-audiencias.js','utf8')+'\n'+code,ctx);
-vm.runInContext(read('src/modules/implementacion/estudio-contenidos.js'),ctx);
 const home=ctx.renderCentroActivacion(x);
+assert.match(home,/Comunicaciones y reconocimientos[\s\S]*Aprendizaje/);
+assert.doesNotMatch(home,/class="cs-launch-card cs-routes/);
 assert.equal((home.match(/class="cs-launch-card /g)||[]).length,2);
 assert.doesNotMatch(home,/cac-launch-choose|cac-technical|cac-direct-list|cs-studio|<select/);
 ctx.cacEnterMessages();

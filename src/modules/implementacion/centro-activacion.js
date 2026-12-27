@@ -765,6 +765,20 @@ function cacFoldToggle(el){
  root?.querySelectorAll?.(':scope > details.cac-simple-fold, :scope > details.cac-extra-tools, :scope > details.cac-technical')
   ?.forEach(d=>{if(d!==el)d.open=false});
 }
+function cacLaunchActions(){
+
+ return `<div class="cs-launch-grid">
+  <button type="button" class="cs-launch-card cs-comm" onclick="cacEnterMessages()">
+   <span class="cs-launch-icon" aria-hidden="true">✉</span><span class="cs-launch-main"><strong>Comunicaciones y reconocimientos</strong>
+   <small>Crear mensajes o reconocer avances</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
+  </button>
+  <button type="button" class="cs-launch-card cs-learning" onclick="csSwitch(true)">
+   <span class="cs-launch-icon" aria-hidden="true">▤</span><span class="cs-launch-main"><strong>Aprendizaje</strong>
+   <small>Estudio de contenidos y rutas</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
+  </button>
+
+ </div>`;
+}
 function renderCentroActivacion(x){
  const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,'','RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
  if(typeof csActive!=='undefined'&&csActive&&typeof csStudio==='function'){
@@ -772,7 +786,7 @@ function renderCentroActivacion(x){
   return '<div class="cac-home cac-home-streamlined">'+title+csNavHTML()+csStudio(x)+'</div>';
  }
  if(!cacMessagesOpen&&!cacEditorOpen){
-  return '<div class="cac-home cac-home-streamlined">'+title+csLaunchActions()+'</div>';
+  return '<div class="cac-home cac-home-streamlined">'+title+cacLaunchActions()+'</div>';
  }
  const rows=cacActions(x),row=cacAction(x),
   sequence=row?cacSequenceSteps(row.action):[],direct=row?cacDirectSteps(row.action):[],step=cacStep(row);
