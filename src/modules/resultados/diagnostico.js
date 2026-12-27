@@ -1,31 +1,60 @@
 // HACERLO V2.1 — Diagnóstico independiente, persistido en app_state de cada iniciativa.
 // Nombres originales conservados; preguntas orientativas en lenguaje claro y temporalmente neutro.
 // Redacción temporalmente neutra: sirve para iniciativas pasadas, presentes o futuras.
+const DIAG_TONES={Capacidad:'#79c9f3',Motivación:'#b7a2f4',Entorno:'#64dec4'};
+const DIAG_GLYPHS={
+ brain:'M12 6a4 4 0 0 0-8 1 5 5 0 0 0-1 8 5 5 0 0 0 9 3V6a4 4 0 0 1 8 1 5 5 0 0 1 1 8 5 5 0 0 1-9 3M4 7q4 0 4 4m12-4q-4 0-4 4M6 16q1-3 6-3m4 1q3 0 3 3',
+ peers:'M9 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1 19a5 5 0 0 1 10 0m2 0a5 5 0 0 1 10 0M9 8h6',
+ balance:'M12 3v18m-5 0h10M3 6h18M5 6l-4 9h8L5 6Zm14 0-4 9h8L19 6ZM1 15q4 5 8 0m6 0q4 5 8 0',
+ focus:'M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+ insight:'M9 17c0-3-4-4-4-8a7 7 0 0 1 14 0c0 4-4 5-4 8Zm1 4h4M12 17v-6L9 8m3 3 3-3',
+ calm:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM6 10q2 2 4 0m4 0q2 2 4 0M8 15q4 4 8 0',
+ memory:'M4 3h13a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V3Zm0 16q0-2 2-2h13M9 3v9l3-2 3 2V3',
+ energy:'M14 2 4 14h7l-1 8 10-12h-7Z',
+ identity:'M2 5h20v14H2ZM10 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM5 16q3-5 6 0m3-6h5m-5 4h4',
+ belief:'M22 10c0 5-4 8-10 8H9l-5 4 1-6a8 8 0 0 1-3-6c0-5 4-8 10-8s10 3 10 8ZM8 10l3 3 5-6',
+ emotion:'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',
+ goal:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 0v4h4',
+ confidence:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+ habit:'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6',
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 7l-3 7-7 3 3-7Z',
+ reflex:'M2 12h5l3-9 4 18 3-9h5',
+ rules:'M8 5H4v16h16V5h-4M8 3h8v4H8Zm0 9 1 1 2-2m3 1h3m-9 5 1 1 2-2m3 1h3',
+ opportunity:'M3 21h18M5 21V3h13v18M5 3l9 3v15m-3-8h.1',
+ calendar:'M3 5h18v16H3ZM3 10h18M8 3v4m8-4v4m-9 8 2 2 4-4',
+ alert:'M4 17q2-3 2-8a6 6 0 0 1 12 0q0 5 2 8ZM10 20q2 3 4 0M12 2v1',
+ example:'M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2a6 6 0 0 1 12 0v2m1-10 2 2 5-6',
+ findings:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M6 12l3-3 2 2 3-4',
+ dashboard:'M3 3v18h18M8 17v-5m5 5V6m5 11V9'
+};
+function diagGlyph(key){
+ return `<svg class="diag-glyph" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${DIAG_GLYPHS[key]}"/></svg>`;
+}
 const DIAG_FACTORS={
  'Capacidad':[
- ['🧠','Habilidades cognitivas','¿Se cuenta con los conocimientos y la capacidad para aplicarlos en la práctica?'],
- ['🤝','Habilidades interpersonales','¿Se cuenta con las habilidades para relacionarse, colaborar y trabajar con otras personas?'],
- ['⚖️','Evaluación y toma de decisión','¿Se pueden evaluar opciones y tomar decisiones acordes con lo que se busca lograr?'],
- ['🎯','Capacidad de atención','¿Se logra mantener la atención en las actividades y prioridades importantes?'],
- ['💡','Conciencia','¿Se comprende el sentido, alcance e implicaciones del cambio o comportamiento?'],
- ['🎭','Habilidad psicológica','¿Se pueden manejar las emociones y dificultades asociadas al comportamiento sin afectar el desempeño?'],
- ['🧩','Memoria','¿Se recuerda y pone en práctica lo necesario para realizar el comportamiento?'],
- ['⚡','Energía','¿Se cuenta con la energía física y mental necesaria para realizar y sostener el comportamiento?']],
+ ['brain','Habilidades cognitivas','¿Se cuenta con los conocimientos y la capacidad para aplicarlos en la práctica?'],
+ ['peers','Habilidades interpersonales','¿Se cuenta con las habilidades para relacionarse, colaborar y trabajar con otras personas?'],
+ ['balance','Evaluación y toma de decisión','¿Se pueden evaluar opciones y tomar decisiones acordes con lo que se busca lograr?'],
+ ['focus','Capacidad de atención','¿Se logra mantener la atención en las actividades y prioridades importantes?'],
+ ['insight','Conciencia','¿Se comprende el sentido, alcance e implicaciones del cambio o comportamiento?'],
+ ['calm','Habilidad psicológica','¿Se pueden manejar las emociones y dificultades asociadas al comportamiento sin afectar el desempeño?'],
+ ['memory','Memoria','¿Se recuerda y pone en práctica lo necesario para realizar el comportamiento?'],
+ ['energy','Energía','¿Se cuenta con la energía física y mental necesaria para realizar y sostener el comportamiento?']],
  'Motivación':[
- ['🪪','Identidad','¿El comportamiento esperado es coherente con la forma en que las personas se ven a sí mismas y con su rol?'],
- ['💡','Creencias','¿Se cree que realizar el comportamiento puede generar resultados positivos y útiles?'],
- ['💚','Emociones','¿Las emociones relacionadas con el comportamiento ayudan o dificultan su realización?'],
- ['🎯','Meta','¿Está claro qué se busca lograr y se considera una prioridad?'],
- ['🌟','Capacidad percibida','¿Las personas confían en su capacidad para realizar el comportamiento?'],
- ['🔁','Hábito','¿El comportamiento forma parte de las prácticas habituales del día a día?'],
- ['🧭','Responsabilidad','¿Está claro quién tiene la responsabilidad de realizar y sostener el comportamiento?'],
- ['⚙️','Respuesta automática','¿Las reacciones que surgen de manera automática favorecen el comportamiento esperado?']],
+ ['identity','Identidad','¿El comportamiento esperado es coherente con la forma en que las personas se ven a sí mismas y con su rol?'],
+ ['belief','Creencias','¿Se cree que realizar el comportamiento puede generar resultados positivos y útiles?'],
+ ['emotion','Emociones','¿Las emociones relacionadas con el comportamiento ayudan o dificultan su realización?'],
+ ['goal','Meta','¿Está claro qué se busca lograr y se considera una prioridad?'],
+ ['confidence','Capacidad percibida','¿Las personas confían en su capacidad para realizar el comportamiento?'],
+ ['habit','Hábito','¿El comportamiento forma parte de las prácticas habituales del día a día?'],
+ ['compass','Responsabilidad','¿Está claro quién tiene la responsabilidad de realizar y sostener el comportamiento?'],
+ ['reflex','Respuesta automática','¿Las reacciones que surgen de manera automática favorecen el comportamiento esperado?']],
  'Entorno':[
- ['📋','Normas sociales y culturales','¿Las normas y costumbres compartidas favorecen el comportamiento esperado?'],
- ['⚙️','Oportunidades en el entorno','¿El entorno ofrece condiciones que facilitan realizar el comportamiento?'],
- ['🗓️','Recursos y tiempo','¿Se dispone del tiempo y los recursos necesarios para realizar el comportamiento?'],
- ['💬','Avisos en el entorno','¿Existen señales o recordatorios que ayudan a realizar el comportamiento?'],
- ['🌟','Modelos a seguir','¿Existen personas que sirven de ejemplo para realizar el comportamiento esperado?']]
+ ['rules','Normas sociales y culturales','¿Las normas y costumbres compartidas favorecen el comportamiento esperado?'],
+ ['opportunity','Oportunidades en el entorno','¿El entorno ofrece condiciones que facilitan realizar el comportamiento?'],
+ ['calendar','Recursos y tiempo','¿Se dispone del tiempo y los recursos necesarios para realizar el comportamiento?'],
+ ['alert','Avisos en el entorno','¿Existen señales o recordatorios que ayudan a realizar el comportamiento?'],
+ ['example','Modelos a seguir','¿Existen personas que sirven de ejemplo para realizar el comportamiento esperado?']]
 };
 // Compatibilidad con los factores guardados en versiones anteriores.
 const DIAG_FACTOR_RENAMES={
@@ -212,7 +241,7 @@ function diagSaveFinding(e){e.preventDefault();let x=current();diagInit(x);let f
 function diagSaveHypothesis(e){e.preventDefault();let x=current();diagInit(x);let t=new FormData(e.target).get('text').trim();if(!t)return;x.diagnosisHypotheses.push({id:diagId(),text:t,createdAt:new Date().toISOString()});save();render()}
 function diagEsc(v){return safe(v||'')}
 function diagTabButton(key,label,active=diagTab){return `<button type="button" class="secondary ${active===key?'active':''}" ${active===key?'aria-current="page"':''} onclick="diagSwitch('${key}')">${label}</button>`}
-function diagModuleMenu(active=diagTab){return `<section class="panel diag-module-menu"><nav class="diag-tabs hcx-section-tabs" aria-label="Componentes de Diagnóstico"><button type="button" class="secondary ${active==='encuestas'?'active':''}" ${active==='encuestas'?'aria-current="page"':''} onclick="go('Encuestas y experiencias')">📋 Encuestas y experiencias</button>${diagTabButton('conductual','🧠 Diagnóstico conductual',active)}${diagTabButton('hallazgos','🔎 Hallazgos y micronarrativas',active)}${diagTabButton('visual','📊 Tablero integrado',active)}</nav></section>`}
+function diagModuleMenu(active=diagTab){return `<section class="panel diag-module-menu"><nav class="diag-tabs hcx-section-tabs" aria-label="Componentes de Diagnóstico"><button type="button" class="secondary ${active==='encuestas'?'active':''}" ${active==='encuestas'?'aria-current="page"':''} onclick="go('Encuestas y experiencias')">${diagGlyph('rules')} Encuestas y experiencias</button>${diagTabButton('conductual',diagGlyph('brain')+' Diagnóstico conductual',active)}${diagTabButton('hallazgos',diagGlyph('findings')+' Hallazgos y micronarrativas',active)}${diagTabButton('visual',diagGlyph('dashboard')+' Tablero integrado',active)}</nav></section>`}
 function diagBehaviorOptions(x,selected=[]){return x.behaviors.length?`<div class="diag-linklist"><label><input type="checkbox" name="behavior" value="__transversal__" onchange="behaviorScopeToggle(this)" ${selected.includes("__transversal__")?"checked":""}>Transversal</label>${x.behaviors.map((b,i)=>`<label><input type="checkbox" name="behavior" onchange="behaviorScopeToggle(this)" value="${i}" ${selected.includes(String(i))?'checked':''}>${diagEsc(b.name)}</label>`).join('')}</div>`:'<p class="diag-hint">Los comportamientos se recuperan de Diseño cuando estén disponibles.</p>'}
 function diagFactorOptions(x,selected=[]){let list=Object.entries(x.behaviorDiagnosis).filter(([k,v])=>v);return list.length?`<div class="diag-linklist">${list.map(([k,v])=>`<label><input type="checkbox" name="factorLink" value="${diagEsc(k)}" ${selected.includes(k)?'checked':''}>${diagEsc(v.factor)}</label>`).join('')}</div>`:'<p class="diag-hint">Puedes registrar hallazgos sin seleccionar factores conductuales.</p>'}
 function diagConductual(x){
@@ -224,7 +253,7 @@ function diagConductual(x){
  const options=['Por explorar','Barrera','Facilitador','Ambivalente'];
  const groups=dimensions.map(d=>{
   const factors=active.filter(([k,v])=>v.dimension===d);
-  const color=d==='Capacidad'?'#57a7ed':d==='Motivación'?'#53d6a9':'#edb15e';
+  const color=DIAG_TONES[d];
   return `<div class="diag-matrix-column" style="--diag-column-accent:${color}">
    <div class="diag-matrix-heading"><span class="diag-matrix-heading-title">${diagEsc(d)}</span><span class="diag-matrix-count">${factors.length}</span></div>
    <div class="diag-matrix-factors">${factors.length?factors.map(([k,v])=>`<div class="diag-matrix-factor" data-role="${diagEsc(v.role||'Por explorar')}">
@@ -233,7 +262,7 @@ function diagConductual(x){
      </div>`).join(''):'<p class="diag-matrix-empty">Aún no hay factores seleccionados.</p>'}</div>
   </div>`;
  }).join('');
- return `<section class="panel diag-step-panel"><div class="diag-step-label">01 · ¿QUÉ INFLUYE?</div><h2>Factores conductuales</h2><p class="muted">Selecciona los factores relevantes y clasifica cómo podrían influir.</p><details class="diag-factor-catalog" ${(diagFactorCatalogExpanded===null?true:diagFactorCatalogExpanded)?'open':''}><summary onclick="diagFactorCatalogExpanded=!this.parentElement.open">${active.length?'Modificar selección de factores':'Elegir factores conductuales'}</summary><div class="diag-factor-catalog-body"><div class="diag-tabs">${Object.keys(DIAG_FACTORS).map(d=>`<button class="secondary ${diagDim===d?'active':''}" onclick="diagSetDim('${d}')">${d}</button>`).join('')}</div><div class="diag-cards">${items.map(([icon,n,desc])=>{let v=x.behaviorDiagnosis[diagFactorKey(diagDim,n)];return `<button type="button" class="diag-card ${v?'selected':''}" style="--diag-accent:${diagDim==='Capacidad'?'#4a9ded':diagDim==='Motivación'?'#29c696':'#f3a336'}" onclick="diagToggle('${diagDim}','${n}')"><span class="diag-icon">${icon}</span><b>${diagEsc(n)} ${v?'✓':''}</b><small>${diagEsc(desc)}</small></button>`}).join('')}</div></div></details></section>
+ return `<section class="panel diag-step-panel"><div class="diag-step-label">01 · ¿QUÉ INFLUYE?</div><h2>Factores conductuales</h2><p class="muted">Selecciona los factores relevantes y clasifica cómo podrían influir.</p><details class="diag-factor-catalog" ${(diagFactorCatalogExpanded===null?true:diagFactorCatalogExpanded)?'open':''}><summary onclick="diagFactorCatalogExpanded=!this.parentElement.open">${active.length?'Modificar selección de factores':'Elegir factores conductuales'}</summary><div class="diag-factor-catalog-body"><div class="diag-tabs">${Object.keys(DIAG_FACTORS).map(d=>`<button class="secondary ${diagDim===d?'active':''}" style="--diag-accent:${DIAG_TONES[d]}" aria-pressed="${diagDim===d}" onclick="diagSetDim('${d}')">${d}</button>`).join('')}</div><div class="diag-cards">${items.map(([icon,n,desc])=>{let v=x.behaviorDiagnosis[diagFactorKey(diagDim,n)];return `<button type="button" aria-pressed="${!!v}" class="diag-card ${v?'selected':''}" style="--diag-accent:${DIAG_TONES[diagDim]}" onclick="diagToggle('${diagDim}','${n}')"><span class="diag-icon">${diagGlyph(icon)}</span><b>${diagEsc(n)} ${v?'✓':''}</b><small>${diagEsc(desc)}</small></button>`}).join('')}</div></div></details></section>
  <section class="panel diag-matrix-panel"><details class="diag-selected-factor-details" ${diagSelectedFactorsExpanded?'open':''}><summary onclick="diagSelectedFactorsExpanded=!this.parentElement.open"><div class="diag-matrix-overview"><div><h2>Factores seleccionados <span class="diag-matrix-total">(${active.length})</span></h2><p class="muted">Clasifica cada factor según la evidencia disponible.</p></div>${active.length?`<span class="diag-matrix-progress" title="Factores interpretados, no validez del diagnóstico">${valued} de ${active.length} interpretados</span>`:''}</div><span class="diag-selected-factor-chevron" aria-hidden="true"></span></summary><div class="diag-selected-factor-content">
  ${active.length?`<div class="diag-matrix-columns">${groups}</div>`:'<div class="empty">Selecciona uno o varios factores en la sección superior para interpretarlos.</div>'}</div></details></section>
  ${diagCausesPanel(x)}`;

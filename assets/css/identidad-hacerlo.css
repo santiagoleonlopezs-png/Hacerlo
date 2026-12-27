@@ -249,3 +249,14 @@ body>main .hcx-session-bar .hcx-logout:hover{background:var(--hp-raised);color:v
  #app .stage-overview .results-home-hero{flex-direction:column;align-items:stretch;gap:14px}
  #app .stage-overview .results-home-progress{min-width:0;width:100%}
 }
+
+/* Diagnóstico · iconos y dimensiones conductuales */
+#app .diag-module-menu .diag-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#app .diag-glyph{display:block;flex:none;width:18px;height:18px}
+#app .diag-module-menu button:not(.active) .diag-glyph{color:var(--hp-results)}
+#app .diag-card .diag-glyph{width:25px;height:25px;color:var(--diag-accent)}
+#app .diag-factor-catalog .diag-tabs button.active{color:var(--diag-accent);border-color:var(--diag-accent);background:color-mix(in srgb,var(--diag-accent) 12%,var(--hp-base))}
+#app .diag-card:hover{border-color:var(--diag-accent)}
+#app .diag-card.selected{outline:1px solid var(--diag-accent);box-shadow:0 0 12px color-mix(in srgb,var(--diag-accent) 17%,transparent)}
+#app .diag-card.selected .diag-glyph{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--diag-accent) 40%,transparent))}
+#app .diag-card:focus-visible{outline:2px solid currentColor;outline-offset:3px}

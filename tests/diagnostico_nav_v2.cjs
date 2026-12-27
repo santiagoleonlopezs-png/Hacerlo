@@ -40,3 +40,19 @@ assert.doesNotMatch(html,/onclick="exportData\(\)"|onchange="importData\(event\)
 assert.match(html,/id="cloud-status" class="hcx-visually-hidden"/);
 assert.match(html,/<aside><div class="logo">✣ HACERLO<\/div><div class="tag">Fábrica del Comportamiento/);
 console.log('Diagnostico: menus internos, encuestas, resultados y cabecera correctos.');
+
+c.diagCausesPanel=()=>"";
+assert.equal((tabs.match(/class="diag-glyph"/g)||[]).length,4);
+assert.doesNotMatch(tabs,/\p{Extended_Pictographic}/u);
+for(const [dimension,total,color] of [['Capacidad',8,'#79c9f3'],['Motivación',8,'#b7a2f4'],['Entorno',5,'#64dec4']]){
+ c.diagSetDim(dimension);
+ const catalog=c.diagConductual(x);
+ assert.equal((catalog.match(/class="diag-glyph"/g)||[]).length,total);
+ assert.doesNotMatch(catalog,/d="undefined"|\p{Extended_Pictographic}/u);
+ assert.ok(catalog.includes('--diag-accent:'+color));
+ const name=vm.runInContext('DIAG_FACTORS[diagDim][0][1]',c);
+ c.diagToggle(dimension,name);
+ assert.match(c.diagConductual(x),/aria-pressed="true" class="diag-card selected"/);
+ c.diagToggle(dimension,name);
+ assert.doesNotMatch(c.diagConductual(x),/class="diag-card selected"/);
+}
