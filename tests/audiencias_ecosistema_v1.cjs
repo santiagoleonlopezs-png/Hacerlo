@@ -105,6 +105,50 @@ assert.doesNotMatch(styles,/\.ae-front-guide|\.ae-squad-heading\{[^}]*border-bot
 assert.match(html,/Sin registro individual/);
 assert.doesNotMatch(html,/class="ah-audience-card"/,'Eliminar las tarjetas del inicio');
 assert.doesNotMatch(html,/id="ah-aud-setup"/,'No desplegar el formulario en el mapa');
+ // Radar: ningún círculo ficticio, grupos reales incluidos los vacíos,
+ // conteo único con grupos superpuestos y adopción intacta en la descripción.
+ assert.doesNotMatch(html,/class="ae-cell-chip(?: |")/,'Sin grupos, no hay círculos');
+ const fixture={
+  id:'radar-grupos',name:'Radar',audiences:[{id:'a',name:'Impactados'},{id:'b',name:'Sin agrupación'},{id:'c',name:'Población declarada',population:10}],
+  behaviors:[],
+  audiencePeople:Array.from({length:157},(_,i)=>({id:'p'+i,audienceId:'a',adoptionHistory:i<29?[{scope:'general',stage:'understands',observedOn:'2026-04-03'}]:[]}))
+   .concat([{id:'b1',audienceId:'b'},{id:'orphan1'},{id:'orphan2'}]),
+  audienceGroupsV1:[{id:'g1',name:'Principal',audienceId:'a',personIds:Array.from({length:80},(_,i)=>'p'+i)},
+   ...Array.from({length:7},(_,i)=>({id:'g'+(i+2),name:'Grupo '+(i+2),audienceId:'a',personIds:i===6?[]:['p0','p1','p'+(i+2)]})),
+   {id:'cross',name:'Transversal',personIds:['p0','p1','orphan1']}]
+ };
+ const currentBefore=ctx.current,renderBefore=ctx.render;
+ ctx.current=()=>fixture;ctx.render=()=>{html=ctx.audienceManagementPage(fixture);};ctx.render();
+ assert.match(html,/Sin audiencia · 2 personas · 1 sin grupo/);
+ assert.doesNotMatch(html,/data-cell="(?:ungrouped|unregistered)"/);
+ const model=ctx.audEcoCellModel(fixture),layout=ctx.audEcoLayout(ctx.audEcoModel(fixture));
+ const section=id=>model.sections.find(s=>s.id===id);
+ const nodeFor=id=>layout.nodes.find(n=>n.id===id);
+ const orbitA=ctx.audEcoOrbitLayout(nodeFor('a'),section('a').cells);
+ assert.equal(orbitA.cells.length,9);assert.equal(orbitA.positions.length,9);
+ assert.equal(ctx.audEcoOrbitLayout(nodeFor('b'),section('b').cells).cells.length,0);
+ assert.equal(ctx.audEcoOrbitLayout(nodeFor('c'),section('c').cells).cells.length,0);
+ assert.match(html,/Grupo 8/,'Los grupos reales vacíos siguen visibles');
+ const fields={},tip={hidden:true,style:{},querySelector:k=>fields[k]??={},getBoundingClientRect:()=>({width:230,height:160})};
+ const node={dataset:{audienceId:'a'},closest:()=>({querySelector:()=>tip,getBoundingClientRect:()=>({left:0,top:0,width:600,height:400})}),getBoundingClientRect:()=>({left:100,top:80,right:190,bottom:150,width:90,height:70})};
+ ctx.audEcoPreview(node);
+ assert.equal(fields['[data-ae-adoption]'].textContent,'29 de 157 personas con evidencia de adopción');
+ assert.match(fields['[data-ae-stages]'].textContent,/Reconoce y comprende: 29/);
+ assert.match(fields['[data-ae-stages]'].textContent,/Sin evidencia suficiente: 128/);
+ assert.equal(fields['[data-ae-groups]'].textContent,'Distribución en grupos\n9 grupos asociados\n80 personas con grupo · 77 sin grupo');
+ assert.equal(fields['[data-ae-groups]'].hidden,false);
+ ctx.audEcoPreview({...node,dataset:{audienceId:'b'}});
+ assert.equal(fields['[data-ae-groups]'].textContent,'Distribución en grupos\nSin grupos asociados');
+ ctx.audEcoPreview({...node,dataset:{audienceId:'c'}});
+ assert.match(fields['[data-ae-stages]'].textContent,/Sin registro individual: 10/);
+ assert.equal(fields['[data-ae-groups]'].textContent,'Distribución en grupos\nSin grupos asociados');
+ ctx.audEcoCellPreview({...node,dataset:{section:'a',cell:'group:g1'}});
+ assert.equal(fields['[data-ae-groups]'].hidden,true,'La ficha de un grupo no muestra la distribución de toda la audiencia');
+ assert.equal(fields['[data-ae-name]'].textContent,'Principal');
+ ctx.audEcoSelect('a');assert.match(html,/80 personas con grupo · 77 sin grupo/);
+ ctx.audEcoCell({dataset:{section:'a',cell:'ungrouped'}});assert.doesNotMatch(html,/ae-cell-detail/);
+ ctx.current=currentBefore;ctx.render=renderBefore;ctx.render();
+ console.log('Radar: 157 personas, 9 grupos reales, 80 con grupo, 77 sin grupo y adopción preservada.');
 ctx.audEcoScope('__authority__');ctx.audEcoSelect('a');
 assert.match(html,/Incidencia de personas/);assert.match(html,/ae-person-direct/);assert.match(html,/ae-person-unknownAuthority/);
 assert.match(html,/Distribución de incidencia/);assert.match(html,/Mayor incidencia al frente/);

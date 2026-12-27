@@ -183,6 +183,8 @@
 .ae-tooltip[hidden]{display:none}
 .ae-tooltip strong{font-weight:600;font-size:13px;line-height:1.4}
 .ae-tooltip span{font-size:11px;color:#b4d5e1;line-height:1.45}
+.ae-tooltip [data-ae-groups]{border-top:1px solid #54818c66;padding-top:6px;margin-top:3px;white-space:pre-line}
+.ae-tooltip [data-ae-groups][hidden]{display:none}
 .ae-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 15px;margin:4px auto 10px;max-width:650px}
 .ae-legend span{display:inline-flex;align-items:center;gap:6px;color:#b2cbd6;font-size:11px;line-height:1.4}
 .ae-legend svg{width:10px;height:17px;flex:none;display:block;overflow:visible}.ae-detail-stages i{width:8px;height:8px;border-radius:50%;flex:none}
