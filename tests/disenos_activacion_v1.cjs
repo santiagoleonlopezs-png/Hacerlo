@@ -22,7 +22,7 @@ assert.equal(r.biases.join(','),'framing,reciprocity,goal_gradient');assert.equa
 assert.equal(context.ddBiasIds({bias:'framing'}).join(','),'framing','El diseño anterior conserva su sesgo');
 assert.throws(()=>context.ddMakeRecord(x,'communication',{...comm,biases:['none','framing']}),/mecanismos/);
 const formHtml=context.ddFormUI(x,'communication');assert.match(formHtml,/Sesgo de anclaje/);
-assert.ok(formHtml.indexOf('Sugerir mensajes con IA')<formHtml.indexOf('Mensaje clave final'));
+assert.match(formHtml,/Proponer mensaje estratégico con IA[\s\S]*Mensaje estratégico<textarea/);
 assert.doesNotMatch(formHtml,/name="behaviorId"[^>]*disabled/);
 assert.match(formHtml,/name="biases"/);
 
