@@ -329,6 +329,9 @@ function medSetGlobalIndicator(select){
 }
 function renderMeasurementPage(x,embedded=false){
  if(!x)return medEmpty('Selecciona una iniciativa para consultar sus resultados.');
+ if(!embedded&&typeof medBoard!=='undefined'){
+  return medBoard.renderBoard(x)+hcxFold('Comparador, fuentes y seguimiento independiente','',renderMeasurementPage(x,true));
+ }
  const identity=String(x._cloudId||x.id);if(medView.key!==identity)medView={key:identity,behavior:'all',audience:'',open:'',tab:'results'};
  const behaviors=medArray(x.behaviors),surveys=medArray(x.surveys),indicators=medArray(x.indicators),actions=medArray(x.actions),s=x.systemV23||{};
  if(medView.audience&&!medArray(x.audiences).some(a=>String(a.id)===medView.audience))medView.audience='';
