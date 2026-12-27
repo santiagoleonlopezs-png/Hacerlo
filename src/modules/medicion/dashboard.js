@@ -230,7 +230,7 @@ const medBoard=(()=>{
   const {x,f}=s;
   function multi(k,label,options){
    const ids=f[k],names=options.filter(([v])=>ids.includes(v)).map(o=>o[1]);
-   return '<details><summary>'+label+'<b>'+safe(names.join(', ')||'Todos')+'</b></summary><div>'+options.map(([v,n])=>'<label><input type="checkbox" data-key="'+k+'" value="'+safe(v)+'" '+(ids.includes(v)?'checked':'')+'>'+safe(n)+'</label>').join('')+(options.length?'':'Sin opciones')+'</div></details>';
+   return '<details><summary><span>'+label+'</span><b>'+safe(names.join(', ')||'Todos')+'</b></summary><div>'+options.map(([v,n])=>'<label><input type="checkbox" data-key="'+k+'" value="'+safe(v)+'" '+(ids.includes(v)?'checked':'')+'>'+safe(n)+'</label>').join('')+(options.length?'':'Sin opciones')+'</div></details>';
   }
   const option=r=>[id(r),r.name];
   return multi('aud','Audiencia',list(x.audiences).map(option))+multi('beh','Comportamiento',list(x.behaviors).map((b,i)=>[medKey(b,i),b.name]))+multi('group','Grupo',groups(x,f).map(option))+
@@ -250,7 +250,7 @@ const medBoard=(()=>{
   return series.length?'<div class="mb-grid">'+series.map(r=>'<figure><figcaption>'+safe(r.label)+' · Evolución</figcaption>'+r.detail.match(/<svg[\s\S]*?<\/svg>/)[0]+'</figure>').join('')+'</div>':'';
  }
  function card(r){
-  return '<details class="mb-card"><summary><span>'+safe(r.label)+'</span><strong>'+safe(r.value??'Sin datos asociados')+'</strong>'+
+  return '<details class="mb-card'+(r.value==null?' mb-missing':'')+'"><summary><span>'+safe(r.label)+'</span><strong>'+safe(r.value??'Sin datos asociados')+'</strong>'+
    (r.bar==null?'':'<meter min="0" max="100" value="'+r.bar+'"></meter>')+'</summary><div><small>'+safe(r.source)+'</small>'+r.detail+'</div></details>';
  }
  function paint(reset=false){
@@ -262,6 +262,9 @@ const medBoard=(()=>{
    filters.innerHTML=controls(s);
    if(open>=0)filters.querySelectorAll('details')[open].open=true;
   }
+  const chosen=Object.values(s.f).reduce((total,v)=>total+(Array.isArray(v)?v.length:Number(!!v)),0);
+  root.querySelector('.mb-scope').textContent=chosen?chosen+(chosen===1?' selección':' selecciones'):'Toda la iniciativa';
+  root.querySelector('.mb-clear').hidden=!chosen;
   root.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',s.tab===i));
   root.querySelectorAll('header button').forEach(b=>b.disabled=s.busy||!valid(s));
   s.rows=valid(s)?build(s.x,s.f,s.data):[[],[],[]];
@@ -313,11 +316,15 @@ const medBoard=(()=>{
   queueMicrotask(()=>{if(state!==s||current()!==x)return;paint(true);if(!s.loaded&&cloudReady&&x._cloudId){s.loaded=true;void refresh();}});
   return `<section class="med-page panel" id="mb-root">
    <header><h2>Resultados de la iniciativa</h2><button class="secondary" onclick="medBoard.refresh()">Actualizar</button><button class="secondary" onclick="medBoard.insight()">✦ Analizar con IA</button><button class="secondary" onclick="medBoard.download()">Exportar CSV</button></header>
-   <div class="mb-filters" onchange="medBoard.change(event.target)"></div>
-   <button class="secondary" onclick="medBoard.reset()">Limpiar filtros</button>
    <nav class="med-tabs" aria-label="Dimensiones de medición">${tabs.map((t,i)=>'<button onclick="medBoard.select('+i+')">'+t+'</button>').join('')}</nav>
-   <small>Abre cada indicador para consultar su fuente. Los filtros excluyen datos sin vínculo verificable. El momento aplica a registros con ola de medición. El alcance de diseño refleja la configuración actual.</small>
-   <div class="mb-out"></div></section>`;
+   <div class="mb-toolbar">
+    <details class="mb-options"><summary><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 6h5m4 0h7M2 14h9m4 0h3"/><circle cx="9" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg>Filtros <span class="mb-scope">Toda la iniciativa</span></summary>
+     <div class="mb-filters" onchange="medBoard.change(event.target)"></div>
+    </details>
+    <button class="mb-clear" hidden onclick="medBoard.reset()">Limpiar filtros</button>
+   </div>
+   <div class="mb-out"></div>
+   <details class="mb-guide"><summary>Cómo leer los indicadores</summary><small>Abre una tarjeta para consultar su fuente. Cada filtro incluye solo registros vinculados a tu selección. El momento se aplica a datos con una ola de medición. Diseño refleja la configuración actual.</small></details></section>`;
  }
  return {renderBoard,build,refresh,insight,download,change,reset,select};
 })();
