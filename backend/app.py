@@ -40,6 +40,7 @@ class AIRequest(BaseModel):
     network_analysis: Dict[str, Any] = Field(default_factory=dict)
     methodological_rules: List[str] = Field(default_factory=list)
     board: Optional[Dict[str, Any]] = None
+    pulse: Optional[Dict[str, Any]] = None
 
 @app.get('/')
 def root():
@@ -127,6 +128,22 @@ def ai_interpret(
         'methodological_rules': payload.methodological_rules
     }
     encoded = json.dumps(context, ensure_ascii=False, default=str)
+    if payload.pulse is not None:
+        from pulse_ai import request_pulse
+        days = payload.pulse.get('dias')
+        if not isinstance(days, list) or not 1 <= len(days) <= 60 or len(json.dumps(days)) > 18000:
+            raise HTTPException(422, 'Revisa los datos del pulso.')
+        try:
+            return request_pulse({'dias': days}, {
+                'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json',
+                'X-Title': 'HACERLO Pulso'
+            }, post_interpretation_json, interpret_deadline)
+        except HTTPError as exc:
+            raise HTTPException(429 if exc.code == 429 else 502, 'IA no disponible. Intenta más tarde.')
+        except (URLError, TimeoutError):
+            raise HTTPException(504, 'La IA no respondió a tiempo.')
+        except (ValueError, TypeError, KeyError, IndexError):
+            raise HTTPException(502, 'La IA no devolvió una lectura válida.')
     if payload.board is not None:
         try:
             validate_board(payload.board)

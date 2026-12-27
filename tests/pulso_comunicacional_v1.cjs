@@ -65,3 +65,39 @@ assert.match(edge,/Valorar comunicación/);
 assert.match(fs.readFileSync('src/modules/encuestas/responder.js','utf8'),/ee-pulse-faces/);
 assert.match(fs.readFileSync('src/modules/encuestas/encuestas.js','utf8'),/Vincular al Pulso del cambio/);
 console.log('Pulso: acciones únicas, momentos, valoración por versión, filtros, diagnóstico vinculado sin modificación, normalización y permiso del enlace OK.');
+
+// The pulse counts an action once and does not silently turn plans into deliveries.
+Object.assign(ctx,{
+ audAdoptionRecords:(p,id)=>p.adoptionHistory.filter(r=>id==='__general__'?r.scope==='general':r.behaviorId===id),
+ audApplicable:()=>true,audPersonAudienceIds:p=>p.audienceIds,
+ audGroupMembers:(x,g)=>x.audiencePeople.filter(p=>g.personIds.includes(p.id)),
+ audGroupNames:()=>['Equipo'],audGroupScope:()=>['a1']
+});
+const sent={id:'s',kind:'comunicacion',status:'sent',activatedAt:'2025-01-03T01:00:00Z'};
+a.activationSequence=[sent,{...sent,id:'s2'}];a.audienceGroupIds=['g'];
+b.activationSequence=[{...sent,status:'scheduled',scheduledFor:'2025-01-06'}];
+delete a.communicationExecutionV1;delete b.communicationExecutionV1;
+x.audienceGroupsV1=[{id:'g',name:'Grupo',personIds:['private']}];
+x.audiencePeople=[{id:'private',audienceIds:['a1'],adoptionHistory:[
+ {scope:'general',stage:'understands',observedOn:'2025-01-02'},
+ {scope:'general',stage:'performs',observedOn:'2025-01-04'},
+ {scope:'general',stage:'sustains',observedOn:'2025-01-04',recordedAt:'2025-01-05'},
+ {behaviorId:'b1',stage:'tries',observedOn:'2025-01-05'},
+ {scope:'general',stage:'tries',observedOn:'2099-01-05'}
+]}];
+Object.assign(state,{group:'g',mode:'history',audience:'',behavior:'',channel:'',moment:null,detail:'2025-01-02'});
+const timeline=()=>ctx.cpTimeline(x,ctx.cpModel(x,state),state,'2025-01-10');
+assert.equal(ctx.cpExecuted(b,'','2025-01-10'),'');
+assert.equal(timeline().length,2);
+assert.equal(timeline()[0].rows.length,1);
+assert.equal(timeline()[0].adoption.percent,0);
+assert.equal(timeline()[1].adoption.percent,100);
+assert.equal(timeline()[1].adoption.evaluated,1);
+assert.equal(timeline()[1].adoption.sustains,1);
+assert.doesNotMatch(ctx.cpAggregate(timeline()),/private|Lanzamiento/);
+assert.match(ctx.cpRender(x),/Lanzamiento/);
+state.behavior='b1';
+assert.equal(timeline()[1].adoption.tries,1);
+state.audience='a2';
+assert.ok(timeline().every(d=>!d.adoption));
+console.log('Pulso histórico y privacidad OK');

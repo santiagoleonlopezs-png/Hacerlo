@@ -26,3 +26,10 @@
 .cp-link,.cp-diagnostic-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0}.cp-link input{flex:1;min-width:120px;font-size:11px}.cp-link span{font-size:12px}.cp-moment-form{justify-content:flex-start;align-items:flex-end;margin:9px 0}.cp-moment-form label{margin:0!important;min-width:120px;max-width:260px}.cp-moment-form small{font-size:11px;color:var(--hp-muted,#a9c0cb)}.cp-diagnostics summary,.cp-links summary{cursor:pointer;font-size:13px;font-weight:500}.cp-diagnostics form{max-width:620px}.cp-diagnostic-row{justify-content:space-between}.cp-diagnostic-row small,.cp-diagnostic-row strong{display:block;font-size:12px}.cp-diagnostic-row small{color:var(--hp-muted,#a9c0cb)}
 .cp-diagnostic-row>div{flex:1;min-width:130px}.cp-legacy{margin:0!important}.cp-legacy>summary{cursor:pointer;font-size:13px}
 @media(max-width:600px){.cp-filters select{flex-basis:100%}.cp-chart-head{align-items:flex-start}.cp-heading h2{font-size:16px}.cp-viewport{min-height:240px}.cp-tools button{font-size:11px!important}}
+
+.cp-panel button.cp-day{position:absolute;top:28px;height:300px;transform:translateX(-50%);padding:0;min-width:0;border:0;border-radius:6px;box-shadow:none;background:transparent;cursor:pointer}
+.cp-panel button.cp-day:is(:hover,:focus-visible,[aria-pressed=true]){background:#54e9d520;outline:1px solid #54e9d560;transform:translateX(-50%)}
+.cp-reading{border-left:2px solid #42d6c5;padding:4px 14px;margin:14px 0;overflow-wrap:anywhere}
+.cp-reading article{margin-top:10px;border-top:1px solid #91c5d52b;padding-top:10px}
+.cp-reading p{font-size:.9rem;margin:6px 0}
+.cp-panel .cp-tools button[hidden]{display:none}
