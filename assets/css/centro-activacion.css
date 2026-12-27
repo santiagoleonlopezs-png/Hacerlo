@@ -519,3 +519,29 @@
 .ad-chart{max-height:270px;overflow:auto}
 @media(max-width:1000px){.ad-board :is(.ad-cards,.ad-filters){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:660px){.ad-board .ad-pair{grid-template-columns:1fr}.ad-board article{padding:12px}.ad-board .ad-cards{font-size:14px}}
+
+/* Ruta estratégica y bandeja de activación */
+.dd-road .dd-stop:not([hidden]){display:grid;grid-template-columns:34px minmax(0,1fr) 32px;align-items:start;gap:9px;position:relative;padding:9px 0}
+.dd-road .dd-stop[hidden]{display:none}
+.dd-stop:not(:last-of-type):before{content:"";position:absolute;left:16px;top:44px;bottom:-8px;border-left:1px solid #77d5da55}
+.dd-num{display:grid;place-items:center;border-radius:50%;height:34px;border:1px solid #62d5bf80;background:#6ae9ca18;color:#90f8de;cursor:grab;font-size:13px}
+.dd-stop>div>button{display:block;background:transparent!important;color:inherit!important;border:0!important;padding:4px 8px!important;box-shadow:none!important}
+.dd-road .dd-stop .dd-record{min-width:0;margin:0;overflow-wrap:anywhere}
+.dd-stop .dd-macro{display:block;margin:8px 0;font-weight:400;line-height:1.45}
+.ca-tabs,.ca-filters,.dd-road-filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.ca-filters label,.dd-road-filters details,.ca-tabs button{flex:1 1 155px;min-width:0}
+.ca-filters select,.ca-new input:not([type=checkbox]),.ca-tools select{width:100%;margin-top:5px}
+.ca-context,.ca-new,.ca-tools,.dd-road-filters details{border:1px solid #8fc3ce40;border-radius:12px;padding:12px;margin:10px 0}
+.ca-new summary,.ca-context summary,.ca-tools summary,.dd-road-filters summary{cursor:pointer}
+.ca-new form,.ca-context label,.dd-road-filters label{display:flex;gap:9px;margin-top:9px;align-items:center}
+.ca-context .dd-brain label[hidden]{display:none}
+.ca-context .dd-brain{margin-top:12px}
+.ca-new form{align-items:stretch;flex-direction:column}
+.ca-context input[type=checkbox],.ca-new input[type=checkbox],.dd-road-filters input[type=checkbox]{width:auto}
+.cac-launch .cac-direct-list{display:grid;grid-template-columns:1fr;gap:8px}
+.cac-launch .ca-job{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;gap:12px;white-space:normal;overflow-wrap:anywhere}
+.ca-job>span:first-child{min-width:0}
+.ca-job small{display:block;margin-top:5px;line-height:1.4;font-weight:400}
+.ca-job>span:last-child{flex:none;font-size:12px}
+.ca-tools select{margin-bottom:8px}
+@media(max-width:650px){.cac-launch .ca-job{align-items:flex-start;flex-direction:column}.dd-road .dd-stop:not([hidden]){gap:4px}.ca-context{padding:8px}}

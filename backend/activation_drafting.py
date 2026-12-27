@@ -147,3 +147,37 @@ def decode_activation_reply(reply: Any) -> dict:
     if len(message) < 30:
         raise ValueError("La IA entregó una propuesta demasiado corta.")
     return {"subject": subject, "message": message, "cta": cta, "reason": reason}
+
+
+def operational_context(state, index, step_id, kind, catalog):
+    """Usa únicamente campos estratégicos autorizados del paso sincronizado."""
+    action = state["actions"][index]
+    step = next((v for v in action.get("activationSequence") or []
+                 if isinstance(v, dict) and v.get("id") == step_id and v.get("kind") == kind), None)
+    if not step or step.get("status") != "draft":
+        raise ValueError("Actualiza el borrador antes de solicitar una propuesta.")
+    plan = state.get("planPresentation") or {}
+    context = {"narrativa": {k: compact(plan.get(k), 280) for k in ("title", "metaphor", "message")}
+               if isinstance(plan, dict) else {}}
+    groups = step.get("audienceGroupIds", action.get("audienceGroupIds")) or []
+    context["grupos"] = [compact(g.get("name"), 120) for g in state.get("audienceGroupsV1") or []
+                         if isinstance(g, dict) and str(g.get("id")) in groups][:20]
+    if kind != "comunicacion":
+        return context
+    origin = action.get("designOrigin") or {}
+    source = next((v for v in state.get("communicationDesignV1") or []
+                   if isinstance(v, dict) and origin.get("kind") == "communication"
+                   and v.get("id") and str(v["id"]) == str(origin.get("id"))), {})
+    design = action.get("communicationDesign") or {}
+    ids = step.get("biases", source.get("biases", design.get("biases", [])))
+    if not isinstance(ids, list) or any(not isinstance(k, str) or k not in catalog for k in ids):
+        raise ValueError("Revisa los mecanismos conductuales del mensaje.")
+    if source or design or ids:
+        context["estrategia"] = {
+            "tema": compact(source.get("topic") or design.get("topic"), 500),
+            "mensaje_macro": compact(source.get("message") or design.get("message"), 1500),
+            "proposito": compact(source.get("purpose"), 220),
+            "momento": compact(source.get("momentLabel"), 120),
+            "mecanismos": [catalog[k] for k in dict.fromkeys(ids) if k != "none"],
+        }
+    return context

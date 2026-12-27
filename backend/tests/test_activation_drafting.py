@@ -78,3 +78,21 @@ class ActivationDraftingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OperationalDraftTests(unittest.TestCase):
+    def test_context_excludes_private_draft_and_overrides_origin(self):
+        from activation_drafting import operational_context
+        step = dict(id='s', kind='comunicacion', status='draft', body='PRIVADO',
+                    audienceGroupIds=['g'], biases=['new'])
+        state = dict(actions=[dict(activationSequence=[step], designOrigin=dict(kind='communication', id='m'))],
+                     communicationDesignV1=[dict(id='m', message='Idea central', biases=['old'])],
+                     audienceGroupsV1=[dict(id='g', name='Equipo', personIds=['PRIVADO'])])
+        result = operational_context(state, 0, 's', 'comunicacion', {'new':'Nuevo', 'old':'Anterior'})
+        self.assertEqual(result['estrategia']['mecanismos'], ['Nuevo'])
+        self.assertEqual(result['estrategia']['mensaje_macro'], 'Idea central')
+        self.assertEqual(result['grupos'], ['Equipo'])
+        self.assertNotIn('PRIVADO', str(result))
+        self.assertEqual(state['communicationDesignV1'][0]['biases'], ['old'])
+        with self.assertRaises(ValueError):
+            operational_context(state, 0, 'otro', 'comunicacion', {})

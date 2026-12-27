@@ -305,6 +305,7 @@ def ai_interpret(
 
 # Centro de Activación: la IA propone mensajes, nunca crea envíos ni altera datos.
 class ActivationMessageRequest(BaseModel):
+    step_id: str = Field(default="", max_length=150)
     initiative_id: str = Field(min_length=36, max_length=36)
     action_index: int = Field(ge=0, le=5000)
     kind: str = Field(pattern=r'^(comunicacion|reconocimiento)$')
@@ -375,6 +376,13 @@ def ai_activation_message(
             payload.audience_ids,
             {'subject': payload.subject, 'message': payload.message, 'cta': payload.cta},
         )
+        if payload.step_id:
+            from activation_drafting import operational_context
+            from communication_design import BIASES
+            context.update(operational_context(state, payload.action_index, payload.step_id, payload.kind, BIASES))
+            if "estrategia" in context:
+                # Una hipótesis de origen puede enumerar mecanismos que se descartaron.
+                context["intervencion"].pop("hipotesis", None)
     except (ValueError, TypeError, IndexError) as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -402,6 +410,10 @@ def ai_activation_message(
         'AHORRAR TIEMPO: propone un asunto, un mensaje listo para editar y una acción esperada '
         'concreta. Usa primero la intervención, su hipótesis, el comportamiento objetivo y '
         'las barreras, facilitadores y audiencias que de verdad figuren en el contexto. '
+        'Si hay estrategia, conserva la idea del mensaje macro y adapta la redacción al grupo y al momento. '
+        'Respeta la narrativa si existe. Usa solo los mecanismos seleccionados de manera natural, sin nombrarlos. '
+        'Distingue la fecha prevista del plan de cualquier fecha de envío o plazo. '
+        'Escribe en lenguaje cotidiano, cercano y fluido. Evita metáforas técnicas y frases de cajón. '
         'Prioriza una acción observable, sencilla y oportuna; reduce esfuerzo cognitivo. '
         'Aplica persuasión ética sin presión, culpa o manipulación. '
         'Si falta evidencia no inventes cifras, fechas, beneficios, nombres, resultados ni '
@@ -674,7 +686,7 @@ def ai_communication_design(payload: CommunicationDesignRequest, authorization: 
         raise HTTPException(429, 'Alcanzaste el límite piloto de 12 propuestas por hora.')
     recent.append(now)
     prompt = (
-        'Eres un asistente de diseño comunicacional de HACERLO. Propón tres mensajes clave diferentes, '
+        'Eres un asistente de diseño comunicacional de HACERLO. Propón tres mensajes estratégicos diferentes sin asunto, saludo, firma ni instrucciones de envío, '
         'en español cotidiano y en un párrafo breve cada uno. Respeta el comportamiento observable '
         'y el tema, teniendo en cuenta todos los comportamientos seleccionados y sus criterios. Integra los sesgos o mecanismos elegidos de forma coherente como hipótesis de diseño ético; evita forzar combinaciones o acumularlos artificialmente. Respeta el concepto y la narrativa guardados si existen, sin inventar hechos. No los presentes como '
         'diagnóstico psicológico de las personas. Facilita decisiones informadas, sin presión, '

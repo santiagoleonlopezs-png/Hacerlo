@@ -74,7 +74,7 @@ function ddPaintDraft(d){
  const form=document.getElementById('dd-design-form');if(form?.dataset.ddKind!==d.kind)return;
  form.querySelector('[data-dd-ai-status]').textContent=d.status;
  form.querySelector('[data-dd-suggestions]').innerHTML=ddProposalUI(d);
- const button=form.querySelector('[data-dd-generate]');button.disabled=d.busy;button.textContent=d.busy?'Generando…':d.choices.length?(d.kind==='learning'?'Generar otras propuestas':'Generar otra propuesta'):d.kind==='learning'?'✦ Sugerir temas con IA':'✦ Proponer mensaje clave con IA';
+ const button=form.querySelector('[data-dd-generate]');button.disabled=d.busy;button.textContent=d.busy?'Generando…':d.choices.length?(d.kind==='learning'?'Generar otras propuestas':'Generar otra propuesta'):d.kind==='learning'?'✦ Sugerir temas con IA':'✦ Proponer mensaje estratégico con IA';
  form.querySelector('[data-dd-discard]').hidden=false;
 }
 
@@ -235,6 +235,7 @@ function ddOnBias(box){
  if(box.checked){if(box.value==='none')choices.forEach(c=>{if(c!==box)c.checked=false;});else choices.forEach(c=>{if(c.value==='none')c.checked=false;});}
  const ids=choices.filter(c=>c.checked).map(c=>c.value);
  const count=form.querySelector('[data-dd-bias-count]');if(count)count.textContent=ddBrainCount(ids);
+ const summary=form.querySelector('[data-ca-count]');if(summary)summary.textContent=ddBrainCount(ids);
  const chips=form.querySelector('[data-chips]');if(chips)chips.innerHTML=ddBrainChips(ids);
  ddClearSuggestions(form);
 }
@@ -244,16 +245,17 @@ function ddFormUI(x,kind){
  const invalid=existing&&!ddScopeValid(x,r);
  const audiences=ddRows(x.audiences).filter(a=>a.id!=null);
  const aud=ddAudienceTarget(x,r),beh=ddBehavior(x,ddBehaviorIds(r));
- return '<details class="panel dd-editor" id="dd-editor" '+(s.editor||draft?'open':'')+'><summary><span><strong>'+(existing?'Editar diseño':'Nuevo diseño')+'</strong><small>Define el enfoque y luego agrega sus acciones al plan.</small></span><span aria-hidden="true">⌄</span></summary>'+(kind==='learning'&&existing?'<div class="dd-design-linked-actions">'+ddActionUI(x,'learning',existing,records.indexOf(existing))+'</div>':'')+'<form id="dd-design-form" oninput="ddTrackDraft(this)" onchange="ddTrackDraft(this)" data-dd-kind="'+kind+'" onsubmit="ddSave(event,\''+kind+'\')">'+
+ return '<details class="panel dd-editor" id="dd-editor" '+(s.editor||draft?'open':'')+'><summary><span><strong>'+(existing?'Editar mensaje estratégico':'Nuevo mensaje estratégico')+'</strong><small>Define el enfoque y luego agrega sus acciones al plan.</small></span><span aria-hidden="true">⌄</span></summary>'+(kind==='learning'&&existing?'<div class="dd-design-linked-actions">'+ddActionUI(x,'learning',existing,records.indexOf(existing))+'</div>':'')+'<form id="dd-design-form" oninput="ddTrackDraft(this)" onchange="ddTrackDraft(this)" data-dd-kind="'+kind+'" onsubmit="ddSave(event,\''+kind+'\')">'+
  '<div class="dd-fields">'+(locked?'<div><div class="dd-field-title">Audiencias</div><input aria-label="Audiencias vinculadas" value="'+safe(aud?.name||'Audiencia no disponible')+'" disabled>'+ddRecordAudienceIds(x,r).map(id=>'<input type="hidden" name="audienceIds" value="'+safe(id)+'">').join('')+ddGroupIds(r).map(id=>'<input type="hidden" name="audienceGroupIds" value="'+safe(id)+'">').join('')+'</div>':ddAudiencePicker(x,r,kind==='communication'))+ddBehaviorPicker(x,ddRecordAudienceIds(x,r),r)+'</div><p class="dd-note" data-dd-pair-hint>'+safe(ddPairHint(x,ddRecordAudienceIds(x,r),r))+'</p>'+
  (locked?'<p class="dd-note">Los cambios de comportamientos aplican a este diseño y a nuevas acciones. Las acciones existentes conservan sus vínculos.</p>':'')+
  (r.suggested?'<p class="dd-note">Sugerimos las audiencias y los comportamientos del último diseño comunicacional. Puedes cambiarlos.</p>':'')+
  (invalid?'<p class="notice">Revisa las relaciones no disponibles. Las acciones existentes conservan sus vínculos.</p>':'')+
  (kind==='communication'?
+ `<div class="dd-fields"><label>Propósito<input name="purpose" maxlength="160" value="${safe(r.purpose||'')}" placeholder="Ej. Generar expectativa"></label><label>Momento<input name="momentLabel" maxlength="100" value="${safe(r.momentLabel||'')}" placeholder="Antes de las pruebas"></label><label>Fecha prevista<input type="date" name="plannedDate" value="${safe(r.plannedDate||'')}"></label></div>`+
  '<label>¿Qué vamos a comunicar?<textarea name="topic" oninput="ddClearSuggestions(this.form)" required rows="3" maxlength="600" placeholder="Ej. El propósito del nuevo proceso y cuándo usarlo.">'+safe(r.topic||'')+'</textarea></label>'+
  ddBiasPicker(r)+(typeof planGuideOptIn==='function'?planGuideOptIn(planNarrativeConfig(x)):'')+
- '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuesta de mensaje clave</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otra propuesta':'✦ Proponer mensaje clave con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar una propuesta o escribir tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
- '<label>Mensaje clave final<textarea name="message" rows="4" maxlength="1500" placeholder="Escribe tu mensaje o genera una propuesta con IA.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
+ '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>Propuesta de mensaje clave</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otra propuesta':'✦ Proponer mensaje estratégico con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Puedes generar una propuesta o escribir tu mensaje.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
+ '<label>Mensaje estratégico<textarea name="message" rows="4" maxlength="1500" placeholder="Escribe tu mensaje o genera una propuesta con IA.">'+safe(r.message||'')+'</textarea></label><div class="dd-draft-tools"><button type="button" class="secondary" onclick="ddKeepDraft(this.form)">Guardar borrador temporal</button><button type="button" class="secondary" data-dd-discard '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>':
  '<label>Brecha que necesitamos cerrar (opcional)<textarea name="gap" oninput="ddClearSuggestions(this.form)" maxlength="600" rows="2" placeholder="¿Qué se les dificulta hacer hoy?">'+safe(r.gap||'')+'</textarea></label>'+
  '<section class="dd-ai-panel"><div class="dd-ai-head"><strong>¿Qué podemos entrenar?</strong><button type="button" data-dd-generate class="secondary" onclick="ddGenerateMessages(this)" '+(draft?.busy?'disabled':'')+'>'+(draft?.busy?'Generando…':draft?.choices.length?'Generar otras propuestas':'✦ Sugerir temas con IA')+'</button></div><p class="dd-note" role="status" data-dd-ai-status>'+safe(draft?.status||'Con las audiencias y los comportamientos basta para recibir propuestas de temas y ejercicios.')+'</p><div data-dd-suggestions>'+ddProposalUI(draft)+'</div></section>'+
  '<label>Temas de entrenamiento (opcional)<textarea name="topics" rows="4" maxlength="2400" placeholder="Escribe un tema por línea, en el orden en que se aprenderán.">'+safe(Array.isArray(r.topics)?r.topics.join('\n'):r.topics||'')+'</textarea></label><p class="dd-note">El orden inicial define los momentos. Después puedes reorganizar los temas en la malla.</p><div class="dd-draft-tools"><button type="button" data-dd-discard class="secondary" '+(draft?'':'hidden')+' onclick="ddDiscardDraft()">Descartar borrador</button></div>')+
@@ -449,15 +451,54 @@ function ddDesignPage(x,kind){
  const records=ddRecords(x,kind),tabs=kind==='communication'?ddCommunicationTabs(x):'';
  if(kind==='communication'&&s.tab==='narrative')return header+tabs+(typeof planNarrativeEditorUI==='function'?planNarrativeEditorUI(x,'design'):'');
  if(kind==='communication'&&s.tab==='plan')return header+tabs+ddCommunicationPlan(x);
- const curriculum=kind==='learning'&&typeof lcRender==='function';
- return header+tabs+'<div class="dd-page">'+(s.actionNotice?'<p class="dd-notice" role="status">'+safe(s.actionNotice)+'</p>':'')+ddFormUI(x,kind)+(curriculum?lcRender(x)+'<details class="panel lc-legacy" '+(s.legacyOpen?'open':'')+'><summary>Gestionar diseños ('+records.length+')</summary><div class="dd-records">':'<section class="panel dd-records"><div class="dd-heading"><h2>Diseños guardados</h2><span>'+records.length+'</span></div>')+
- (records.length?records.map((r,i)=>{
-  const aud=ddAudienceTarget(x,r),beh=ddBehavior(x,ddBehaviorIds(r));
-  return '<details class="dd-record'+(kind==='learning'?' dd-learning-record':'')+'" name="dd-saved-designs" '+(s.openId===ddId(r.id)?'open':'')+'><summary><span><strong>'+safe(kind==='learning'?(ddRows(r.topics).join(' · ')||'Sin tema definido'):(aud?.name||'Audiencia no disponible'))+'</strong><small>'+safe(kind==='learning'?(aud?.name||'Audiencia no disponible'):(beh?.name||'Comportamiento no disponible'))+'</small></span><span>'+ddLinkedActions(x,kind,r.id).length+' '+(kind==='learning'?'activ.':'acciones')+' · ⌄</span></summary><div class="dd-record-body">'+
-    (kind==='communication'?'<div class="dd-item"><small>Qué comunicaremos</small><p>'+safe(r.topic)+'</p></div><div class="dd-item"><small>Sesgos y mecanismos</small><p>'+safe(ddBiasLabels(r).join(' · ')||'Sin selección')+'</p></div><div class="dd-item"><small>Mensaje clave</small><p class="dd-message">'+safe(r.message)+'</p></div>':
-      '')+
-    '<button type="button" class="secondary'+(kind==='learning'?' dd-learning-context-tool':'')+'" onclick="ddEdit(\''+kind+'\','+i+')">'+(kind==='learning'?'Editar enfoque':'Editar diseño')+'</button>'+(kind==='learning'&&s.edit===ddId(r.id)?'':ddActionUI(x,kind,r,i))+'</div></details>';
- }).join(''):'<p class="dd-note">Crea tu primer diseño para empezar.</p>')+(curriculum?'</div></details>':'</section>')+'</div>';
+ return header+tabs+'<div class="dd-page">'+(s.actionNotice?'<p class="dd-notice" role="status">'+safe(s.actionNotice)+'</p>':'')+ddFormUI(x,kind)+ddRoute(x,s)+'</div>';
+}
+function ddRouteRows(x){
+ return ddRecords(x,'communication').map((r,i)=>({r,i})).sort((a,b)=>(a.r.routeOrder??a.i)-(b.r.routeOrder??b.i));
+}
+function ddRouteMatches(x,r,f){
+ const match=(ids,selected)=>!selected?.length||ids.includes('__transversal__')||selected.some(id=>ids.includes(id));
+ return match(ddRecordAudienceIds(x,r),f.audience)&&match(ddBehaviorIds(r),f.behavior)&&
+  (!f.group?.length||ddAudienceIds(r).includes('__transversal__')||f.group.some(id=>ddGroupIds(r).includes(id)));
+}
+function ddRouteFilter(box){
+ const x=current(),f=ddState(x,'communication').routeFilter??={};
+ const root=box.closest('.dd-road'),key=box.name;
+ f[key]=Array.from(root.querySelectorAll('input[name="'+key+'"]:checked'),v=>v.value);
+ box.closest('details').querySelector('b').textContent=f[key].length||'Todos';
+ const rows=ddRecords(x,'communication');
+ let n=0;
+ root.querySelectorAll('[data-road]').forEach(node=>{
+  node.hidden=!ddRouteMatches(x,rows[Number(node.dataset.road)],f);
+  if(!node.hidden)node.querySelector('.dd-num').textContent=String(++n).padStart(2,'0');
+ });
+ root.querySelector('[data-empty]').hidden=n>0;
+}
+function ddRouteMove(i,delta,to=null){
+ const x=current(),s=ddState(x,'communication'),rows=ddRouteRows(x),shown=rows.filter(v=>ddRouteMatches(x,v.r,s.routeFilter||{}));
+ const target=to===null?shown[shown.findIndex(v=>v.i===i)+delta]:shown.find(v=>v.i===to);
+ if(!target||target.i===i||!shown.some(v=>v.i===i))return;
+ if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
+ const pos=rows.indexOf(target);
+ rows.splice(pos,0,rows.splice(rows.findIndex(v=>v.i===i),1)[0]);
+ rows.forEach(({r},j)=>r.routeOrder=j);save();render();
+}
+function ddRoute(x,s){
+ const rows=ddRouteRows(x),f=s.routeFilter||{};
+ const filter=(key,label,items)=>`<details><summary>${label} · <b>${f[key]?.length||'Todos'}</b></summary>${[{id:'__transversal__',name:'Transversal'},...items].filter(v=>v.id!=null&&(key!=='group'||v.id!=='__transversal__')).map(v=>`<label><input type="checkbox" name="${key}" value="${safe(v.id)}" ${f[key]?.includes(String(v.id))?'checked':''} onchange="ddRouteFilter(this)">${safe(v.name)}</label>`).join('')}</details>`;
+ let n=0;
+ const cards=rows.map(({r,i})=>{
+  const visible=ddRouteMatches(x,r,f),aud=ddAudienceTarget(x,r)?.name,beh=ddBehavior(x,ddBehaviorIds(r))?.name;
+  return `<div class="dd-stop" data-road="${i}" ${visible?'':'hidden'} ondragover="event.preventDefault()" ondrop="event.preventDefault();if(event.dataTransfer.types.includes('application/x-hacerlo-route'))ddRouteMove(Number(event.dataTransfer.getData('application/x-hacerlo-route')),0,${i})">
+   <span class="dd-num" title="Arrastrar para ordenar" draggable="true" ondragstart="event.dataTransfer.setData('application/x-hacerlo-route','${i}')">${visible?String(++n).padStart(2,'0'):''}</span>
+   <details class="dd-record" name="dd-saved-designs" ${s.openId===ddId(r.id)?'open':''}>
+    <summary><span><strong>${safe(r.purpose||r.topic)}</strong><small>${safe([r.momentLabel,r.plannedDate,aud,beh].filter(Boolean).join(' · '))}</small>
+    <span class="dd-macro">${safe(r.message)}</span><small>${safe(ddBiasLabels(r).join(' · '))}</small></span><span>⌄</span></summary>
+    <div class="dd-record-body"><p>${safe(r.topic)}</p><button type="button" class="secondary" onclick="ddEdit('communication',${i})">Editar mensaje</button>${ddActionUI(x,'communication',r,i)}</div>
+   </details><div><button type="button" aria-label="Subir mensaje" onclick="ddRouteMove(${i},-1)">↑</button><button type="button" aria-label="Bajar mensaje" onclick="ddRouteMove(${i},1)">↓</button></div>
+  </div>`;
+ }).join('');
+ return `<section class="panel dd-road"><h2>Ruta de comunicación</h2><div class="dd-road-filters">${filter('audience','Audiencias',ddRows(x.audiences))}${filter('behavior','Comportamientos',ddRows(x.behaviors))}${typeof audGroups==='function'&&audGroups(x).length?filter('group','Grupos',audGroups(x)):''}</div>${cards}<p data-empty ${n?'hidden':''}>Sin mensajes para esta selección.</p></section>`;
 }
 function ddEdit(kind,index){
  const x=current(),r=ddRecords(x,kind)[index];if(!r)return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
@@ -474,7 +515,7 @@ function ddMakeRecord(x,kind,values,existing=null){
  if(kind==='communication'){
   const biases=ddBiasIds(values),topic=ddClean(values.topic,600),message=ddClean(values.message,1500);
   if(!topic||!message||!ddBiasValid(biases))throw Error('Completa el tema, selecciona uno o varios mecanismos y define el mensaje clave final.');
-  Object.assign(r,{topic,bias:biases[0],biases,message});
+  Object.assign(r,{topic,bias:biases[0],biases,message,purpose:ddClean(values.purpose,160),momentLabel:ddClean(values.momentLabel,100),plannedDate:ddClean(values.plannedDate,10)});
  }else{
   const topics=[...new Set(ddClean(values.topics,2400).split('\n').map(t=>t.trim()).filter(Boolean))];
   if(topics.length>20||topics.some(t=>t.length>180))throw Error('Registra hasta 20 temas, con máximo 180 caracteres cada uno, uno por línea.');
@@ -489,6 +530,7 @@ function ddSave(e,kind){
  try{
   if(kind==='communication'&&!ddClean(ddFormValues(form).message,1500)){ddKeepDraft(form);return;}
   const record=ddMakeRecord(x,kind,ddFormValues(form),old);if(!ddOtherFormsOK(form))return;
+  if(kind==='communication'&&!ddRouteMatches(x,record,s.routeFilter||{}))s.routeFilter={};
   ddDrafts.delete(ddDraftKey(x,s.edit));
   if(old)Object.assign(old,record);else{x[DD_CONFIG[kind].key]=[...records,record];}
   Object.assign(s,{edit:null,editor:false,openId:ddId(record.id),actionNotice:'',learningEditKey:null,learningCopyKey:null});save();render();
@@ -543,7 +585,7 @@ async function ddGenerateMessages(button){
   const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Inicia sesión nuevamente.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
-  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic,...(learning?{learning:true}:{include_guide_image,audience_group_ids:ddGroupIds(fields),biases,bias:biases[0]})}}),signal:controller.signal});
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,audience_id:aud[0],audience_ids:aud,behavior_id:beh[0],behavior_ids:beh,topic:learning?topic:[topic,fields.purpose,fields.momentLabel].filter(Boolean).join(' · ').slice(0,600),...(learning?{learning:true}:{include_guide_image,audience_group_ids:ddGroupIds(fields),biases,bias:biases[0]})}}),signal:controller.signal});
   const json=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof json.detail==='string'?json.detail:'No se pudo generar la propuesta.');
   if(ddDrafts.get(d.key)!==d||d.token!==token)return;
   if(learning)json.messages=json.topics;
@@ -669,6 +711,7 @@ function ddCommDraftUpdates(x,old,next){
  const changed=key(oldScope)!==key(newScope),previousMessage=ddPlanMessage(x,old);
  return ddCommunicationSteps(old).filter(v=>(v.status||'draft')==='draft').map(step=>{
   const update={};
+  if(step.operational)return {step,update,changed:false};
   // Only refresh an untouched planned message. Sent versions and manually edited text are never changed.
   if(step.body===previousMessage)update.body=next.communicationDesign.message;
   if(step.title===String(old.name||'').slice(0,140))update.title=next.name.slice(0,140);

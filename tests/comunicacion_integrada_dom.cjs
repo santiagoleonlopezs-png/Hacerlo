@@ -22,7 +22,12 @@ q('[value="framing"]').click();q('[value="reciprocity"]').click();assert.match(q
 q('[value="none"]').click();assert.equal(d.querySelectorAll('[name="biases"]:checked').length,1);
 q('[value="framing"]').click();q('[value="reciprocity"]').click();assert.equal(d.querySelectorAll('[name="biases"]:checked').length,2);
 q('[name="message"]').value='Pide apoyo para el nuevo proceso.';
+q('[name="purpose"]').value='Dar sentido';q('[name="plannedDate"]').value='2027-02-10';
 submit(q('#dd-design-form'));
+assert.match(q('.dd-road').textContent,/Dar sentido/);
+assert.equal(x.communicationDesignV1[0].plannedDate,'2027-02-10');
+assert.ok(w.ddRouteMatches(x,{audienceIds:['__transversal__'],behaviorIds:['__transversal__']},{audience:['a2'],behavior:['b1']}));
+assert.ok(!w.ddRouteMatches(x,{audienceIds:['a1'],behaviorIds:['b2']},{audience:['a2']}));
 assert.equal(x.communicationDesignV1[0].biases.join(','),'framing,reciprocity');assert.equal(x.communicationDesignV1[0].behaviorIds.slice().sort().join(','),'b1,b2');
 assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 1');
 submit(q('.dd-action-fold form'));assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 2');
@@ -33,7 +38,14 @@ q('.dd-comm-accordion summary').click();q('.dd-plan-row').click();
 assert.equal(d.querySelectorAll('.dd-single').length,1);assert.equal(d.querySelectorAll('.dd-plan-row').length,2,'El listado permanece al abrir una acción');assert.equal(q('.dd-single form'),null);assert.equal(q('.dd-single details[open]'),null);
 assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 1');q('.dd-single [onclick="ddCommClose()"]').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
 d.querySelectorAll('.dd-plan-row')[1].click();assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 2');q('.dd-single button[onclick^="ddOpenActivation"]').click();
-assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.equal(q('#cac-ai-create'),null);assert.equal(x.actions[0].activationSequence.length,1);
+assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.ok(q('#cac-ai-create'));assert.equal(x.actions[0].activationSequence.length,1);
+assert.ok(q('.ca-context .dd-brain'));
+assert.equal(d.querySelectorAll('[name="biases"]:checked').length,2);
+q('[name="biases"][value="none"]').click();
+w.cacBackToCenter();
+assert.equal(x.actions[1].activationSequence[0].biases.join(','),'none');
+assert.equal(x.communicationDesignV1[0].biases.join(','),'framing,reciprocity');
+assert.equal(d.querySelectorAll('.ca-job').length,2);
 async function checkDrafts(){
  x._cloudId='fixture';w.cloudReady=true;w.SUPABASE_URL='https://fixture.invalid';w.SUPABASE_PUBLISHABLE_KEY='fixture';w.confirmCloudSave=async()=>({ok:true});w.sb={auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})}};
  w.page='Diseño comunicacional';w.ddResetCommunication();w.render();w.ddSelectTab('messages');

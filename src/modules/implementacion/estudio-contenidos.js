@@ -16,10 +16,40 @@ const csClip=(v,n)=>String(v??'').trim().slice(0,n);
 const csKey=x=>String(typeof cloudUserId==='undefined'?'':cloudUserId)+'|'+String(typeof cloudOrgId==='undefined'?'':cloudOrgId)+'|'+String(x?._cloudId||x?.id||'');
 function csToken(a,i){return JSON.stringify(a?.id!=null&&String(a.id)!==''?['id',String(a.id)]:['index',i,String(a?.name||'')]);}
 function csRows(x){return csList(x?.actions).map((action,index)=>({action,index,ref:csToken(action,index)})).filter(r=>r.action&&typeof r.action==='object');}
+function csLearningRows(x){
+ const rows=csRows(x),rank=r=>r.action.learningDesign?.moment||999;
+ const planned=r=>typeof ddIsLearningAction==='function'?ddIsLearningAction(r.action):!!r.action.learningDesign;
+ return rows.sort((a,b)=>Number(planned(b))-Number(planned(a))||(planned(a)?rank(a)-rank(b):0));
+}
+function csTopicMenu(x,s,rows){
+ const items=rows.map(r=>{
+  const a=r.action,t=a.learningDesign?.topic;
+  const label=[t,t===a.name?'':a.name,typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:''].filter(Boolean).join(' · ');
+  return '<option value="'+r.index+'" '+(r.ref===s.ref?'selected':'')+'>'+csEsc(label||'Acción sin nombre')+'</option>';
+ });
+ const ideas=typeof ddSessionIdeas==='function'&&typeof lcData==='function'?ddSessionIdeas(x):[];
+ return '<label>Tema o acción de aprendizaje<select '+(s.busy||s.simulationOpen?'disabled':'')+' onchange="csSelectTopic(this.value)">'+
+ (!rows.length?'<option value="">Elige un tema</option>':'')+items.join('')+
+ (ideas.length?'<optgroup label="Temas sin acción">'+ideas.map((v,i)=>'<option value="idea-'+i+'">'+csEsc(v.topic||v.record.gap||'Tema pendiente')+'</option>').join('')+'</optgroup>':'')+'</select></label>';
+}
+function csSelectTopic(value){
+ if(!value.startsWith('idea-'))return csSelectAction(value);
+ const x=current(),s=csGet(x),idea=ddSessionIdeas(x)[Number(value.slice(5))];
+ if(!idea||!csCanChange(s)||!confirm('¿Crear una acción de aprendizaje en el plan para producir este tema?'))return csRefresh();
+ try{
+  const source=ddSessionFromIdea(x,idea),a=ddSessionBuild(x,{...source,...source.learningDesign,name:source.name||idea.record.gap||'Aprendizaje'});
+  a.designOrigin={kind:'learning',id:idea.record.id};
+  x.actions??=[];x.actions.push(a);csResetDraft(s);s.ref=csToken(a,x.actions.length-1);s.phase=1;save();csRefresh();
+ }catch(err){alert(err.message);csRefresh();}
+}
+function csInstructionTools(index,phase){
+ const formats=Object.keys(CS_FORMATS).filter(k=>CS_FORMATS[k].phase===phase);
+ return '<div class="cs-instruction-actions"><select aria-label="Formato del paso '+(index+1)+'">'+formats.map(k=>'<option value="'+k+'">'+CS_FORMATS[k].label+'</option>').join('')+'</select><button type="button" class="secondary cs-small" onclick="csFromInstruction('+index+',this.previousElementSibling.value)">'+(phase===1?'Crear':'Producir')+'</button></div>';
+}
 function csGet(x){
  const key=csKey(x);
  if(!csUI||csUI.key!==key){csStopMedia();csMediaRelease();csUI={key,ref:null,phase:1,simulationOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0};}
- const rows=csRows(x);if(!rows.some(r=>r.ref===csUI.ref)){csUI.ref=rows[0]?.ref||null;csUI.kind=null;csUI.draft=null;csUI.id=null;csUI.proposal=null;csUI.dirty=false;csUI.busy=false;}
+ const rows=csLearningRows(x);if(!rows.some(r=>r.ref===csUI.ref)){csUI.ref=rows[0]?.ref||null;csUI.kind=null;csUI.draft=null;csUI.id=null;csUI.proposal=null;csUI.dirty=false;csUI.busy=false;}
  return csUI;
 }
 function csRow(x,s=csGet(x)){return csRows(x).find(r=>r.ref===s.ref);}
@@ -91,7 +121,7 @@ function csSelectAction(index){
 function csPhase(n){const s=csGet(current());if(s.busy)return;csCloseSimulation(false);csStopMedia();s.phase=Number(n);csRefresh();}
 function csNew(kind){
  const x=current(),s=csGet(x),row=csRow(x,s);if(!row||!CS_FORMATS[kind]||!csCanChange(s))return;
- csResetDraft(s);s.kind=kind;s.draft=csBlank(kind,csClip(row.action.name,150));s.phase=CS_FORMATS[kind].phase;csRefresh();return true;
+ csResetDraft(s);s.kind=kind;s.draft=csBlank(kind,csClip(row.action.learningDesign?.topic||row.action.name,150));s.phase=CS_FORMATS[kind].phase;csRefresh();return true;
 }
 function csLoad(id){
  const x=current(),s=csGet(x),row=csRow(x,s),r=csResources(row?.action).find(r=>r.id===id);if(!r||!csCanChange(s))return;
@@ -229,34 +259,34 @@ function csInstructionPlan(x,a){
  const plan=own??(source&&typeof ddLearningGuide==='function'?ddLearningGuide(x,source,a?.learningDesign?.topic)?.instructionalDesignV1:null);
  return {objective:String(plan?.objective||''),steps:csList(plan?.steps).filter(v=>v&&(v.title||v.activity||v.resources||v.minutes))};
 }
-function csInstructionPanel(x,a,index){
+function csInstructionPanel(x,a,index,phase){
  const plan=csInstructionPlan(x,a);if(!plan.objective&&!plan.steps.length)return '';
  const total=plan.steps.reduce((n,v)=>n+(Number(v.minutes)>0?Number(v.minutes):0),0);
  return '<details class="cs-instruction-context"><summary><span><strong>Diseño instruccional de origen</strong><small>'+plan.steps.length+' pasos'+(total?' · '+total+' min':'')+'</small></span><span>⌄</span></summary><div class="cs-instruction-body">'+(plan.objective?'<div class="cs-instruction-objective"><small>Objetivo de aprendizaje</small><p>'+csEsc(plan.objective)+'</p></div>':'')+
- plan.steps.map((v,i)=>'<article class="cs-instruction-row"><div><strong>'+csEsc(v.title||'Paso '+(i+1))+'</strong>'+(v.minutes?'<small>'+csEsc(v.minutes)+' min</small>':'')+(v.activity?'<p>'+csEsc(v.activity)+'</p>':'')+(v.resources?'<small>Recursos previstos: '+csEsc(v.resources)+'</small>':'')+'</div><div class="cs-instruction-actions"><button type="button" class="secondary cs-small" onclick="csFromInstruction('+i+',\'capsule\')">Crear cápsula</button><button type="button" class="secondary cs-small" onclick="csFromInstruction('+i+',\'capsuleQuiz\')">Con pregunta</button></div></article>').join('')+
+ plan.steps.map((v,i)=>'<article class="cs-instruction-row"><div><strong>'+csEsc(v.title||'Paso '+(i+1))+'</strong>'+(v.minutes?'<small>'+csEsc(v.minutes)+' min</small>':'')+(v.activity?'<p>'+csEsc(v.activity)+'</p>':'')+(v.resources?'<small>Recursos previstos: '+csEsc(v.resources)+'</small>':'')+'</div>'+csInstructionTools(i,phase)+'</article>').join('')+
  '<button class="secondary cs-small" type="button" onclick="go(\'Diseño del aprendizaje\')">Ver diseño de aprendizaje ↗</button></div></details>';
 }
 function csFromInstruction(index,kind){
  const x=current(),s=csGet(x),row=csRow(x,s),plan=csInstructionPlan(x,row?.action),step=plan.steps[index];
- if(!step||!['capsule','capsuleQuiz'].includes(kind)||csNew(kind)!==true)return;
+ if(!step||!CS_FORMATS[kind]||csNew(kind)!==true)return;
  const d=csGet(x);d.draft.title=csClip(step.title||row.action.name,150);d.draft.summary=csClip(plan.objective,450);
  d.brief=csClip([step.activity,step.resources&&'Recursos previstos: '+step.resources].filter(Boolean).join('\n'),800);
  d.dirty=true;d.notice='Borrador preparado desde el paso del diseño. Completa el material y guárdalo.';csRefresh();
 }
 
 function csStudio(x){
- const s=csGet(x),rows=csRows(x),row=csRow(x,s);
+ const s=csGet(x),rows=csLearningRows(x),row=csRow(x,s);
  if(s.routesOpen&&typeof lrRender==='function')return lrRender(x);
  if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function'){queueMicrotask(csMediaMount);if(typeof vlPreviewMount==='function')queueMicrotask(vlPreviewMount);}
- if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
+ if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csTopicMenu(x,s,rows)+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';
  const tiles=s.phase!==3?Object.keys(CS_FORMATS).filter(k=>CS_FORMATS[k].phase===s.phase).map(k=>csTile(k)).join(''):
   '<button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>';
  const limitations=s.phase===2?'<div class="cs-limits"><span>Producción multimedia avanzada</span><small>La voz neuronal y el avatar con sincronización labial requieren un proveedor adicional para cada capacidad. El MP3 exportable desde texto para podcasts sigue pendiente. Los archivos importados o grabados se pueden producir aquí sin contratar modelos.</small></div>':'';
- const header='<section class="cs-studio"><header class="cs-header"><div><h2>Estudio de contenidos</h2><p>Produce los recursos del diseño instruccional y úsalos en tus rutas.</p></div><label>Acción de origen<select '+(s.busy||s.simulationOpen?'disabled':'')+' onchange="csSelectAction(this.value)">'+rows.map(r=>'<option value="'+r.index+'" '+(r.ref===s.ref?'selected':'')+'>'+csEsc(r.action.name||'Acción sin nombre')+'</option>').join('')+'</select></label></header>'+
+ const header='<section class="cs-studio"><header class="cs-header"><div><h2>Estudio de contenidos</h2><p>Produce los recursos del diseño instruccional y úsalos en tus rutas.</p></div>'+csTopicMenu(x,s,rows)+'</header>'+
  '<div class="cs-context">'+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+csPhasesHTML(s);
  if(s.simulationOpen)return header+csSimulationPanel(x)+'</section>';
- return header+(s.phase===1?csInstructionPanel(x,a,row.index):'')+'<div class="cs-tiles">'+tiles+'</div>'+limitations+
+ return header+(s.phase!==3?csInstructionPanel(x,a,row.index,s.phase):'')+'<div class="cs-tiles">'+tiles+'</div>'+limitations+
  '<details class="cs-library" '+(resources.length&&s.phase!==3?'open':'')+'><summary>Recursos de la acción <small>'+resources.length+'</small></summary>'+(resources.length?'<div class="cs-library-list">'+resources.map(r=>'<button type="button" class="secondary cs-resource '+(r.id===s.id?'is-active':'')+'" data-cs-id="'+csEsc(r.id)+'" onclick="csLoad(this.dataset.csId)" '+(s.busy?'disabled':'')+'><span>'+CS_FORMATS[r.kind].icon+'</span><div><strong>'+csEsc(r.content.title)+'</strong><small>'+CS_FORMATS[r.kind].label+'</small></div><span>›</span></button>').join('')+'</div>':'<p class="cs-note">No hay recursos guardados.</p>')+'</details>'+
  '<p data-cs-notice class="cs-notice" role="status">'+csEsc(s.notice)+'</p>'+
  (s.draft&&CS_FORMATS[s.kind]?.phase===s.phase?'<div class="cs-workspace">'+csEditor(s)+'<section class="cs-preview" data-cs-preview>'+(s.preview?csPreviewHTML(s.kind,s.draft,s):'<div class="cs-preview-empty"><span aria-hidden="true">◇</span><p>Completa el recurso y abre la vista previa.</p></div>')+'</section></div>':'')+'</section>';

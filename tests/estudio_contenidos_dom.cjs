@@ -28,9 +28,10 @@ async function run(){
  q('.ad-filters select').selectedIndex=1;q('.ad-filters select').dispatchEvent(new w.Event('change'));
  assert.equal(q('.ad-cards strong').textContent,'0');
  delete x._cloudId;w.cloudReady=false;delete w.lrRequest;delete w.sb;
- q('.cs-comm').click();assert.equal(q('.ad-board'),null);assert.equal(q('.cs-message-types').hidden,false);
- assert.equal(q('.cs-message-types select').value,'comunicacion');
- assert.equal(q('.cs-message-types select').options[1].value,'reconocimiento');
+ q('.cs-comm').click();assert.equal(q('.ad-board'),null);assert.equal(q('.cs-message-types'),null);
+ assert.equal(q('.ca-new summary').textContent,'＋ Nueva comunicación');
+ all('.ca-tabs button')[1].click();assert.equal(q('.ca-new summary').textContent,'＋ Nuevo reconocimiento');
+ assert.equal(q('.cac-launch-choose'),null);
  assert.equal(x.actions[0].activationSequence,undefined);
  q('[onclick="cacBackHome()"]').click();assert.equal(q('.cs-message-types'),null);
  q('.cs-learning').click();assert.ok(q('.cs-studio'));assert.equal(x.actions.length,2);assert.equal(x.actions[0].activationSequence,undefined);
