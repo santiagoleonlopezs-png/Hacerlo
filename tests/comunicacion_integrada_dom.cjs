@@ -42,6 +42,54 @@ assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="mess
 assert.ok(q('.ca-context .dd-brain'));
 assert.equal(d.querySelectorAll('[name="biases"]:checked').length,2);
 q('[name="biases"][value="none"]').click();
+// Una sola ficha. Revisar la selección no guarda una acción nueva ni envía un correo.
+{
+ const form=q('#cac-form'),field=name=>form.elements.namedItem(name);
+ const set=(name,value)=>{field(name).value=value;field(name).dispatchEvent(new w.Event('input',{bubbles:true}));};
+ const view=n=>{
+  assert.equal(q('.cac-compose-guide [aria-selected="true"]').id,'cac-tab-'+n);
+  assert.deepEqual(Array.from(form.querySelectorAll('[role=tabpanel]:not([hidden])'),el=>el.id),['cac-panel-'+n]);
+  assert.equal(q('.cac-preview-panel').hidden,n===2);
+  assert.equal(q('#cac-send').closest('[role=tabpanel]').hidden,n!==3);
+  assert.equal(q('#cac-form'),form);
+ };
+ const move=(n,expected=n)=>{q('#cac-tab-'+n).click();view(expected);};
+ const problem=(n,name)=>{
+  move(3,n);assert.equal(d.activeElement,field(name));assert.ok(q('#cac-panel-error'));
+  assert.equal(field(name).getAttribute('aria-invalid'),'true');
+ };
+ const initialTitle=field('subject').value,initialBody=field('message').value;
+ const audienceSelection=Array.from(form.querySelectorAll('[name=audience_ids]:checked'));
+ assert.ok(audienceSelection.length);
+ view(1);
+ q('#cac-tab-1').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+ assert.equal(d.activeElement.id,'cac-tab-2');
+ set('subject','   ');set('message','');
+ q('[data-cac-next]').click();view(2);problem(1,'subject');
+ set('subject','Revisión <equipo>');problem(1,'message');
+ set('message','Hola {{nombre}}, ¿nos ayudas?');move(3,2);
+ assert.match(q('#cac-panel-error').textContent,/correos válidos/);
+ audienceSelection.forEach(el=>el.click());problem(2,'manualEmail');
+ set('manualEmail','incompleto@');problem(2,'manualEmail');
+ set('manualEmail','ana@example.invalid');problem(2,'manualName');
+ set('manualName','Ana');move(1);assert.equal(field('message').value,'Hola {{nombre}}, ¿nos ayudas?');
+ move(3);assert.equal(q('[data-cac-subject]').textContent,'Revisión <equipo>');
+ assert.match(q('#cac-preview').textContent,/Hola Ana/);
+ assert.match(q('[data-cac-targets]').textContent,/ana@example.invalid/);
+ field('authorized').click();q('[data-cac-prev]').click();view(2);
+ assert.equal(field('authorized').checked,false);
+ set('manualName','Lina');set('manualEmail','lina@example.invalid');move(3);
+ assert.match(q('[data-cac-targets]').textContent,/Lina/);
+ assert.doesNotMatch(q('[data-cac-targets]').textContent,/ana@example/);
+ field('authorized').click();set('scheduledFor','2030-12-24T12:00');
+ assert.equal(field('authorized').checked,false);
+ move(2);move(3);assert.equal(field('scheduledFor').value,'2030-12-24T12:00');
+ assert.equal(x.actions[1].activationSequence.length,1);
+ assert.equal(x.actions[1].activationSequence[0].status,'draft');
+ set('scheduledFor','');set('manualEmail','');set('manualName','');
+ audienceSelection.forEach(el=>el.click());set('subject',initialTitle);set('message',initialBody);
+ move(1);assert.deepEqual(errors,[]);
+}
 w.cacBackToCenter();
 assert.equal(x.actions[1].activationSequence[0].biases.join(','),'none');
 assert.equal(x.communicationDesignV1[0].biases.join(','),'framing,reciprocity');

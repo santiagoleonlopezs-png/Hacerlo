@@ -182,17 +182,22 @@ function cacSaveStep(e){
  e?.preventDefault();if(cacBusy)return;
  const row=cacAction(current()),step=cacStep(row),form=document.getElementById('cac-form');if(!row||!step||!form)return;
  const draft=cacDraft(form,step,row);
- if(!draft.title||!draft.body)return alert('Escribe el asunto y el mensaje.');
+ if(!draft.title||!draft.body)return cacPanelError(form,{panel:1,name:draft.title?'message':'subject',message:'Escribe el asunto y el mensaje para guardar el borrador.'});
+ if(form.dataset?.groupsPending)return cacPanelError(form,{panel:2,name:'ca-group',message:'Aplica la selección de grupos antes de guardar.'});
  if(step.status!=='draft')return alert('Este paso ya fue enviado o programado. Crea otro paso para una nueva versión.');
- cacStoreDraft(row,step,draft);cacMessage='Borrador guardado. Puedes seleccionar destinatarios antes de activar el envío.';render();
+ cacStoreDraft(row,step,draft);
+ cacClearPanelError(form);
+ const status=form.querySelector('[data-cac-save]');
+ status.textContent=current().temporary?'Borrador guardado en esta pestaña.':'Borrador guardado.';
 }
 function cacDuplicateForAudience(){
  if(cacBusy)return;
  const row=cacAction(current()),step=cacStep(row),form=document.getElementById('cac-form');
- if(!row||!step||!form)return;
+ if(!row||!step||!form||step.status!=='draft')return;
  let draft;
  try{draft=cacDraft(form,step,row)}catch{return alert('Revisa la fecha antes de crear otra versión.');}
- if(!draft.title||!draft.body)return alert('Completa asunto y mensaje antes de crear otra versión.');
+ if(!draft.title||!draft.body)return cacPanelError(form,{panel:1,name:draft.title?'message':'subject',message:'Completa el asunto y el mensaje antes de crear otra versión.'});
+ if(form.dataset?.groupsPending)return cacPanelError(form,{panel:2,name:'ca-group',message:'Aplica la selección de grupos antes de crear otra versión.'});
  if(!cacKeepVisibleDraft())return;
  const copy={...cacEnsureNew(row.action,draft.stage,draft.kind),...draft,
   id:crypto.randomUUID(),standalone:true,status:'draft',groupOverride:true,audienceGroupIds:[],
@@ -201,7 +206,7 @@ function cacDuplicateForAudience(){
  row.action.activationSequence=[...cacSteps(row.action),copy];
  cacStepId=copy.id;cacEditorOpen=true;
  cacMessage='Versión creada sin destinatarios ni programación. Elige una persona, una audiencia o escribe otro correo.';
- save();render();
+ if(!current().temporary)save();render();cacMoveTo(2);
 }
 function cacFillTemplate(){
  const row=cacAction(current()),step=cacStep(row),form=document.getElementById('cac-form');if(!row||!step||!form)return;
@@ -263,7 +268,7 @@ function cacAiRefresh(){
 async function cacAiSuggest(){
  if(cacAiBusy||cacBusy)return;
  const x=current(),row=cacAction(x),step=cacStep(row),form=document.getElementById('cac-form');
- if(form?.dataset?.groupsPending)return alert('Aplica la selección de grupos antes de redactar.');
+ if(form?.dataset?.groupsPending)return cacPanelError(form,{panel:2,name:'ca-group',message:'Aplica la selección de grupos antes de redactar.'});
  if(!x||!row||!step||!form||step.status!=='draft')return;
  let draft;
  try{draft=cacDraft(form,step,row);}catch{return alert('Revisa la fecha de programación.');}
@@ -473,13 +478,54 @@ function cacRefreshSendConnection(){
  el.textContent=msg;
  el.dataset.tone=cacDeliveryStatus?.configured===false?'warning':'info';
 }
+// La revisión se hace en el navegador. Solo el botón de activación consulta al
+// servidor, que sigue resolviendo los destinatarios y pidiendo confirmación.
+function cacReview(x,row,step,form,draft){
+ const issue=(panel,name,message)=>({issue:{panel,name,message}});
+ if(!draft.title)return issue(1,'subject','Escribe el asunto para continuar.');
+ if(!draft.body)return issue(1,'message','Escribe el mensaje para continuar.');
+ if(form.dataset?.groupsPending)return issue(2,'ca-group','Aplica la selección de grupos para continuar.');
+ const target=cacGroupTarget(x,row.action,step);
+ if(target&&(!target.valid||!target.contacts.length))return issue(2,'ca-group','Revisa los grupos. Selecciona uno que tenga integrantes con correo válido.');
+ const {audienceIds,contactIds,manualEmail,manualName}=draft;
+ if(!audienceIds.length&&!contactIds.length&&!manualEmail)
+  return issue(2,'manualEmail','Selecciona al menos una audiencia, una persona o un correo individual.');
+ const valid=s=>s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+ if(manualEmail&&(!valid(manualEmail)||form.elements?.namedItem('manualEmail')?.validity?.typeMismatch))
+  return issue(2,'manualEmail','Revisa la dirección del correo individual.');
+ if(manualEmail&&!manualName&&[draft.title,draft.body,draft.cta].some(value=>value.includes('{{nombre}}')))
+  return issue(2,'manualName','Escribe el nombre del destinatario para personalizar el mensaje con {{nombre}}.');
+ if(audienceIds.length>20)return issue(2,'audience_ids','Selecciona hasta 20 audiencias por envío.');
+ const emails=new Set(),labels=[],contacts=new Set(contactIds);
+ const collect=p=>{
+  const email=String(p.email||p.correo||'').trim().toLowerCase();
+  if(!valid(email))return false;
+  emails.add(email);
+  return true;
+ };
+ if(manualEmail){emails.add(manualEmail);labels.push(manualName?manualName+' · '+manualEmail:manualEmail);}
+ if(target)labels.push(...target.names);
+ const audiences=(x.audiences||[]).filter(a=>audienceIds.includes(String(a.id)));
+ if(audiences.length!==audienceIds.length)return issue(2,'audience_ids','Revisa las audiencias seleccionadas. Una ya no está disponible.');
+ for(const a of audiences){collect(a);labels.push(a.name||'Audiencia');}
+ let selected=0;
+ for(const p of x.audiencePeople||[]){
+  const id=String(p.id),chosen=contacts.has(id);
+  if(!chosen&&(!audienceIds.length||!audPersonAudienceIds(p).some(v=>audienceIds.includes(v))))continue;
+  const ok=collect(p);
+  if(chosen){
+   if(!ok)return issue(2,target?'ca-group':'contact_ids','Revisa las personas seleccionadas. Hay un correo que ya no es válido.');
+   selected++;
+   if(!target)labels.push(p.name||p.email||p.correo);
+  }
+  if(ok&&(p.additionalAudienceIds||[]).some(v=>audienceIds.includes(String(v))))contacts.add(id);
+ }
+ if(selected!==contactIds.length)return issue(2,'contact_ids','Revisa las personas seleccionadas. Una ya no está disponible.');
+ if(!emails.size)return issue(2,'audience_ids','La selección no tiene correos válidos. Elige otra audiencia o agrega un destinatario.');
+ if(emails.size>40||contacts.size>40)return issue(2,target?'ca-group':audienceIds.length?'audience_ids':'contact_ids','El envío supera el límite de 40 destinatarios. Reduce la selección para continuar.');
+ return {labels,count:emails.size,contactIds:[...contacts]};
+}
 function cacActivationValidation(draft,authorized,connected,synced){
- if(!draft.title)return 'Completa el asunto en el paso 01 antes de activar.';
- if(!draft.body)return 'Completa el mensaje en el paso 01 antes de activar.';
- if(!draft.audienceIds.length&&!draft.contactIds.length&&!draft.manualEmail)
-  return 'Selecciona al menos una audiencia, una persona o un correo individual en el paso 02.';
- if(draft.manualEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.manualEmail))
-  return 'Revisa la dirección del correo individual en el paso 02.';
  if(!authorized)return 'Marca la autorización para contactar a los destinatarios antes de activar.';
  if(!connected||!synced)return 'Inicia sesión y sincroniza esta iniciativa para poder enviar.';
  if(draft.scheduledFor){
@@ -488,6 +534,98 @@ function cacActivationValidation(draft,authorized,connected,synced){
    return 'La programación debe estar entre 10 minutos y 30 días a partir de ahora.';
  }
  return '';
+}
+function cacComposeTabs(){
+ return '<div class="cac-compose-guide" role="tablist" aria-label="Preparar envío" onkeydown="cacTabKey(event)">'+
+ ['Mensaje','Destinatarios','Confirmación'].map((label,i)=>{
+  const n=i+1;
+  return '<button type="button" role="tab" id="cac-tab-'+n+'" aria-controls="cac-panel-'+n+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" onclick="cacMoveTo('+n+')"><b aria-hidden="true">'+n+'</b>'+label+'</button>';
+ }).join('')+'</div>';
+}
+function cacTabKey(event){
+ const tabs=Array.from(event.currentTarget.querySelectorAll('[role=tab]')),i=tabs.indexOf(event.target);
+ if(i<0)return;
+ const positions={Home:0,End:2,ArrowLeft:(i+2)%3,ArrowRight:(i+1)%3};
+ if(!Object.hasOwn(positions,event.key))return;
+ event.preventDefault();
+ tabs[positions[event.key]].focus();
+}
+function cacClearPanelError(form){
+ const error=form.querySelector('#cac-panel-error');
+ if(!error)return;
+ const field=form.querySelector('[aria-describedby="cac-panel-error"]');
+ field?.removeAttribute('aria-invalid');field?.removeAttribute('aria-describedby');error.remove();
+}
+function cacShowPanel(form,n){
+ cacClearPanelError(form);
+ const editor=form.closest('#cac-editor');
+ form.dataset.panel=String(n);
+ editor.querySelectorAll('.cac-compose-guide button').forEach((b,i)=>{
+  b.setAttribute('aria-selected',String(i+1===n));b.tabIndex=i+1===n?0:-1;
+ });
+ form.querySelectorAll('[role=tabpanel]').forEach(p=>p.hidden=p.id!=='cac-panel-'+n);
+ editor.querySelector('.cac-preview-panel').hidden=n===2;
+ form.querySelector('[data-cac-prev]').hidden=n===1;
+ const next=form.querySelector('[data-cac-next]');
+ next.hidden=n===3;next.textContent=n===1?'Destinatarios →':'Confirmación →';
+ if(n!==3){
+  const consent=form.elements.namedItem('authorized');
+  if(consent)consent.checked=false;
+  const notice=form.querySelector('#cac-action-feedback');
+  if(notice)notice.hidden=true;
+ }
+}
+function cacPanelError(form,{panel,name,message}){
+ if(!form.dataset?.panel)return cacActionFeedback(message);
+ cacShowPanel(form,panel);
+ const field=form.querySelector('[name="'+name+'"]:checked')||form.querySelector('[name="'+name+'"]');
+ const section=document.getElementById('cac-panel-'+panel);
+ const details=field?.closest('details');
+ if(details)details.open=true;
+ const error=document.createElement('p');
+ error.id='cac-panel-error';error.className='cac-action-feedback';error.dataset.tone='error';
+ error.setAttribute('role','alert');error.textContent=message;
+ const label=field?.closest('.cac-field');
+ if(label)label.append(error);
+ else (details?.querySelector('summary')||section.querySelector('h4')).after(error);
+ if(field){field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',error.id);}
+ (field||section).focus({preventScroll:true});
+ error.scrollIntoView?.({block:'center'});
+}
+function cacMoveTo(n){
+ const form=document.getElementById('cac-form'),x=current(),row=cacAction(x),step=cacStep(row);
+ if(!form||!step||cacBusy||![1,2,3].includes(n))return;
+ if(n===3&&step.status==='draft'){
+  let draft;
+  try{draft=cacDraft(form,step,row);}
+  catch{return cacPanelError(form,{panel:3,name:'scheduledFor',message:'Revisa la fecha y hora del envío.'});}
+  const review=cacReview(x,row,step,form,draft);
+  if(review.issue)return cacPanelError(form,review.issue);
+  form.querySelector('[data-cac-subject]').textContent=draft.title;
+  form.querySelector('[data-cac-targets]').textContent=review.labels.join(' · ');
+  form.querySelector('#cac-recipient-check').textContent=review.count+(review.count===1?' correo único':' correos únicos')+' según la selección. Se verificará antes de enviar.';
+  cacPreview();
+ }
+ cacShowPanel(form,n);
+ const tab=document.getElementById('cac-tab-'+n);
+ tab.focus({preventScroll:true});
+ tab.parentElement.scrollIntoView?.({block:'nearest'});
+}
+function cacComposeInput(event){
+ const form=event.currentTarget,field=event.target;
+ cacClearPanelError(form);
+ const saved=form.querySelector('[data-cac-save]');if(saved)saved.textContent='';
+ const notice=form.querySelector('#cac-action-feedback');
+ if(notice)notice.hidden=true;
+ if(field.name!=='authorized'){
+  const consent=form.elements.namedItem('authorized');
+  if(consent)consent.checked=false;
+ }
+ if(field.name==='scheduledFor'){
+  const value=field.value;
+  form.querySelector('[data-cac-schedule]').textContent=value?'Programado para '+new Date(value).toLocaleString('es-CO'):'Envío inmediato';
+ }
+ if(['subject','message','cta','manualName','contact_ids','pulseFeedback'].includes(field.name))cacPreview();
 }
 async function cacActivateStep(){
  if(cacBusy){cacActionFeedback('Ya se está verificando esta activación. No es necesario volver a pulsar.','info');return;}
@@ -506,16 +644,24 @@ async function cacActivateStep(){
   cacActionFeedback('La fecha de programación no es válida. Revísala en las opciones de envío.');
   return;
  }
- if(form.dataset?.groupsPending){cacActionFeedback('Aplica la selección de grupos antes de continuar.');return;}
+ const review=cacReview(x,row,step,form,draft);
+ if(review.issue)return cacPanelError(form,review.issue);
+ if(form.dataset?.panel&&form.dataset.panel!=='3')return cacMoveTo(3);
+ const schedule=form.elements?.namedItem('scheduledFor');
+ if(schedule?.validity?.badInput)return cacPanelError(form,{panel:3,name:'scheduledFor',message:'Completa la fecha y hora o borra el campo para enviar ahora.'});
  const authorized=!!form.querySelector('input[name="authorized"]')?.checked;
- const target=cacGroupTarget(x,row.action,step);
- const issue=target&&(!target.valid||!target.contacts.length)?'El grupo no tiene personas con correo válido. Revisa sus integrantes en Gestión de audiencias.':target&&target.contacts.length>40?'Supera el límite de 40 contactos por activación. Divide el grupo antes de enviar.':cacActivationValidation(draft,authorized,cloudReady,x?._cloudId);
+ const issue=cacActivationValidation(draft,authorized,cloudReady,x?._cloudId);
  if(issue){
+  if(authorized&&cloudReady&&x?._cloudId&&draft.scheduledFor&&form.dataset?.panel)
+   return cacPanelError(form,{panel:3,name:'scheduledFor',message:issue});
   cacActionFeedback(issue);
   return;
  }
  cacBusy=true;
  const sendBtn=document.getElementById?.('cac-send');
+ // Mantener la revisión y la autorización asociadas a la misma selección mientras responde el servidor.
+ const controls=Array.from(form.querySelectorAll('#cac-panel-3 input:enabled,#cac-panel-3 select:enabled,.cac-compose-actions button:enabled'));
+ controls.forEach(el=>el.disabled=true);
  if(sendBtn){sendBtn.disabled=true;sendBtn.textContent='Verificando antes de enviar…';}
  cacActionFeedback('Verificando la conexión y los destinatarios. Aún no se ha enviado ningún correo.','info');
  try{
@@ -530,10 +676,7 @@ async function cacActivateStep(){
   cacActionFeedback('Conexión verificada. Comprobando destinatarios en el servidor…','info');
   const saved=await confirmCloudSave();
   if(!saved?.ok)throw Error(saved?.message||'No fue posible guardar el borrador en Supabase.');
-  const secondaryContacts=(x.audiencePeople||[]).filter(person=>
-   (person.additionalAudienceIds||[]).some(id=>draft.audienceIds.includes(String(id))) &&
-   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(person.email||person.correo||'').trim()));
-  const contactIds=[...new Set([...draft.contactIds,...secondaryContacts.map(p=>String(p.id))])];
+  const contactIds=review.contactIds;
   const payload={
    initiative_id:x._cloudId,...(row.open?faRequest(row):{action_index:row.index}),kind:draft.kind,audience_ids:draft.audienceIds,
    contact_ids:contactIds,manual_email:draft.manualEmail,manual_name:draft.manualName,
@@ -602,6 +745,7 @@ async function cacActivateStep(){
     ' El borrador se conserva; no se efectuó ningún envío.'),'error');
  }finally{
   cacBusy=false;
+  controls.forEach(el=>el.disabled=false);
   const button=document.getElementById?.('cac-send');
   if(button){button.disabled=false;button.textContent='Revisar destinatarios y activar';}
  }
@@ -714,21 +858,23 @@ function cacStepEditor(x,row,step){
  const select=(name,entries,value)=>'<select name="'+name+'" '+(immutable?'disabled':'')+'>'+entries.map(z=>
   '<option value="'+cacSafe(z[0])+'"'+(String(z[0])===String(value)?' selected':'')+'>'+cacSafe(z[1])+'</option>').join('')+'</select>';
  const audienceOptions=cacAudienceOptions(x,step),groupTarget=cacGroupTarget(x,row.action,step);
- const selectedCount=(step.audienceIds||[]).length+(step.contactIds||[]).length+(step.manualEmail?1:0);
  const scheduleLabel=step.scheduledFor?'Programado para '+cacSafe(new Date(step.scheduledFor).toLocaleString('es-CO')):'Envío inmediato';
+ const panel=n=>' id="cac-panel-'+n+'" role="tabpanel" tabindex="-1" aria-labelledby="cac-tab-'+n+'"'+(n===1?'':' hidden');
+ const history=immutable?'<div class="cac-confirm-heading"><span class="cac-step-kicker">03 · CONFIRMACIÓN</span><h4>'+cacSafe(cacStepLabel(step))+'</h4><p>'+cacSafe(step.title||'Sin asunto')+'</p></div>'+
+  (step.scheduledFor||step.activatedAt?'<p>'+cacSafe(new Date(step.scheduledFor||step.activatedAt).toLocaleString('es-CO'))+'</p>':'')+
+  '<p>Consulta el detalle del envío en Resultados de tu activación.</p>':'';
  return '<section id="cac-editor" class="cac-editor cac-editor-focused">'+
   '<div class="cac-editor-back"><button type="button" class="secondary" onclick="cacBackToCenter()">← Comunicaciones y reconocimientos</button>'+
-  '<span>Tu borrador se conserva al regresar.</span></div>'+
+  (immutable?'':'<span>Tu borrador se conserva al regresar.</span>')+'</div>'+
   '<div class="cac-heading cac-compose-heading"><div><small>'+(row.open?'PRODUCCIÓN ABIERTA':step.standalone?'ACCIÓN DEL PLAN':'SECUENCIA OPCIONAL · PASO '+(cacSequenceSteps(row.action).indexOf(step)+1))+
   '</small><h3>'+(step.kind==='reconocimiento'?'Preparar reconocimiento':'Preparar comunicación')+'</h3>'+
-  '<p>Redacta un mensaje claro. Nada se enviará sin tu confirmación.</p></div>'+
+  (immutable?'<p>Consulta el contenido y los destinatarios de esta versión.</p>':'<p>Nada se enviará sin tu confirmación.</p>')+'</div>'+
+  '<div class="cac-compose-tools">'+(typeof faRowLinks==='function'?faRowLinks(x,row,step.kind):'')+
   (immutable?'<span class="cac-pill">'+cacSafe(cacStepLabel(step))+'</span>':
-   '<button type="button" class="secondary cac-editor-remove" onclick="cacDeleteStep()">Eliminar borrador</button>')+'</div>'+
-  (typeof faRowLinks==='function'?faRowLinks(x,row,step.kind):'')+
-  '<div class="cac-compose-guide"  aria-label="Pasos para activar">'+
-  '<span><b>1</b> Mensaje</span><span><b>2</b> Destinatarios</span><span><b>3</b> Confirmación</span></div>'+
-  '<div class="cac-compose-grid"><form id="cac-form" onsubmit="cacSaveStep(event)" oninput="cacPreview()">'+
-  '<section class="cac-form-block cac-message-block"><div class="cac-form-block-heading">'+
+   '<button type="button" class="secondary cac-editor-remove" onclick="cacDeleteStep()">Eliminar borrador</button>')+'</div></div>'+
+  cacComposeTabs()+
+  '<div class="cac-compose-grid"><form id="cac-form" data-panel="1" novalidate onsubmit="cacSaveStep(event)" oninput="cacComposeInput(event)">'+
+  '<section class="cac-form-block cac-message-block"'+panel(1)+'><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">01 · CONTENIDO</span><h4>'+(designed?'Mensaje del diseño comunicacional':'¿Qué necesitas comunicar?')+'</h4>'+
    '<p>'+(designed?'Revisa los insumos de Diseño, completa el mensaje y confirma los destinatarios.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
    cacContext(x,row.action,step,immutable)+
@@ -743,12 +889,13 @@ function cacStepEditor(x,row,step){
     ' value="'+cacSafe(step.title||'')+'" placeholder="¿Qué deben entender o hacer?">')+
    field('Mensaje','<textarea name="message" maxlength="2400" rows="6" required '+(immutable?'readonly':'')+
     ' placeholder="Un mensaje sencillo, directo y útil.">'+cacSafe(step.body||'')+'</textarea>')+
+   (immutable?'':'<small class="cac-inline-help">Usa {{nombre}} o {{intervencion}} para personalizar el mensaje.</small>')+
    field('Acción esperada o refuerzo','<textarea name="cta" maxlength="450" rows="2" '+(immutable?'readonly':'')+'>'+cacSafe(step.cta||'')+'</textarea>')+
    (!row.open&&step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'?(immutable?(step.pulsePublicationId?'<p class="cac-inline-help">Incluye enlace de valoración emocional.</p>':''):'<label class="cac-check"><input type="checkbox" name="pulseFeedback" '+(step.pulseFeedback!==false?'checked':'')+'><span>Incluir valoración emocional al final del correo (voluntaria y sin nombre o correo).</span></label>'):'')+
   '</section>'+
-  '<section class="cac-form-block cac-recipients-block"><div class="cac-form-block-heading">'+
+  '<section class="cac-form-block cac-recipients-block"'+panel(2)+'><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">02 · DESTINATARIOS</span><h4>¿A quién va dirigido?</h4>'+
-   (groupTarget?'<p>Alcance: '+cacSafe(groupTarget.names.join(', '))+'</p>':'<p>Puedes elegir una persona, una audiencia o combinar ambas opciones.</p>')+'</div>'+
+   (groupTarget?'<p>Grupos seleccionados · '+cacSafe(groupTarget.names.join(', '))+'</p>':'<p>Puedes elegir una persona, una audiencia o combinar ambas opciones.</p>')+'</div>'+
    cacGroupsHTML(x,groupTarget,immutable)+
    (groupTarget?'<div class="cac-target-chooser"><p>'+groupTarget.contacts.length+' personas con correo válido, de '+groupTarget.people.length+' integrantes. Se contactará únicamente a integrantes de los grupos seleccionados.</p>'+(!groupTarget.valid?'<p class="notice">Revisa los grupos en Gestión de audiencias.</p>':groupTarget.contacts.length>40?'<p class="notice">Divide el grupo: máximo 40 contactos por activación.</p>':'')+'</div>':'<div class="cac-target-chooser"><div class="cac-target-direct"><span class="cac-target-label">✉ Correo individual</span>'+
    '<div class="cac-two">'+
@@ -764,36 +911,41 @@ function cacStepEditor(x,row,step){
      audienceOptions.replace(/^<div class="cac-audience-grid">/,'').replace(/<\/div>$/,'')+
     '</div></div></div></details>'+
     cacContactOptions(x,step)+'</div>'+
-   '<p class="cac-inline-help">'+(selectedCount?selectedCount+' selección(es) configurada(s). ':'')+
-    'HACERLO verificará correos únicos antes del envío. Hasta 40 personas por activación.</p>'+
-   '</div>')+'</section>'+
+   (immutable?'':'<p class="cac-inline-help">HACERLO verifica correos únicos antes del envío. Hasta 40 personas por activación.</p>')+
+   '</div>')+
+   (immutable||groupTarget?'':'<button class="secondary cac-other-version" type="button" onclick="cacDuplicateForAudience()">Versión para otro destinatario</button>')+'</section>'+
+   '<section class="cac-confirm-block"'+panel(3)+'>'+(immutable?history:
+   '<div class="cac-confirm-heading"><span class="cac-step-kicker">03 · CONFIRMACIÓN</span>'+
+    '<h4>Revisa el envío</h4></div>'+
+   '<dl class="cac-review"><div><dt>Asunto</dt><dd data-cac-subject></dd></div>'+
+    '<div><dt>Destinatarios</dt><dd data-cac-targets></dd><dd class="cac-inline-help" id="cac-recipient-check"></dd></div></dl>'+
    '<details class="cac-editor-more" '+(step.scheduledFor?'open':'')+'>'+
-    '<summary><span><strong>Personalizar momento y tipo de activación</strong><small>Opcional · '+scheduleLabel+'</small></span><span aria-hidden="true">⌄</span></summary>'+
+    '<summary><span><strong>Momento y propósito del envío</strong><small data-cac-schedule>'+scheduleLabel+'</small></span><span aria-hidden="true">⌄</span></summary>'+
     '<div class="cac-editor-more-fields"><div class="cac-two">'+
       field('Propósito',select('stage',CAC_STAGES.map(z=>[z.id,z.label]),step.stage))+
       '<input type="hidden" name="kind" value="'+cacSafe(step.kind)+'">'+
     '</div>'+
     field('Fecha y hora del envío (opcional)','<input type="datetime-local" name="scheduledFor" '+(immutable?'readonly':'')+
       ' value="'+cacSafe(cacFormDate(step.scheduledFor))+'">')+
-    '<p class="cac-inline-help">Sin fecha se envía ahora; con fecha se programa entre 10 minutos y 30 días antes. Usa {{nombre}} y {{intervencion}} para personalizar.</p></div>'+
+    '<p class="cac-inline-help">Déjala en blanco para enviar ahora o elige una fecha entre 10 minutos y 30 días a partir de este momento.</p></div>'+
    '</details>'+
-   (immutable?'':'<div class="cac-confirm-block"><div class="cac-confirm-heading"><span class="cac-step-kicker">03 · REVISIÓN</span>'+
-    '<h4>Revisa y decide</h4><p>Guardar un borrador nunca envía un correo.</p></div>'+
-    '<label class="cac-check"><input type="checkbox" name="authorized"><span>Confirmo que tengo autorización para contactar a los destinatarios.</span></label>'+
-    '<p id="cac-send-state" class="cac-send-state" role="status" '+(cacSendConnectionHtml()?'':'hidden')+'>'+cacSafe(cacSendConnectionHtml())+'</p>'+
-    '<div class="cac-actions"><button class="secondary" type="submit">Guardar borrador</button>'+
-     (groupTarget?'':'<button class="secondary" type="button" onclick="cacDuplicateForAudience()">Versión para otro destinatario</button>')+
-     '<button class="primary" type="button" id="cac-send" onclick="cacActivateStep()">Revisar destinatarios y activar</button></div>'+
-    '<p id="cac-action-feedback" class="cac-action-feedback" role="status" aria-live="polite" hidden></p></div>')+
-   '<p class="cac-inline-help" id="cac-recipient-check">La verificación de destinatarios se realiza al activar.</p>'+
-   '</form><aside class="cac-preview-panel"><div class="cac-preview-top">VISTA PREVIA · ASÍ RECIBIRÁN EL CORREO</div>'+
+   '<label class="cac-check"><input type="checkbox" name="authorized"><span>Confirmo que tengo autorización para contactar a los destinatarios.</span></label>'+
+   '<p id="cac-send-state" class="cac-send-state" role="status" '+(cacSendConnectionHtml()?'':'hidden')+'>'+cacSafe(cacSendConnectionHtml())+'</p>'+
+   '<div class="cac-actions"><button class="primary" type="button" id="cac-send" onclick="cacActivateStep()">Revisar destinatarios y activar</button></div>'+
+   '<p id="cac-action-feedback" class="cac-action-feedback" role="status" aria-live="polite" hidden></p>')+'</section>'+
+   '<div class="cac-compose-actions">'+
+    '<button type="button" class="secondary" hidden data-cac-prev onclick="cacMoveTo(Number(this.form.dataset.panel)-1)">← Atrás</button>'+
+    (immutable?'':'<button class="secondary" type="submit">Guardar borrador</button>')+
+    '<button type="button" class="primary" data-cac-next onclick="cacMoveTo(Number(this.form.dataset.panel)+1)">Destinatarios →</button></div>'+
+   (immutable?'':'<small role="status" data-cac-save></small>')+
+   '</form><div class="cac-preview-panel" role="complementary" aria-label="Vista previa del correo"><div class="cac-preview-top">VISTA PREVIA · ASÍ RECIBIRÁN EL CORREO</div>'+
    '<div class="cac-preview-paper" id="cac-preview">'+
     '<h3>'+cacSafe(step.title||'Asunto del correo')+'</h3>'+
     '<div class="cac-preview-message">'+cacSafe(step.body||'Aquí aparecerá el mensaje.').replace(/\n/g,'<br>')+'</div>'+
-    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+cacPreviewBrand()+'</div>'+
+    (step.cta?'<p class="cac-preview-cta"><b>Acción esperada</b><br>'+cacSafe(step.cta)+'</p>':'')+(!row.open&&step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'&&(immutable?step.pulsePublicationId:step.pulseFeedback!==false)?'<div class="cac-preview-cta"><b>Tu opinión cuenta</b><br>¿Cómo te sentiste con esta comunicación?<br><span style="color:#176d68">Valorar comunicación →</span></div>':'')+cacPreviewBrand()+'</div>'+
    '<button type="button" class="secondary" onclick="cacShareDraft()">Compartir</button>'+
     '<div class="cac-preview-check"><b>Chequeo conductual</b><p>¿Queda claro qué hacer, cuándo y por qué importa?</p></div>'+
-   '</aside></div></section>';
+   '</div></div></section>';
 }
 
 // Al abrir una sección secundaria, plegar las otras para reducir la carga visual.
@@ -860,21 +1012,25 @@ function cacContext(x,a,step,immutable){
  return (macro||r.message?`<details class="ca-context"><summary>Contexto estratégico</summary><small>${cacSafe(macro)}</small><p>${cacSafe(r.message||'')}</p></details>`:'')+
  `<details class="ca-context"><summary>Mecanismos conductuales · <span data-ca-count>${ddBrainCount(ids)}</span></summary>${immutable?cacSafe(ddBiasLabels({biases:ids}).join(', ')):ddBiasPicker({biases:ids})}</details>`;
 }
+function cacPendingGroups(form){
+ const pending=Array.from(form.querySelectorAll('[name="ca-group"]')).some(el=>el.checked!==el.defaultChecked);
+ if(pending)form.dataset.groupsPending='yes';else delete form.dataset.groupsPending;
+}
 function cacSetGroups(form){
  if(cacBusy||cacAiBusy)return;
  const row=cacAction(current()),step=cacStep(row);
  if(!step||step.status!=='draft')return;
  const ids=Array.from(form.querySelectorAll('[name="ca-group"]:checked'),v=>v.value);
- if(!ids.length&&!cacGroupTarget(current(),row.action,step))return;
+ if(!ids.length&&!cacGroupTarget(current(),row.action,step)){delete form.dataset.groupsPending;return;}
  if(!cacKeepVisibleDraft())return;
  Object.assign(step,{groupOverride:true,audienceGroupIds:ids,audienceIds:[],contactIds:[],manualEmail:'',manualName:''});
  cacAiSuggestion=null;cacMessage='Destinatarios actualizados. Revisa la selección antes de enviar.';if(!current().temporary)save();render();
- document.querySelector('.cac-recipients-block')?.scrollIntoView?.({block:'nearest'});
+ cacMoveTo(2);
 }
 function cacGroupsHTML(x,target,immutable){
  if(immutable||!target&&!x.audienceGroupsV1?.length)return '';
  return `<details class="ca-context"><summary>${target?'Cambiar grupos o volver a destinatarios individuales':'Elegir grupos'}</summary>
- ${(x.audienceGroupsV1||[]).map(g=>`<label><input name="ca-group" onchange="this.form.dataset.groupsPending='yes'" type="checkbox"  value="${cacSafe(g.id)}" ${target?.ids.includes(String(g.id))?'checked':''}>${cacSafe(g.name)}</label>`).join('')}
+ ${(x.audienceGroupsV1||[]).map(g=>`<label><input name="ca-group" onchange="cacPendingGroups(this.form)" type="checkbox"  value="${cacSafe(g.id)}" ${target?.ids.includes(String(g.id))?'checked':''}>${cacSafe(g.name)}</label>`).join('')}
  <button type="button" class="secondary" onclick="cacSetGroups(this.form)">Aplicar selección</button>
  <small>Reemplaza los destinatarios. Sin grupos puedes elegir audiencias o personas.</small></details>`;
 }
