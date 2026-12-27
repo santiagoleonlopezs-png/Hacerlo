@@ -380,7 +380,7 @@ if(page==='Intervenciones'){a.innerHTML=hcxHero('Plan de cambio',x,'Convierte de
 if(page==='Grafo de adopción'){renderAdoptionGraphPage(a,hcxHero('Grafo de adopción',x,'Explora quién influye, cómo se relacionan los actores y dónde aparecen barreras.','RDAIM · ANÁLISIS','◎'),x);return}
 if(page==='Pensamiento sistémico'){sysHubRender(a,x);return}
 if(page==='Simulación de agentes'){a.innerHTML=renderABMExperiencePage(x);return}
-if(page==='Analítica'){a.innerHTML=renderMeasurementPage(x);void medLoadExternal();return}}
+if(page==='Analítica'){a.innerHTML=medBoard.renderBoard(x)+hcxFold('Comparador, fuentes y seguimiento independiente','',renderMeasurementPage(x));void medLoadExternal();return}}
 
 
 const RESULT_TYPES=['Porcentaje de adopción','Porcentaje de cumplimiento','Frecuencia de comportamiento','Nivel de participación','Calidad de las relaciones','Nivel de capacidades','Índice de percepción','Nivel de desempeño','Tiempo o eficiencia','Impacto en resultados','Conteo de eventos o casos'];
@@ -687,7 +687,7 @@ function stageHome(x,index){
    stageCard('Indicadores','Revisa los valores registrados y su evolución frente a las metas.',count(x.indicators,'indicador','indicadores')),
    stageCard('Encuestas y experiencias','Consulta las respuestas y lo que las personas reportan.',count(x.surveys,'instrumento','instrumentos'))
   ];
-  below=hcxFold('Tablero de medición','',renderMeasurementPage(x,true));
+  below=medBoard.renderBoard(x)+hcxFold('Comparador, fuentes y seguimiento independiente','',renderMeasurementPage(x,true));
  }
  return `<div class="results-home results-stage-stack stage-overview" data-phase="${index}">${stageHeading(index,heading)}
   <section class="results-home-main stage-grid" aria-label="Herramientas de ${safe(phases[index][1])}">${cards.join('')}</section>${below}</div>`;

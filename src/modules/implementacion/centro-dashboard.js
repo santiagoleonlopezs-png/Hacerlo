@@ -124,7 +124,7 @@ const activationDashboard=(()=>{
   const rows=routes.filter(r=>r.published_at&&r.status!=='draft');
   let clipped=routes.length>=100,failed=false;
   for(let i=0;i<rows.length;i+=3){
-   if(state!==s)return [];
+   if(s.active?!s.active():state!==s)return [];
    await Promise.all(rows.slice(i,i+3).map(async r=>{
     try{
      const {enrollments}=await lrRequest(x,{action:'results',routeId:r.id});
@@ -170,5 +170,5 @@ const activationDashboard=(()=>{
    <div class="ad-filters">${input('from','Desde')}${input('to','Hasta')}${input('audience','Audiencia',list(x.audiences))}${input('group','Grupo',list(x.audienceGroupsV1))}</div>
    <div data-output aria-live="polite">Consultando resultados…</div></section>`;
  }
- return {render,filter,refresh,summarize};
+ return {render,filter,refresh,summarize,readMail,readRoutes};
 })();
