@@ -458,21 +458,129 @@ function ddRouteRows(x){
 function ddRouteMatches(x,r,f){
  const match=(ids,selected)=>!selected?.length||ids.includes('__transversal__')||selected.some(id=>ids.includes(id));
  return match(ddRecordAudienceIds(x,r),f.audience)&&match(ddBehaviorIds(r),f.behavior)&&
-  (!f.group?.length||ddAudienceIds(r).includes('__transversal__')||f.group.some(id=>ddGroupIds(r).includes(id)));
+  (!f.group?.length||ddAudienceIds(r).includes('__transversal__')||f.group.some(id=>ddGroupIds(r).includes(id)))&&
+  (!f.channel?.length||ddTxChannels(x,r).some(channel=>f.channel.includes(channel)));
 }
-function ddRouteFilter(box){
- const x=current(),f=ddState(x,'communication').routeFilter??={};
- const root=box.closest('.dd-road'),key=box.name;
- f[key]=Array.from(root.querySelectorAll('input[name="'+key+'"]:checked'),v=>v.value);
- box.closest('details').querySelector('b').textContent=f[key].length||'Todos';
- const rows=ddRecords(x,'communication');
+function ddTxGroups(x){return typeof audGroups==='function'?audGroups(x):[];}
+function ddTxPerspective(x,s){
+ return s.txView==='behavior'||(s.txView==='group'&&ddTxGroups(x).length)?s.txView:'audience';
+}
+function ddTxCount(model){
+ const n=model.stations.length,lines=n?model.routes.length:0;
+ return n+(n===1?' mensaje':' mensajes')+' · '+lines+(lines===1?' línea':' líneas');
+}
+function ddTxChannels(x,r){
+ const linked=ddLinkedActions(x,'communication',r.id);
+ return linked.length?[...new Set(linked.map(({action})=>action.communicationExecutionV1?.channel||ddPlanChannel(action)))]:['Por definir'];
+}
+function ddTxFilterFields(x){
+ const scope=rows=>[{id:'__transversal__',name:'Transversal'},...ddRows(rows)];
+ const channels=[...new Set(ddRecords(x,'communication').flatMap(r=>ddTxChannels(x,r)))];
+ return [
+  ['audience','Audiencia','Todas las audiencias','audiencias',scope(x.audiences)],
+  ['group','Grupo','Todos los grupos','grupos',ddTxGroups(x)],
+  ['behavior','Comportamiento','Todos los comportamientos','comportamientos',scope(x.behaviors)],
+  ['channel','Canal','Todos los canales','canales',channels.map(id=>({id,name:id}))]
+ ];
+}
+function ddTxFilters(x,s){
+ const f=s.routeFilter||{};
+ return '<div class="cp-filters ddtx-filters">'+ddTxFilterFields(x).map(([key,label,all,plural,items])=>{
+  const active=f[key]||[],multiple=active.length>1;
+  const options=items.filter(v=>v.id!=null).map(v=>'<option value="'+safe(v.id)+'" '+(!multiple&&active.includes(ddId(v.id))?'selected':'')+'>'+safe(v.name||'Sin nombre')+'</option>').join('');
+  return '<select aria-label="'+label+'" name="'+key+'" data-plural="'+plural+'" onchange="ddTxPick(this)" '+(items.length?'':'disabled')+'>'+
+   '<option value="">'+all+'</option>'+options+
+   '<option data-ddtx-multi value="" '+(multiple?'selected':'hidden')+'>'+active.length+' '+plural+'</option>'+
+   (items.length>1?'<option data-ddtx-more value="">Seleccionar varios…</option>':'')+'</select>';
+ }).join('')+'</div><div class="ddtx-checks" hidden></div>';
+}
+function ddTxSyncFilters(root,f){
+ root.querySelectorAll('.ddtx-filters select').forEach(select=>{
+  const ids=f[select.name]||[],multiple=ids.length>1,summary=select.querySelector('[data-ddtx-multi]');
+  summary.hidden=!multiple;
+  summary.textContent=ids.length+' '+select.dataset.plural;
+  if(multiple)summary.selected=true;
+  else select.value=ids[0]||'';
+ });
+ root.querySelector('[data-ddtx-reset]').hidden=!Object.values(f).some(ids=>ids.length);
+}
+function ddTxPick(select){
+ const root=select.closest('.dd-road'),checks=root.querySelector('.ddtx-checks'),option=select.selectedOptions[0];
+ const f=ddState(current(),'communication').routeFilter||{};
+ if(option.hasAttribute('data-ddtx-more')||option.hasAttribute('data-ddtx-multi')){
+  ddTxSyncFilters(root,f);
+  const ids=f[select.name]||[];
+  checks.innerHTML='<fieldset><legend>'+safe(select.getAttribute('aria-label'))+'</legend><div>'+
+   Array.from(select.options).filter(o=>o.value).map(o=>'<label><input type="checkbox" name="'+select.name+'" value="'+safe(o.value)+'" '+(ids.includes(o.value)?'checked':'')+' onchange="ddRouteFilter(this)"><span>'+safe(o.textContent)+'</span></label>').join('')+
+   '</div></fieldset><div class="lc-tools"><button type="button" class="secondary" onclick="ddTxCloseChoices(this)">Listo</button></div>';
+  checks.hidden=false;
+  checks.querySelector('input')?.focus({preventScroll:true});
+  return;
+ }
+ checks.hidden=true;
+ ddRouteFilter(select);
+}
+function ddTxCloseChoices(button){
+ const checks=button.closest('.ddtx-checks'),key=checks.querySelector('input')?.name;
+ checks.hidden=true;
+ button.closest('.dd-road').querySelector('.ddtx-filters select[name="'+key+'"]')?.focus({preventScroll:true});
+}
+function ddTxControls(x,s,model){
+ const view=ddTxPerspective(x,s),orientation=model.vertical?'vertical':'horizontal';
+ const choice=(field,value,title,active)=>'<button type="button" data-ddtx-'+field+'="'+value+'" aria-pressed="'+(value===active)+'" onclick="ddTxChoose(this)">'+title+'</button>';
+ const reset='<button type="button" class="secondary" data-ddtx-reset '+(Object.values(s.routeFilter||{}).some(ids=>ids.length)?'':'hidden')+' onclick="ddRouteFilter(this,true)">Limpiar filtros</button>';
+ const list='<button type="button" class="secondary" onclick="ddTxToggleList()">'+(s.txList?'Ver mapa':'Vista de lista')+'</button>';
+ return '<div class="lc-heading"><div><h2>Ruta de comunicación</h2><p class="dd-note" data-ddtx-count aria-live="polite">'+ddTxCount(model)+'</p></div>'+
+  (s.txList?'<div class="lc-tools">'+reset+list+'</div>':
+   '<div class="lc-choice" role="group" aria-label="Agrupar líneas">'+choice('view','audience','Por audiencia',view)+choice('view','behavior','Por comportamiento',view)+
+    (ddTxGroups(x).length?choice('view','group','Por grupo',view):'')+'</div>')+'</div>'+
+  ddTxFilters(x,s)+
+  (s.txList?'':'<div class="lc-toolbar"><div class="lc-choice" role="group" aria-label="Orientación">'+
+   choice('orientation','horizontal','↔ Horizontal',orientation)+choice('orientation','vertical','↕ Vertical',orientation)+
+   '</div><div class="lc-tools">'+reset+list+'<button type="button" class="secondary" onclick="ddTxFit()">Ver mapa</button>'+
+   '<button type="button" class="secondary" data-ddtx-expand aria-pressed="'+!!s.txExpanded+'" onclick="ddTxExpand()">'+(s.txExpanded?'Salir de pantalla completa':'⛶ Pantalla completa')+'</button></div></div>');
+}
+function ddTxChoose(button){
+ const x=current(),s=ddState(x,'communication'),root=button.closest('.dd-road');
+ if(button.getAttribute('aria-pressed')==='true')return;
+ if(button.dataset.ddtxView)s.txView=button.dataset.ddtxView;
+ else s.txOrientation=button.dataset.ddtxOrientation;
+ for(const option of button.parentElement.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
+ ddTxRefresh(root,x,s);
+}
+function ddTxRefresh(root,x,s){
+ const model=ddTxModel(x,s),content=root.querySelector('[data-ddtx-content]');
+ root.querySelector('[data-ddtx-count]').textContent=ddTxCount(model);
+ if(!content)return;
+ s.txCamera=null;
+ content.innerHTML=ddTxCanvas(x,s,model);
+ ddTxMount(root,x);
+}
+function ddRouteFilter(box,clear=false){
+ const x=current(),s=ddState(x,'communication'),root=box.closest('.dd-road'),rows=ddRecords(x,'communication');
+ const checks=root.querySelector('.ddtx-checks'),f=clear?{}:{...s.routeFilter};
+ if(!clear)f[box.name]=box.tagName==='SELECT'?(box.value?[box.value]:[]):Array.from(checks.querySelectorAll('input:checked'),v=>v.value);
+ const selected=rows.find(r=>ddId(r.id)===s.openId);
+ if(selected&&!ddRouteMatches(x,selected,f)){
+  if(root.querySelector('.ddtx-detail')&&!ddTxOK()){
+   if(box.type==='checkbox')box.checked=!box.checked;
+   ddTxSyncFilters(root,s.routeFilter||{});
+   return;
+  }
+  s.openId=null;
+  root.querySelector('.ddtx-detail')?.remove();
+  root.querySelector('.ddtx-layout')?.classList.remove('ddtx-has-detail');
+ }
+ if(clear)checks.hidden=true;
+ s.routeFilter=f;
+ ddTxSyncFilters(root,f);
  let n=0;
  root.querySelectorAll('[data-road]').forEach(node=>{
   node.hidden=!ddRouteMatches(x,rows[Number(node.dataset.road)],f);
   if(!node.hidden)node.querySelector('.dd-num').textContent=String(++n).padStart(2,'0');
  });
  const empty=root.querySelector('[data-empty]');if(empty)empty.hidden=n>0;
- const shell=root.querySelector('[data-ddtx-content]');if(shell){const state=ddState(x,'communication');state.txCamera=null;shell.innerHTML=ddTxCanvas(x,state);ddTxMount(root,x);}
+ ddTxRefresh(root,x,s);
 }
 function ddRouteMove(i,delta,to=null){
  const x=current(),s=ddState(x,'communication'),rows=ddRouteRows(x),shown=rows.filter(v=>ddRouteMatches(x,v.r,s.routeFilter||{}));
@@ -485,7 +593,7 @@ function ddRouteMove(i,delta,to=null){
 }
 function ddRoute(x,s){
  const rows=ddRouteRows(x),f=s.routeFilter||{};
- const filter=(key,label,items)=>`<details><summary>${label} · <b>${f[key]?.length||'Todos'}</b></summary>${[{id:'__transversal__',name:'Transversal'},...items].filter(v=>v.id!=null&&(key!=='group'||v.id!=='__transversal__')).map(v=>`<label><input type="checkbox" name="${key}" value="${safe(v.id)}" ${f[key]?.includes(String(v.id))?'checked':''} onchange="ddRouteFilter(this)">${safe(v.name)}</label>`).join('')}</details>`;
+ const model=ddTxModel(x,s);
  let n=0;
  const cards=s.txList?rows.map(({r,i})=>{
   const visible=ddRouteMatches(x,r,f),aud=ddAudienceTarget(x,r)?.name,beh=ddBehavior(x,ddBehaviorIds(r))?.name;
@@ -498,7 +606,10 @@ function ddRoute(x,s){
    </details><div><button type="button" aria-label="Subir mensaje" onclick="ddRouteMove(${i},-1)">↑</button><button type="button" aria-label="Bajar mensaje" onclick="ddRouteMove(${i},1)">↓</button></div>
   </div>`;
  }).join(''):'';
- return `<section class="panel dd-road"><div class="lc-heading"><h2>Ruta de comunicación</h2><button type="button" class="secondary" onclick="ddTxToggleList()">${s.txList?'Ver mapa':'Vista de lista'}</button></div><div class="dd-road-filters">${filter('audience','Audiencias',ddRows(x.audiences))}${filter('behavior','Comportamientos',ddRows(x.behaviors))}${typeof audGroups==='function'&&audGroups(x).length?filter('group','Grupos',audGroups(x)):''}</div>${s.txList?cards+`<p data-empty ${n?'hidden':''}>Sin mensajes para esta selección.</p>`:`<div class="ddtx-shell ${s.txExpanded?'ddtx-expanded':''}" data-ddtx-shell><div class="lc-heading ddtx-heading"><h2>Mapa de transmisión narrativa</h2><div class="lc-tools"><button type="button" class="secondary" onclick="ddTxFit()">Ver mapa</button><button type="button" class="secondary" data-ddtx-expand aria-pressed="${!!s.txExpanded}" onclick="ddTxExpand()">${s.txExpanded?'Salir de pantalla completa':'⛶ Pantalla completa'}</button></div></div><div class="ddtx-layout ${s.openId?'ddtx-has-detail':''}"><div data-ddtx-content>${ddTxCanvas(x,s)}</div>${ddTxDetail(x,s)}</div></div>`}</section>`;
+ const detail=!s.txList&&model.stations.some(m=>ddId(m.r.id)===s.openId)?ddTxDetail(x,s):'';
+ const content=s.txList?cards+'<p data-empty '+(n?'hidden':'')+'>Sin mensajes para esta selección.</p>':
+  '<div class="ddtx-layout '+(detail?'ddtx-has-detail':'')+'"><div data-ddtx-content role="region" aria-label="Mapa de transmisión narrativa">'+ddTxCanvas(x,s,model)+'</div>'+detail+'</div>';
+ return '<section class="panel dd-road lc-panel"><div class="ddtx-shell '+(s.txExpanded?'ddtx-expanded':'')+'" data-ddtx-shell>'+ddTxControls(x,s,model)+content+'</div></section>';
 }
 function ddEdit(kind,index){
  const x=current(),r=ddRecords(x,kind)[index];if(!r)return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
@@ -1163,64 +1274,83 @@ async function ddSessionSuggest(button){
 /* Transmisión narrativa: representación de los mensajes guardados, sin datos paralelos. */
 const DDTX_COLORS=['#42d6c5','#8ab8ff','#d6a4f4','#f2c078','#ed93ae','#a8d88b','#76d3ef','#c9c3fa'];
 function ddTxModel(x,s){
- const catalog=ddRows(x.audiences).filter(a=>a.id!=null).map(a=>({id:ddId(a.id),label:a.name||'Sin nombre'}));
- const all=catalog.map(a=>a.id), known=new Set(all);
+ const view=ddTxPerspective(x,s),vertical=s.txOrientation==='vertical';
+ const source=view==='group'?ddTxGroups(x):view==='behavior'?x.behaviors:x.audiences;
+ const noun=view==='group'?'grupo':view==='behavior'?'comportamiento':'audiencia';
+ const catalog=ddRows(source).filter(a=>a.id!=null).map(a=>({id:ddId(a.id),label:a.name||'Sin nombre'}));
+ const all=catalog.map(a=>a.id),known=new Set(all),filter=s.routeFilter?.[view];
  const messages=ddRouteRows(x).filter(({r})=>ddRouteMatches(x,r,s.routeFilter||{})).map(({r,i})=>{
-  const raw=ddRecordAudienceIds(x,r),transversal=raw.includes('__transversal__');
-  let ids=transversal?all.slice():[...new Set(raw)];
-  if(!ids.length)ids=['__missing__'];
-  return {r,i,ids,transversal, title:r.purpose||r.topic||'Mensaje estratégico'};
+  const raw=view==='group'?ddGroupIds(r):view==='behavior'?ddBehaviorIds(r):ddRecordAudienceIds(x,r);
+  const transversal=raw.includes('__transversal__')||(view==='group'&&!raw.length&&ddAudienceIds(r).includes('__transversal__'));
+  const ids=transversal?all.slice():[...new Set(raw)];
+  if(!ids.length)ids.push(transversal?'__transversal__':'__missing__');
+  return {r,i,ids,transversal,title:r.purpose||r.topic||'Mensaje estratégico'};
  });
  const active=new Set(messages.flatMap(m=>m.ids));
- const routes=[...catalog.filter(a=>!s.routeFilter?.audience?.length||s.routeFilter.audience.includes('__transversal__')||s.routeFilter.audience.includes(a.id)||active.has(a.id)),...[...active].filter(id=>!known.has(id)).map(id=>({id,label:id==='__missing__'?'Sin audiencia asignada':'Audiencia no disponible'}))].map((r,i)=>({...r,color:DDTX_COLORS[(known.has(r.id)?all.indexOf(r.id):all.length+i)%DDTX_COLORS.length],y:100+i*112}));
- const byId=new Map(routes.map(r=>[r.id,r])), start=180, step=260, width=Math.max(560,start+messages.length*step+50),height=Math.max(300,100+(routes.length-1)*112+98);
+ const extra=[...active].filter(id=>!known.has(id)).map(id=>({id,label:id==='__missing__'?'Sin '+noun:id==='__transversal__'?'Transversal':noun[0].toUpperCase()+noun.slice(1)+' no disponible'}));
+ const routes=[...catalog.filter(a=>!filter?.length||filter.includes('__transversal__')||filter.includes(a.id)||active.has(a.id)),...extra]
+  .map((r,i)=>({...r,color:DDTX_COLORS[(known.has(r.id)?all.indexOf(r.id):all.length+i)%DDTX_COLORS.length],cross:vertical?120+i*228:100+i*112}));
+ // Las rutas avanzan por el eje principal. Las etiquetas conservan su orientación al cambiar de vista.
+ const byId=new Map(routes.map(r=>[r.id,r])),start=vertical?100:180,step=vertical?152:260;
+ const length=Math.max(vertical?330:560,start+messages.length*step+50);
+ const span=Math.max(vertical?280:300,(routes.at(-1)?.cross||0)+(vertical?120:98));
  const stations=messages.map((m,k)=>{
-  const rs=m.ids.map(id=>byId.get(id)).filter(Boolean).sort((a,b)=>a.y-b.y);
-  return {...m,k,x:start+k*step+130,y:rs[Math.floor((rs.length-1)/2)]?.y||100,rs,shared:rs.length>1};
+  const rs=m.ids.map(id=>byId.get(id)).filter(Boolean).sort((a,b)=>a.cross-b.cross);
+  const along=start+(k+.5)*step,cross=rs[Math.floor((rs.length-1)/2)]?.cross||100;
+  return {...m,k,along,cross,x:vertical?cross:along,y:vertical?along:cross,rs,shared:rs.length>1};
  });
- return {routes,stations,start,step,width,height};
+ return {routes,stations,start,step,width:vertical?span:length,height:vertical?length:span,vertical,view,length};
 }
 function ddTxPaths(model){
- const out=[];
+ const out=[],point=(a,b)=>model.vertical?b+' '+a:a+' '+b;
+ const line=(a,b,cross)=>'M '+point(a,cross)+' L '+point(b,cross);
+ const half=model.vertical?70:115,join=model.vertical?40:48,bend=(half-join)*.5;
  for(const r of model.routes){
   let x=model.start-25;
   for(const m of model.stations){
-   const left=m.x-115,right=m.x+115,join=m.x-48,split=m.x+48,selected=m.ids.includes(r.id);
-   if(left>x)out.push({d:'M '+x+' '+r.y+' H '+left,color:r.color});
+   const left=m.along-half,right=m.along+half,from=m.along-join,to=m.along+join,selected=m.ids.includes(r.id);
+   if(left>x)out.push({d:line(x,left,r.cross),color:r.color});
    if(selected&&m.shared){
-    out.push({d:'M '+left+' '+r.y+' C '+(left+36)+' '+r.y+' '+(join-25)+' '+m.y+' '+join+' '+m.y,color:r.color});
-    out.push({d:'M '+split+' '+m.y+' C '+(split+25)+' '+m.y+' '+(right-36)+' '+r.y+' '+right+' '+r.y,color:r.color});
-   }else out.push({d:'M '+left+' '+r.y+' H '+right,color:r.color,opacity:selected ? .95 : .46});
+    out.push({d:'M '+point(left,r.cross)+' C '+point(left+bend,r.cross)+' '+point(from-bend,m.cross)+' '+point(from,m.cross),color:r.color});
+    out.push({d:'M '+point(to,m.cross)+' C '+point(to+bend,m.cross)+' '+point(right-bend,r.cross)+' '+point(right,r.cross),color:r.color});
+   }else out.push({d:line(left,right,r.cross),color:r.color,opacity:selected ? .95 : .46});
    x=right;
   }
-  out.push({d:'M '+x+' '+r.y+' H '+(model.width-26),color:r.color});
+  out.push({d:line(x,model.length-26,r.cross),color:r.color});
  }
- for(const m of model.stations.filter(m=>m.shared))out.push({d:'M '+(m.x-48)+' '+m.y+' H '+(m.x+48),color:'#91e4d2',shared:true});
+ for(const m of model.stations.filter(m=>m.shared))out.push({d:line(m.along-join,m.along+join,m.cross),color:'#91e4d2',shared:true});
  return out;
 }
 function ddTxSvgPaths(model,width=2.3){
  return ddTxPaths(model).map(p=>'<path d="'+p.d+'" fill="none" stroke="'+p.color+'" stroke-width="'+(p.shared?width+1:width)+'" opacity="'+(p.opacity??.88)+'" stroke-linecap="round" stroke-linejoin="round"/>').join('');
 }
-function ddTxCanvas(x,s){
- const m=ddTxModel(x,s);
+function ddTxCanvas(x,s,m=ddTxModel(x,s)){
  if(!m.stations.length)return '<div class="lc-empty ddtx-empty">Sin mensajes para esta selección.</div>';
- const labels=m.routes.map(r=>'<div class="ddtx-label" style="left:12px;top:'+(r.y-20)+'px;--tx-color:'+r.color+'" title="'+safe(r.label)+'"><i></i><span>'+safe(r.label)+'</span></div>').join('');
- const picks=m.stations.map(n=>'<button type="button" class="ddtx-message'+(s.openId===ddId(n.r.id)?' ddtx-picked':'')+'" data-ddtx-station="'+n.i+'" data-ddtx-order="'+n.k+'" style="left:'+(n.x-104)+'px;top:'+(n.y-56)+'px;--tx-color:'+(n.shared?'#91e4d2':n.rs[0]?.color||'#42d6c5')+'" onclick="ddTxSelect('+n.i+')" title="'+safe(n.title+' · '+(ddAudienceTarget(x,n.r)?.name||'Sin audiencia asignada'))+'" aria-pressed="'+(s.openId===ddId(n.r.id))+'"><span class="ddtx-message-title">'+safe(n.title)+'</span><small>'+safe(n.transversal?'Transversal':n.shared?n.rs.length+' audiencias':ddGroupIds(n.r).length?'Grupo de audiencia':'')+'</small><i></i></button>').join('');
+ const labels=m.routes.map(r=>'<div class="ddtx-label" style="left:'+(m.vertical?r.cross-94:12)+'px;top:'+(m.vertical?14:r.cross-20)+'px;--tx-color:'+r.color+'" title="'+safe(r.label)+'"><i></i><span>'+safe(r.label)+'</span></div>').join('');
+ const picks=m.stations.map(n=>'<button type="button" class="ddtx-message'+(s.openId===ddId(n.r.id)?' ddtx-picked':'')+'" data-ddtx-station="'+n.i+'" data-ddtx-order="'+n.k+'" style="left:'+(n.x-104)+'px;top:'+(n.y-56)+'px;--tx-color:'+(n.shared?'#91e4d2':n.rs[0]?.color||'#42d6c5')+'" onclick="ddTxSelect('+n.i+')" title="'+safe(n.title+' · '+(ddAudienceTarget(x,n.r)?.name||'Sin audiencia asignada'))+'" aria-pressed="'+(s.openId===ddId(n.r.id))+'"><span class="ddtx-message-title">'+safe(n.title)+'</span><small>'+safe(n.transversal?'Transversal':n.shared?n.rs.length+(m.view==='group'?' grupos':m.view==='behavior'?' comportamientos':' audiencias'):ddGroupIds(n.r).length?'Grupo de audiencia':'')+'</small><i></i></button>').join('');
  const mini='<svg viewBox="0 0 '+m.width+' '+m.height+'" preserveAspectRatio="xMidYMid meet" data-ddtx-mini aria-hidden="true">'+ddTxSvgPaths(m,5)+m.stations.map(n=>'<circle cx="'+n.x+'" cy="'+n.y+'" r="6" fill="#b2ddd3"/>').join('')+'<rect data-ddtx-mini-view fill="#42d6c51a" stroke="#42d6c5" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
- return '<div class="lc-viewport ddtx-viewport" data-ddtx-viewport tabindex="0" aria-label="Mapa de transmisión desplazable. Arrastra el fondo o usa las flechas; selecciona un mensaje para editar."><div class="lc-world ddtx-world" data-ddtx-world style="width:'+m.width+'px;height:'+m.height+'px"><svg class="lc-paths" width="'+m.width+'" height="'+m.height+'" aria-hidden="true">'+ddTxSvgPaths(m)+'</svg>'+labels+picks+'</div><div class="lc-nav"><button type="button" class="secondary" onclick="ddTxZoom(.8)" aria-label="Alejar">−</button><span data-ddtx-zoom>100%</span><button type="button" class="secondary" onclick="ddTxZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-ddtx-minimap title="Navegar por el mapa">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra un mensaje para ordenar</span><span><i></i> Transmisión compartida</span></div>';
+ return '<div class="lc-viewport ddtx-viewport" data-ddtx-viewport tabindex="0" aria-label="Mapa de transmisión desplazable. Arrastra el fondo o usa las flechas; selecciona un mensaje para editar."><div class="lc-world ddtx-world'+(m.vertical?' ddtx-vertical':'')+'" data-ddtx-world style="width:'+m.width+'px;height:'+m.height+'px"><svg class="lc-paths" width="'+m.width+'" height="'+m.height+'" aria-hidden="true">'+ddTxSvgPaths(m)+'</svg>'+labels+picks+'</div><div class="lc-nav"><button type="button" class="secondary" onclick="ddTxZoom(.8)" aria-label="Alejar">−</button><span data-ddtx-zoom>100%</span><button type="button" class="secondary" onclick="ddTxZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-ddtx-minimap title="Navegar por el mapa">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra un mensaje para ordenar</span><span><i></i> Transmisión compartida</span></div>';
 }
 function ddTxDetail(x,s){
  const i=ddRecords(x,'communication').findIndex(r=>ddId(r.id)===s.openId),r=ddRecords(x,'communication')[i];
  if(!r)return '';
  const aud=ddAudienceTarget(x,r)?.name,beh=ddBehavior(x,ddBehaviorIds(r))?.name;
- return '<aside class="ddtx-detail"><div class="ddtx-detail-head"><strong>Mensaje estratégico</strong><button type="button" class="secondary" onclick="ddTxClose()">Cerrar</button></div><h3>'+safe(r.purpose||r.topic||'Mensaje estratégico')+'</h3><small>'+safe([r.momentLabel,r.plannedDate,aud,beh].filter(Boolean).join(' · '))+'</small><p class="ddtx-body">'+safe(r.message||'')+'</p><small>'+safe(ddBiasLabels(r).join(' · '))+'</small><div class="dd-button-row"><button type="button" class="secondary" onclick="ddTxEdit('+i+')">Editar mensaje</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',-1)" title="Mover antes">←</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',1)" title="Mover después">→</button></div>'+ddActionUI(x,'communication',r,i)+'</aside>';
+ return '<section class="ddtx-detail" aria-label="Mensaje estratégico" tabindex="-1"><div class="ddtx-detail-head"><strong>Mensaje estratégico</strong><button type="button" class="secondary" onclick="ddTxClose()">Cerrar</button></div><h3>'+safe(r.purpose||r.topic||'Mensaje estratégico')+'</h3><small>'+safe([r.momentLabel,r.plannedDate,aud,beh].filter(Boolean).join(' · '))+'</small><p class="ddtx-body">'+safe(r.message||'')+'</p><small>'+safe(ddBiasLabels(r).join(' · '))+'</small><div class="dd-button-row"><button type="button" class="secondary" onclick="ddTxEdit('+i+')">Editar mensaje</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',-1)" title="Mover antes">←</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',1)" title="Mover después">→</button></div>'+ddActionUI(x,'communication',r,i)+'</section>';
 }
 function ddTxToggleList(){if(!ddTxOK())return;const s=ddState(current(),'communication');s.txList=!s.txList;s.txExpanded=false;render();}
 function ddTxSelect(i){
  const x=current(),s=ddState(x,'communication'),r=ddRecords(x,'communication')[i];if(!r||!ddTxOK())return;
  s.openId=ddId(r.id);render();
+ const detail=document.querySelector('.ddtx-detail');
+ detail?.focus({preventScroll:true});
+ detail?.scrollIntoView?.({block:'nearest'});
 }
-function ddTxClose(){if(!ddTxOK())return;ddState(current(),'communication').openId=null;render();}
+function ddTxClose(){
+ if(!ddTxOK())return;
+ const s=ddState(current(),'communication'),i=ddRecords(current(),'communication').findIndex(r=>ddId(r.id)===s.openId);
+ s.openId=null;render();
+ document.querySelector('[data-ddtx-station="'+i+'"]')?.focus({preventScroll:true});
+}
 function ddTxEdit(i){ddTxExit();ddEdit('communication',i);}
 function ddTxOK(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
 function ddTxExit(){const s=ddState(current(),'communication');s.txExpanded=false;document.querySelector('.ddtx-expanded')?.classList.remove('ddtx-expanded');}
@@ -1235,7 +1365,24 @@ function ddTxMount(root,x){
  function fit(){const scale=Math.max(.01,Math.min(1,(viewport.clientWidth-32)/model.width,(viewport.clientHeight-58)/model.height));s.txCamera={scale,x:(viewport.clientWidth-model.width*scale)/2,y:12};apply();}
  function at(f,x,y){const c=s.txCamera,scale=Math.max(.01,Math.min(3,c.scale*f)),ratio=scale/c.scale;c.x=x-(x-c.x)*ratio;c.y=y-(y-c.y)*ratio;c.scale=scale;apply();}
  viewport.ddTxFit=fit;viewport.ddTxZoom=f=>at(f,viewport.clientWidth/2,viewport.clientHeight/2);
- if(!s.txCamera){const scale=Math.max(.15,Math.min(1,(viewport.clientWidth-24)/Math.min(model.width,1000),(viewport.clientHeight-58)/Math.min(model.height,520)));s.txCamera={scale,x:12,y:12};}apply();
+ if(!s.txCamera){const scale=Math.max(.15,Math.min(1,(viewport.clientWidth-24)/Math.min(model.width,1000),(viewport.clientHeight-58)/Math.min(model.height,520)));s.txCamera={scale,x:12,y:12};}
+ const picked=model.stations.find(n=>ddId(n.r.id)===s.openId);
+ if(picked){
+  const c=s.txCamera,px=c.x+picked.x*c.scale,py=c.y+picked.y*c.scale;
+  if(px-106*c.scale<0||px+106*c.scale>viewport.clientWidth)c.x=viewport.clientWidth/2-picked.x*c.scale;
+  if(py-60*c.scale<0||py+12*c.scale>viewport.clientHeight)c.y=viewport.clientHeight/2-picked.y*c.scale;
+ }
+ apply();
+ if(typeof ResizeObserver!=='undefined'){
+  let width=viewport.clientWidth;
+  const resize=new ResizeObserver(()=>{
+   if(!viewport.isConnected){resize.disconnect();return;}
+   if(width===viewport.clientWidth)return;
+   width=viewport.clientWidth;
+   if(width>0)fit();
+  });
+  resize.observe(viewport);
+ }
  let drag=null,station=null,blockClick=false;
  viewport.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;blockClick=false;
@@ -1252,7 +1399,7 @@ function ddTxMount(root,x){
   if(drag?.id===e.pointerId){drag=null;viewport.classList.remove('lc-dragging');}
   if(station?.id!==e.pointerId)return;
   const d=station;station=null;d.el.classList.remove('ddtx-moving');d.el.style.transform='';
-  if(d.moved){blockClick=true;if(cancel)return;const vr=viewport.getBoundingClientRect();if(e.clientX<vr.left||e.clientX>vr.right||e.clientY<vr.top||e.clientY>vr.bottom)return;const wr=world.getBoundingClientRect(),wx=(e.clientX-wr.left)/s.txCamera.scale,target=model.stations[Math.max(0,Math.min(model.stations.length-1,Math.floor((wx-model.start)/model.step)))];if(target&&target.i!==d.i)ddRouteMove(d.i,0,target.i);}
+  if(d.moved){blockClick=true;if(cancel)return;const vr=viewport.getBoundingClientRect();if(e.clientX<vr.left||e.clientX>vr.right||e.clientY<vr.top||e.clientY>vr.bottom)return;const wr=world.getBoundingClientRect(),axis=(model.vertical?e.clientY-wr.top:e.clientX-wr.left)/s.txCamera.scale,target=model.stations[Math.max(0,Math.min(model.stations.length-1,Math.floor((axis-model.start)/model.step)))];if(target&&target.i!==d.i)ddRouteMove(d.i,0,target.i);}
  }
  viewport.addEventListener('pointerup',e=>stop(e));['pointercancel','lostpointercapture'].forEach(t=>viewport.addEventListener(t,e=>stop(e,true)));
  viewport.addEventListener('click',e=>{if(blockClick&&e.target.closest('[data-ddtx-station]')){blockClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);

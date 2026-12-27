@@ -29,6 +29,47 @@ assert.equal(x.communicationDesignV1[0].plannedDate,'2027-02-10');
 assert.ok(w.ddRouteMatches(x,{audienceIds:['__transversal__'],behaviorIds:['__transversal__']},{audience:['a2'],behavior:['b1']}));
 assert.ok(!w.ddRouteMatches(x,{audienceIds:['a1'],behaviorIds:['b2']},{audience:['a2']}));
 assert.equal(x.communicationDesignV1[0].biases.join(','),'framing,reciprocity');assert.equal(x.communicationDesignV1[0].behaviorIds.slice().sort().join(','),'b1,b2');
+// Pulso y transmisión comparten las cuatro dimensiones. La ficha forma parte de la cuadrícula.
+{
+ const tx=w.ddState(x,'communication'),saved=x.communicationDesignV1,actions=x.actions,groups=x.audienceGroupsV1;
+ const msg=(id,audience,behavior,group)=>({id,topic:'Prueba',purpose:'Mensaje '+id,message:'Ejemplo',audienceIds:[audience],behaviorIds:[behavior],audienceGroupIds:group?[group]:[],biases:['framing']});
+ x.audienceGroupsV1=[{id:'g1',name:'Grupo piloto',audienceId:'a1',personIds:[]}];
+ x.communicationDesignV1=[msg('m1','a1','b1','g1'),msg('m2','a2','b2'),msg('m3','__transversal__','__transversal__')];
+ x.actions=[{name:'Publicación',designOrigin:{kind:'communication',id:'m1'},communicationDesign:{channel:'Correo'}},
+  {name:'Aviso',designOrigin:{kind:'communication',id:'m2'},communicationDesign:{channel:'Correo'},communicationExecutionV1:{channel:'Teams'}}];
+ const original=JSON.stringify([x.communicationDesignV1,x.actions]);
+ tx.openId=null;w.render();
+ const filter=k=>q('.ddtx-filters [name="'+k+'"]'),visible=()=>Array.from(d.querySelectorAll('[data-ddtx-station]'),b=>b.dataset.ddtxStation);
+ assert.deepEqual(Array.from(d.querySelectorAll('.dd-road .cp-filters select'),sel=>sel.options[0].textContent),['Todas las audiencias','Todos los grupos','Todos los comportamientos','Todos los canales']);
+ q('[data-ddtx-station="0"]').click();
+ assert.equal(q('.ddtx-layout.ddtx-has-detail > .ddtx-detail').tagName,'SECTION');
+ assert.equal(q('.ddtx-detail').previousElementSibling.hasAttribute('data-ddtx-content'),true);
+ q('[data-ddtx-view=behavior]').click();
+ assert.match(q('[data-ddtx-world]').textContent,/Acompañar/);
+ q('[data-ddtx-view=group]').click();assert.match(q('[data-ddtx-world]').textContent,/Grupo piloto/);
+ q('[data-ddtx-orientation=vertical]').click();
+ const vertical=w.ddTxModel(x,tx);
+ assert.equal(vertical.vertical,true);assert.ok(vertical.stations[1].y>vertical.stations[0].y);
+ assert.equal(w.ddTxPaths(vertical).some(p=>/NaN|undefined/.test(p.d)),false);
+ change(filter('group'),'g1');assert.deepEqual(visible(),['0','2']);
+ change(filter('behavior'),'b2');assert.deepEqual(visible(),['2']);
+ assert.equal(q('.ddtx-detail'),null);assert.equal(q('.ddtx-has-detail'),null);
+ change(filter('channel'),'Teams');assert.deepEqual(visible(),[]);
+ q('[data-ddtx-reset]').click();assert.deepEqual(visible(),['0','1','2']);
+ change(filter('channel'),'Teams');assert.deepEqual(visible(),['1']);
+ q('[onclick="ddTxToggleList()"]').click();assert.equal(d.querySelectorAll('[data-road]:not([hidden])').length,1);
+ change(filter('channel'),'Por definir');assert.equal(q('[data-road]:not([hidden])').dataset.road,'2');
+ q('[onclick="ddTxToggleList()"]').click();assert.deepEqual(visible(),['2']);
+ q('[data-ddtx-reset]').click();
+ const select=filter('audience');select.selectedIndex=select.options.length-1;select.dispatchEvent(new w.Event('change',{bubbles:true}));
+ q('.ddtx-checks [value=a1]').click();assert.deepEqual(visible(),['0','2']);
+ q('.ddtx-checks [value=a2]').click();assert.deepEqual(visible(),['0','1','2']);
+ assert.equal(select.selectedOptions[0].textContent,'2 audiencias');
+ q('.ddtx-checks button').click();assert.equal(q('.ddtx-checks').hidden,true);
+ q('[data-ddtx-reset]').click();q('[data-ddtx-orientation=horizontal]').click();q('[data-ddtx-view=audience]').click();
+ assert.equal(JSON.stringify([x.communicationDesignV1,x.actions]),original);
+ x.communicationDesignV1=saved;x.actions=actions;x.audienceGroupsV1=groups;tx.openId=saved[0].id;w.render();
+}
 assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 1');
 submit(q('.dd-action-fold form'));assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 2');
 submit(q('.dd-action-fold form'));assert.equal(x.actions.length,2);assert.ok(x.actions.every(a=>a.dimension==='Entendimiento'&&!a.activationSequence&&a.behaviorIds.slice().sort().join(',')==='b1,b2'));
