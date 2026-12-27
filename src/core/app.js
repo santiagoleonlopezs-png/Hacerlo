@@ -451,6 +451,28 @@ function objectiveNarrativeFrequency(frequency){
   'Ante una situación específica':'ante una situación específica','Otra':'según la condición definida'
  })[frequency]||String(frequency||'con la frecuencia definida').toLowerCase();
 }
+// Símbolos de lectura: la estrella queda reservada para la hipótesis automática.
+function resultConstellationSymbol(kind){
+ const shapes={
+  behavior:'<circle cx="12" cy="8" r="3.3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
+  hypothesis:'<path d="M12 2C13 8.5 15.5 11 22 12c-6.5 1-9 3.5-10 10C11 15.5 8.5 13 2 12c6.5-1 9-3.5 10-10Z" fill="currentColor" stroke="none"/>',
+  result:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.2"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>'
+ };
+ return `<span class="hcx-constellation-symbol hcx-constellation-symbol--${kind}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" focusable="false">${shapes[kind]}</svg></span>`;
+}
+function resultConstellationLink(from){
+ const first=from==='behavior',id='hcx-constellation-'+from;
+ const start=first?'#75D8CB':'#BBA1F1',end=first?'#BBA1F1':'#75D8CB';
+ const path=first?'M0 18 C32 7 65 11 82 30 S95 92 100 92':'M0 92 C23 92 52 67 70 48 S93 36 100 40';
+ return `<svg class="hcx-constellation-link hcx-constellation-link--${from}" viewBox="0 0 100 110" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="${id}" x1="0%" x2="100%" y1="0%" y2="0%"><stop offset="0%" stop-color="${start}"/><stop offset="100%" stop-color="${end}"/></linearGradient></defs><path d="${path}" fill="none" stroke="url(#${id})" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>`;
+}
+function resultGlobalTrajectory(r){
+ return `<div class="hcx-result-hybrid-metrics hcx-result-trajectory" aria-label="Línea base, meta esperada y fecha meta">
+  <div class="hcx-result-hybrid-metric hcx-result-trajectory-start"><strong>${safe(resultNarrativeAmount(r.baseline,r.unit))}</strong><span class="hcx-result-trajectory-point" aria-hidden="true"></span><span class="hcx-result-trajectory-label">Línea base</span></div>
+  <svg class="hcx-result-trajectory-line" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="hcx-result-trajectory-gradient"><stop offset="0%" stop-color="#8DAAB5"/><stop offset="100%" stop-color="#75D8CB"/></linearGradient></defs><path d="M0 20 C22 20 30 35 50 20 S78 20 100 20" fill="none" stroke="url(#hcx-result-trajectory-gradient)" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-linecap="round"/></svg>
+  <div class="hcx-result-hybrid-metric hcx-result-trajectory-goal"><strong>${safe(resultNarrativeAmount(r.target,r.unit))}</strong><span class="hcx-result-trajectory-point" aria-hidden="true"></span><span class="hcx-result-trajectory-label">Meta esperada<small>Fecha meta: ${safe(resultDateLabel(r.dueDate))}</small></span></div>
+ </div>`;
+}
 function resultGlobalPanel(x){
  const r=x.globalResult||{},saved=!!x.globalResult,legacy=!saved&&x.expected;
  const expanded=resultEditorIsOpen(x,'global',saved);
@@ -465,13 +487,9 @@ function resultGlobalPanel(x){
  <div class="grid"><label>Línea base<input name="baseline" type="number" step="any" required value="${safe(r.baseline??'')}"></label><label>Meta esperada<input name="target" type="number" step="any" required value="${safe(r.target??'')}"></label><label>Fecha meta<input name="dueDate" type="date" required value="${safe(r.dueDate||'')}"></label></div>
  <div class="hcx-result-editor-actions"><button class="primary" type="submit">Guardar resultado global</button><button class="secondary" type="button" onclick="resultEditorClose('global')">Cancelar</button></div></form>
  </div></details>
- ${saved?`<section class="panel hcx-result-read-card hcx-result-read-hybrid"><div class="hcx-result-read-head"><div><span class="hcx-result-read-eyebrow">RESULTADO GLOBAL DEFINIDO</span><h2>${safe(r.verb||'')} ${safe(r.complement||'')}</h2></div><button type="button" class="secondary hcx-result-edit-btn" onclick="resultEditorOpen('global')">Editar resultado</button></div>
+ ${saved?`<section class="panel hcx-result-read-card hcx-result-read-hybrid hcx-result-visual"><div class="hcx-result-read-head">${resultConstellationSymbol('result')}<div><span class="hcx-result-read-eyebrow">RESULTADO GLOBAL DEFINIDO</span><h2>${safe(r.verb||'')} ${safe(r.complement||'')}</h2></div><button type="button" class="secondary hcx-result-edit-btn" onclick="resultEditorOpen('global')">Editar resultado</button></div>
  <div class="hcx-result-measure-grid"><div><small>¿Cómo vamos a medirlo?</small><strong>${safe(r.measureType||'No definido')}</strong></div><div><small>Unidad de medición</small><strong>${safe(r.unit||'No definida')}${r.unit==='Escala'?safe(resultNarrativeUnit(r)):''}</strong></div></div>
- <div class="hcx-result-hybrid-metrics" aria-label="Línea base, meta esperada y fecha meta">
- <div class="hcx-result-hybrid-metric"><span>Línea base</span><strong>${safe(resultNarrativeAmount(r.baseline,r.unit))}</strong></div>
- <div class="hcx-result-hybrid-metric"><span>Meta esperada</span><strong>${safe(resultNarrativeAmount(r.target,r.unit))}</strong></div>
- <div class="hcx-result-hybrid-metric"><span>Fecha meta</span><strong>${safe(resultDateLabel(r.dueDate))}</strong></div>
- </div></section>`:resultEmptyCard('global',legacy)}
+ ${resultGlobalTrajectory(r)}</section>`:resultEmptyCard('global',legacy)}
  </div>`;
 }
 function resultToggleScale(f){const scale=f.elements.unit.value==='Escala';f.querySelector('[data-scale-box]').style.display=scale?'block':'none';f.querySelector('[data-custom-scale]').style.display=scale&&f.elements.scale.value==='Personalizada'?'grid':'none'}
@@ -486,8 +504,9 @@ function objectiveIntegratedFlow(x){
  const outcome=[resultTextClean(r.verb),resultTextClean(r.complement)].filter(Boolean).join(' ');
  const dateMismatch=/^\d{4}-\d{2}-\d{2}$/.test(String(b.observeFrom||''))&&
  /^\d{4}-\d{2}-\d{2}$/.test(String(r.dueDate||''))&&String(r.dueDate)<String(b.observeFrom);
- return `<div class="hcx-hypothesis-triptych" aria-label="Relación entre comportamiento, hipótesis y resultado">
+ return `<div class="hcx-hypothesis-triptych hcx-value-constellation" aria-label="Relación entre comportamiento, hipótesis y resultado">
   <section class="hcx-hypothesis-side hcx-hypothesis-behavior">
+   ${resultConstellationLink('behavior')}${resultConstellationSymbol('behavior')}
    <span class="hcx-hypothesis-eyebrow">COMPORTAMIENTO OBJETIVO</span>
    <div class="hcx-hypothesis-side-group"><small>Quién realiza la acción</small><strong>${safe(actor)}</strong></div>
    <div class="hcx-hypothesis-side-group"><small>Comportamiento esperado</small><p class="hcx-hypothesis-action-preview" title="${safe(action)}">${safe(action)}</p></div>
@@ -496,12 +515,14 @@ function objectiveIntegratedFlow(x){
    <button type="button" class="hcx-result-objective-edit" onclick="resultEditorOpen('objective')">Editar comportamiento</button>
   </section>
   <section class="hcx-hypothesis-central">
+   ${resultConstellationLink('hypothesis')}${resultConstellationSymbol('hypothesis')}
    <div class="hcx-hypothesis-central-head"><span class="hcx-hypothesis-eyebrow">HIPÓTESIS DE VALOR</span><span class="hcx-hypothesis-logic">SI → ENTONCES</span></div>
-   ${full?`<p class="hcx-hypothesis-fulltext">${safe(resultValueHypothesis(x))}</p>`:
+   ${full?`<span class="hcx-hypothesis-auto">Generada automáticamente</span><p class="hcx-hypothesis-fulltext">${safe(resultValueHypothesis(x))}</p>`:
     '<p class="hcx-hypothesis-pending">Define el resultado global para construir la hipótesis de valor completa.</p>'}
-   ${full&&dateMismatch?`<p class="hcx-hypothesis-date-alert">Revisa las fechas: la meta (${safe(resultDateLabel(r.dueDate))}) es anterior al inicio previsto del comportamiento (${safe(resultDateLabel(b.observeFrom))}).</p>`:''}
+   ${full&&dateMismatch?`<div class="hcx-hypothesis-date-alert" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3v.2"/></svg><p>Revisa las fechas: la meta (${safe(resultDateLabel(r.dueDate))}) es anterior al inicio previsto del comportamiento (${safe(resultDateLabel(b.observeFrom))}).</p></div>`:''}
   </section>
   <section class="hcx-hypothesis-side hcx-hypothesis-result ${full?'':'is-pending'}">
+   ${resultConstellationSymbol('result')}
    <span class="hcx-hypothesis-eyebrow">RESULTADO GLOBAL</span>
    ${full?`<h3>${safe(outcome)}</h3>
     <div class="hcx-hypothesis-side-group"><small>Cómo vamos a medirlo</small><strong>${safe(resultTextClean(r.measureType)||'No definido')}</strong></div><div class="hcx-hypothesis-side-group"><small>Unidad de medición</small><strong>${safe(r.unit||'No definida')}${r.unit==='Escala'?safe(resultNarrativeUnit(r)):''}</strong></div>

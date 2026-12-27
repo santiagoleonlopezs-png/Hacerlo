@@ -1,4 +1,5 @@
 require("./identidad_visual_v1.cjs");
+require("./resultados_constelacion_v1.cjs");
 /* HACERLO V2.18: Inicio no duplica el portafolio; RDAIM y alertas basadas en registros. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
