@@ -67,7 +67,8 @@ function cpStats(state,a,audience=''){
  return {n,counts,mean:n?sum/n:null,total:sum,usefulness:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,usefulnessN:values.length,pubs:publications};
 }
 function cpModel(x,state=cpState(x)){
- const all=ddCommunicationRows(x).map(row=>({...row,date:cpActionDate(row.action),channel:row.action.communicationExecutionV1?.channel||ddPlanChannel(row.action),audiences:cpAudienceScope(x,row.action),behaviors:cpBehaviorScope(x,row.action)}));
+ const today=cpDay(new Date());
+ const all=ddCommunicationRows(x).map(row=>({...row,execution:cpExecution(row.action,state.group,today,state.logs),date:cpActionDate(row.action),channel:row.action.communicationExecutionV1?.channel||ddPlanChannel(row.action),audiences:cpAudienceScope(x,row.action),behaviors:cpBehaviorScope(x,row.action)}));
  const dates=[...new Set(all.map(r=>r.date).filter(Boolean))].sort();
  const rows=all.map(r=>({...r,moment:cpNum(r.action.communicationMomentV1,r.date?dates.indexOf(r.date)+1:0)}));
  const count=Math.max(cpNum(cpData(x).count),dates.length,...rows.map(r=>r.moment),...ddRows(cpData(x).names).map(v=>cpNum(v.number)),...ddRows(cpData(x).diagnosticLinks).map(v=>cpNum(v.moment)),0);
@@ -104,11 +105,11 @@ function cpChart(x,model,s){
   const label=m.number?'Momento '+m.number:'Sin momento',title=m.name||label;
   controls.push('<button type="button" class="cp-moment" style="left:'+left+'px;width:'+size+'px" title="'+safe(title)+'" '+(m.number?'onclick="cpChooseMoment('+m.number+')"':'disabled')+'><span>'+safe(label)+'</span>'+(m.name&&m.number?'<small>'+safe(m.name)+'</small>':m.date?'<small>'+cpDateLabel(m.date)+'</small>':'')+'</button>');
   if(k&&m.number)controls.push('<button type="button" class="cp-day" style="left:'+cx+'px;top:'+top+'px;width:38px;height:'+(base-top+13)+'px" aria-label="Detalle del momento '+m.number+'" onclick="cpChooseMoment('+m.number+')"></button>');
-  if(k)segments.push('<path '+(m.rows.every(r=>cpExecuted(r.action,s.group,cpDay(new Date())))?'':'stroke-dasharray="5 4" ')+'d="M '+(left+5)+' '+base+' H '+(cx-22)+' L '+(cx-12)+' '+(base-7)+' L '+(cx-6)+' '+base+' L '+cx+' '+top+' L '+(cx+7)+' '+(base+12)+' L '+(cx+15)+' '+base+' H '+(left+size-5)+'" fill="none" stroke="#42d6c5" stroke-width="2.5" stroke-linejoin="round"/>');
+  if(k)segments.push('<path '+(m.rows.every(r=>r.execution.done)?'':'stroke-dasharray="5 4" ')+'d="M '+(left+5)+' '+base+' H '+(cx-22)+' L '+(cx-12)+' '+(base-7)+' L '+(cx-6)+' '+base+' L '+cx+' '+top+' L '+(cx+7)+' '+(base+12)+' L '+(cx+15)+' '+base+' H '+(left+size-5)+'" fill="none" stroke="#42d6c5" stroke-width="2.5" stroke-linejoin="round"/>');
   else segments.push('<line x1="'+(left+5)+'" y1="'+base+'" x2="'+(left+size-5)+'" y2="'+base+'" stroke="#42d6c5" opacity=".45" stroke-dasharray="4 5"/>');
   stageData.push('<line x1="'+left+'" x2="'+left+'" y1="42" y2="327" stroke="currentColor" opacity=".07" stroke-dasharray="3 5"/>');
   m.rows.forEach((r,i)=>{
-   const px=cx+(i-(k-1)/2)*132,color=cpChannelColor(model,r.channel),stats=r.stats,name=String(r.action.name||'Comunicación'),tip=[name,r.channel,ddPlanStatus(r.action),stats.n?stats.n+' valoraciones · '+cpValence(stats.mean):'Sin valoraciones'].filter(Boolean).join(' · ');
+   const px=cx+(i-(k-1)/2)*132,color=cpChannelColor(model,r.channel),stats=r.stats,name=String(r.action.name||'Comunicación'),tip=[name,r.channel,cpStatusLabel(r),stats.n?stats.n+' valoraciones · '+cpValence(stats.mean):'Sin valoraciones'].filter(Boolean).join(' · ');
    controls.push('<button type="button" class="cp-action" style="left:'+(px-64)+'px;top:'+(top-29)+'px;--cp-color:'+color+'" onclick="ddOpenCommunicationRow('+r.index+')" title="'+safe(tip)+'" aria-label="'+safe(tip)+'"><i aria-hidden="true"></i><span>'+safe(name)+'</span></button>');
    if(stats.n){const py=emotionCenter-stats.mean*emotionScale;emotions.push('<circle cx="'+px+'" cy="'+py+'" r="3.5" fill="'+color+'" opacity=".85"><title>'+safe(r.action.name+' · '+cpValence(stats.mean)+' · n='+stats.n)+'</title></circle>');}
   });
@@ -137,11 +138,50 @@ function cpStepsForGroup(a,group){
 function cpGroupMatch(a,group){
  return !group||ddGroupIds(a).includes(group)||cpStepsForGroup(a,group).length>0;
 }
-function cpExecuted(a,group,today){
- const manual=cpDay(a.communicationExecutionV1?.date);
- if(manual&&manual<=today&&(!group||ddGroupIds(a).includes(group)))return manual;
- return cpStepsForGroup(a,group).filter(v=>['sent','partial'].includes(v.status))
-  .map(v=>cpDay(v.sentAt||v.scheduledFor||v.activatedAt)).filter(d=>d&&d<=today).sort()[0]||'';
+// A plan checkmark confirms completion, but its planned date is not an execution date.
+function cpExecution(a,group,today,logs){
+ const direct=!group||ddGroupIds(a).includes(group);
+ const manual=direct&&cpDay(a.communicationExecutionV1?.date);
+ if(manual&&manual<=today)return {done:true,date:manual,label:'Registrada fuera de HACERLO'};
+ const confirmed=[];
+ for(const v of cpStepsForGroup(a,group)){
+  const log=(v.logId&&logs?.get('log:'+v.logId))||(v.id&&logs?.get('step:'+v.id));
+  const status=log?.status||v.status;
+  const delivered=log&&[log.delivered_count,log.opened_count,log.clicked_count].some(n=>Number(n)>0);
+  if(log&&!(log.accepted_count>0))continue;
+  if(!['sent','partial'].includes(status)&&!(status==='scheduled'&&delivered))continue;
+  // A scheduled submission timestamp records queueing, not delivery.
+  const scheduled=log?.scheduled_for||v.scheduledFor;
+  const date=cpDay(v.sentAt||scheduled||(status==='scheduled'?'':log?.submitted_at||v.activatedAt));
+  if(date&&date>today)continue;
+  confirmed.push({done:true,date,label:status==='partial'?'Envío parcial':delivered?'Entrega registrada':'Aceptada para envío'});
+ }
+ if(confirmed.length)return confirmed.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'))[0];
+ const done=direct&&(typeof atPlanStatus==='function'?atPlanStatus(a)==='done':['Completada','Completado'].includes(a.status));
+ return {done,date:'',label:done?'Completada en el Plan de Cambio':ddPlanStatus(a)};
+}
+function cpExecuted(a,group,today,logs){return cpExecution(a,group,today,logs).date;}
+function cpStatusLabel(r){
+ const e=r.execution;
+ return e.label+(e.date?' · '+e.date:e.done?' · Sin fecha de ejecución':'');
+}
+async function cpSendLogs(x){
+ const logs=new Map();
+ if(!ddCommunicationRows(x).some(r=>ddCommunicationSteps(r.action).length))return logs;
+ for(let i=0;;i+=500){
+  const {data,error}=await sb.from('activation_sends')
+   .select('id,sequence_id,status,accepted_count,submitted_at,scheduled_for,delivered_count,opened_count,clicked_count')
+   .eq('initiative_id',x._cloudId).eq('organization_id',cloudOrgId)
+   .order('submitted_at',{ascending:false}).order('id').range(i,i+499);
+  if(error||!data)throw Error();
+  for(const row of data){
+   logs.set('log:'+row.id,row);
+   if(!row.sequence_id||!(row.accepted_count>0))continue;
+   const k='step:'+row.sequence_id;
+   if(!logs.has(k))logs.set(k,row);
+  }
+  if(data.length<500)return logs;
+ }
 }
 function cpTimeline(x,model,s,today=cpDay(new Date())){
  const days=new Map();
@@ -150,12 +190,12 @@ function cpTimeline(x,model,s,today=cpDay(new Date())){
   return days.get(date);
  }
  for(const r of model.rows){
-  const date=cpExecuted(r.action,s.group,today);
+  const date=cpExecuted(r.action,s.group,today,s.logs);
   if(!date)continue;
   const d=day(date);d.rows.push(r);d.n+=r.stats.n;d.total+=r.stats.total;
  }
  for(const m of model.moments){
-  const dates=[...new Set(m.rows.map(r=>cpExecuted(r.action,s.group,today)).filter(Boolean))];
+  const dates=[...new Set(m.rows.map(r=>cpExecuted(r.action,s.group,today,s.logs)).filter(Boolean))];
   if(dates.length===1)day(dates[0]).diagnostics.push(...m.diagnostics.filter(v=>v.mean!=null));
  }
  const group=ddRows(x.audienceGroupsV1).find(g=>ddId(g.id)===s.group);
@@ -187,10 +227,10 @@ function cpMomentDetail(x,model,s,days){
  return `<section class="cp-reading"><div class="cp-heading"><strong>${safe(d?.date||m.name||'Momento '+m.number)}</strong><button type="button" class="secondary" onclick="cpCloseMoment()">Cerrar</button></div>
  ${a?`<p>${a.evaluated} con evidencia · Reconoce y comprende ${a.understands} · Prueba ${a.tries} · Realiza ${a.performs} · Sostiene ${a.sustains}</p>`:''}
  ${(d||m).rows.map(r=>{
-  const design=ddDesignForAction(x,r.action),date=cpExecuted(r.action,s.group,cpDay(new Date()));
+  const design=ddDesignForAction(x,r.action);
   const names=(list,ids)=>ddRows(list).filter(v=>ids.includes(ddId(v.id))).map(v=>v.name).join(', ');
   return `<article><button type="button" class="secondary" onclick="ddOpenCommunicationRow(${r.index})">${safe(r.action.name||'Abrir acción')} ↗</button>
-   <p>${safe([date?'Realizada · '+date:ddPlanStatus(r.action),r.action.communicationExecutionV1?.channel||r.channel,ddAudienceTarget(x,r.action)?.name||names(x.audiences,r.audiences)].filter(Boolean).join(' · '))}</p>
+   <p>${safe([cpStatusLabel(r),r.action.communicationExecutionV1?.channel||r.channel,ddAudienceTarget(x,r.action)?.name||names(x.audiences,r.audiences)].filter(Boolean).join(' · '))}</p>
    ${[cpMomentName(x,r.moment)||design?.purpose||design?.momentLabel,r.action.communicationExecutionV1?.message||ddPlanMessage(x,r.action),names(x.behaviors,r.behaviors)].map((v,i)=>v?`<p>${['Intención','Mensaje','Comportamiento'][i]} · ${safe(v)}</p>`:'').join('')}
    <p>${r.stats.n?safe(cpValence(r.stats.mean))+' · '+r.stats.n+' valoraciones':'Sin valoraciones registradas'}</p></article>`;
  }).join('')}
@@ -201,7 +241,7 @@ function cpPickDay(date){
  const s=cpState(current());s.detail=date;s.moment=null;render();
 }
 function cpEvolution(days,s){
- if(!days.length)return '<div class="cp-empty">Aún no hay envíos confirmados ni observaciones fechadas para esta selección.</div>';
+ if(!days.length)return '<div class="cp-empty">No hay ejecuciones ni observaciones con fecha para esta selección.</div>';
  const today=cpDay(new Date()),start=Date.parse(days[0].date),span=Math.max(86400000,Date.parse(today)-start);
  const w=Math.max(760,Math.min(16000,span/86400000*32+170)),pos=date=>106+(Date.parse(date)-start)/span*(w-162);
  const max=Math.max(...days.map(d=>d.rows.length),1);
@@ -262,13 +302,15 @@ function cpHistoryTools(s,days){
 function cpRender(x){
  const s=cpState(x),model=cpModel(x,s);
  const aud=ddRows(x.audiences),beh=ddRows(x.behaviors),history=s.mode==='history',days=history?cpTimeline(x,model,s):[];
- const shown=history?days.flatMap(d=>d.rows):model.rows,n=shown.reduce((sum,r)=>sum+r.stats.n,0);
+ const undated=model.rows.filter(r=>r.execution.done&&!r.execution.date);
+ const shown=history?model.rows.filter(r=>r.execution.done):model.rows,n=shown.reduce((sum,r)=>sum+r.stats.n,0);
  return '<section class="panel cp-panel"><div class="cp-heading"><div><h2><span class="cp-mark">⌁</span> Pulso del cambio</h2><p class="dd-note">'+shown.length+(history?' acciones realizadas · ':' acciones · ')+(s.loaded?n+' valoraciones':'Valoraciones pendientes de consultar')+'</p></div><button class="secondary" type="button" onclick="cpRefresh(true)" '+(s.loading?'disabled':'')+'>'+ (s.loading?'Consultando…':'↻ Actualizar')+'</button></div>'+
  cpModes(s)+'<div class="cp-filters"><select aria-label="Audiencia" onchange="cpFilter(\'audience\',this.value)">'+cpOption(aud,s.audience,'Todas las audiencias')+'</select><select aria-label="Grupo" onchange="cpFilter(\'group\',this.value)">'+cpOption(ddRows(x.audienceGroupsV1),s.group,'Todos los grupos')+'</select><select aria-label="Comportamiento" onchange="cpFilter(\'behavior\',this.value)">'+cpOption(beh,s.behavior,'Todos los comportamientos')+'</select><select aria-label="Canal" onchange="cpFilter(\'channel\',this.value)">'+cpOption(model.channels.map(c=>({id:c,name:c})),s.channel,'Todos los canales')+'</select></div>'+
  '<div class="cp-heading cp-chart-head"><span><i class="cp-line"></i> '+(history?'Acciones realizadas por día':'Acciones por momento')+' <i class="cp-line cp-emotion"></i> Reacción del comunicado (−100 a +100) <i class="cp-diagnostic-mark"></i> Encuesta de diagnóstico '+(history?'<i class="cp-line" style="border-color:#6ee3a7;background:#6ee3a7"></i> Adopción':'')+'</span><div class="cp-tools"><button type="button" class="secondary" onclick="cpZoom(.8)" aria-label="Alejar">−</button><button type="button" class="secondary" onclick="cpZoom(1.25)" aria-label="Acercar">+</button><button type="button" class="secondary" onclick="cpFit()">Ver pulso</button><button type="button" class="secondary" onclick="cpAddMoment()" '+(history?'hidden':'')+' '+(model.count>=CP_MAX_MOMENT?'disabled':'')+'>＋ Momento</button></div></div>'+
  (history?cpEvolution(days,s):model.moments.length?cpChart(x,model,s):'<div class="cp-empty">Crea acciones de comunicación para comenzar a visualizar su ritmo.</div>')+
  (history?'<p class="dd-note">Adopción '+(s.behavior?'del comportamiento':'transversal')+' · Realiza o Sostiene entre quienes tienen evidencia a cada fecha. Los filtros de canal solo afectan comunicaciones. Los rombos indican encuestas vinculadas al momento.</p>'+cpHistoryTools(s,days):
   '<div class="cp-legend">'+model.channels.map(c=>'<span><i style="background:'+cpChannelColor(model,c)+'"></i>'+safe(c)+'</span>').join('')+'</div><p class="dd-note">Trazo continuo para momentos realizados. Trazo discontinuo si quedan acciones por realizar. Selecciona un momento para ver el detalle.</p>')+
+ (history&&undated.length?'<details class="cp-reading"><summary>Realizadas sin fecha de ejecución · '+undated.length+'</summary>'+undated.map(r=>'<p><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+r.index+')">'+safe(r.action.name||'Comunicación')+' ↗</button> · '+safe(r.execution.label)+'</p>').join('')+'</details>':'')+
  cpMomentDetail(x,model,s,days)+
   (s.error?'<p class="notice" role="status">'+safe(s.error)+'</p>':'')+
  cpDiagnosticUI(x,null)+(s.moment!==null?'<form class="cp-moment-form" onsubmit="cpSaveMoment(event,'+s.moment+')"><label>Momento '+s.moment+' · Intención estratégica<input name="momentName" maxlength="80" value="'+safe(cpMomentName(x,s.moment))+'"></label><button type="submit" class="primary">Guardar</button><button type="button" class="secondary" onclick="cpCloseMoment()">Cancelar</button></form>':'')+'</section>';
@@ -315,6 +357,7 @@ async function cpRefresh(force=false){
  const x=current();if(!x)return;const s=cpState(x);if(s.loading||(!force&&s.loaded))return;
  if(!cloudReady||!x._cloudId){s.loaded=true;s.lastPull=Date.now();s.error='Sincroniza la iniciativa para consultar valoraciones.';cpPaint(x);return;}
  s.loading=true;s.error='';
+ const sends=cpSendLogs(x).catch(()=>null);
  try{
   const pubs=[];for(let offset=0;;offset+=250){
    const {data,error}=await sb.from('ee_publications').select('id,token,survey_local_id,snapshot,active').eq('initiative_id',x._cloudId).eq('organization_id',cloudOrgId).like('survey_local_id','pulse:v1:%').order('id').range(offset,offset+249);
@@ -335,7 +378,12 @@ async function cpRefresh(force=false){
   }
   s.pubs=pubs;s.responses=[...new Map(rows.map(r=>[r.id,r])).values()];s.diagnosticRows=diagnosticRows;s.loaded=true;
  }catch(err){s.error='No se pudieron recuperar las valoraciones: '+String(err?.message||err);s.loaded=true;}
- finally{s.loading=false;s.lastPull=Date.now();cpPaint(x);}
+ finally{
+  const logs=await sends;
+  if(logs)s.logs=logs;
+  else s.error=[s.error,'No se pudieron actualizar los envíos del Centro de Activación.'].filter(Boolean).join(' ');
+  s.loading=false;s.lastPull=Date.now();cpPaint(x);
+ }
 }
 async function cpStableUUID(key){
  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))).slice(0,16);
