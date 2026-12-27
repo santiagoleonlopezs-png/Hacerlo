@@ -73,7 +73,7 @@ async function run(){
  await q('[data-native]').onclick();assert.equal(nativeShares.length,1);assert.equal(nativeShares[0].files[0],file);assert.equal(nativeShares[0].text,undefined);
  q('[data-close]').click();assert.equal(q('#ac-share-dialog'),null);
  // Return without fetching provider stats in the fixture.
- w.cloudReady=false;delete x._cloudId;w.csClear();w.render();assert.ok(q('.cs-learning'));assert.equal(errors.length,0);
+ w.cloudReady=false;delete x._cloudId;w.csClear();w.render();await Promise.resolve();assert.ok(q('.cs-learning'));assert.ok(q('.ad-board .ad-cards'));assert.equal(errors.length,0);
  w.close();console.log('Estudio de contenidos DOM: navegación, propuesta editable, error sin pérdida, guardar, reutilizar, fases y quiz local OK');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
