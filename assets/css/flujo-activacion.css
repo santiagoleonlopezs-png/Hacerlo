@@ -1,0 +1,30 @@
+/* Controles secundarios y destino de la navegación desde Diseño. */
+.fa-links{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 14px;margin:12px 0;min-width:0}
+.fa-links>small{margin-right:auto}
+#app .fa-links button.secondary,#app .dd-sessions-page>.dd-session-list-top button{font-size:12px;min-height:32px;padding:6px 11px;line-height:1.4}
+.fa-links select{max-width:100%;min-width:0;flex:1 1 210px}
+.fa-open>summary,.fa-routes>summary,.fa-instruction>summary{cursor:pointer;font-size:13px;font-weight:500;color:#9de9e1}
+.fa-open[open]{flex:1 0 100%;min-width:0}
+.fa-open form,.fa-link-panel{display:grid;gap:10px;border:1px solid #8fc3ce40;border-radius:12px;padding:14px;margin:8px 0}
+.fa-open form button{justify-self:end}
+.fa-open form label{display:grid;gap:6px;min-width:0}
+.fa-people{display:grid;gap:6px;max-height:210px;overflow:auto;margin-top:9px}
+#app .fa-people label{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}
+#app .fa-people input[type=checkbox]{width:16px;min-height:16px;flex:0 0 16px;margin:0}
+#app .fa-recent{outline:2px solid #49daca;outline-offset:-2px;box-shadow:0 0 18px #52d9d42b}
+#app [data-recognition][hidden]{display:none!important}
+.fa-routes,.fa-instruction,.cs-studio>.dd-session-fold{border:1px solid #8fc3ce40;border-radius:12px;padding:13px 16px;margin:10px 0;min-width:0}
+.fa-instruction .dd-session-form,.cs-studio [data-open-scope]{margin-top:12px}
+#app .dd-sessions-page>.dd-session-list-top{display:flex;justify-content:flex-end;margin:0 0 8px}
+#app .ddtx-detail .dd-comm-form .dd-fields,#app .ddtx-detail .dd-comm-form .dd-brain-grid{grid-template-columns:minmax(0,1fr)}
+#app .ddtx-detail .dd-comm-form{min-width:0;padding:8px}
+#app .ddtx-detail .dd-comm-form .dd-button-row{flex-wrap:wrap}
+#app .ddtx-detail .dd-comm-form button{white-space:normal;overflow-wrap:anywhere}
+#app .dd-session-form .dd-button-row button{white-space:normal}
+@media(max-width:640px){
+ #app .fa-links{gap:8px;justify-content:flex-start}
+ #app .fa-instruction,#app .cs-studio>.dd-session-fold{padding:10px}
+ #app .cs-studio .dd-session-scope,#app .dd-session-form .dd-fields{grid-template-columns:minmax(0,1fr)}
+ #app .cs-studio .dd-session-form{padding:8px}
+ #app .ca-job>span:last-child{font-size:11px;white-space:normal;flex:0 0 30%}
+}

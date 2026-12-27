@@ -22,7 +22,7 @@ assert.equal(r.biases.join(','),'framing,reciprocity,goal_gradient');assert.equa
 assert.equal(context.ddBiasIds({bias:'framing'}).join(','),'framing','El diseño anterior conserva su sesgo');
 assert.throws(()=>context.ddMakeRecord(x,'communication',{...comm,biases:['none','framing']}),/mecanismos/);
 const formHtml=context.ddFormUI(x,'communication');assert.match(formHtml,/Sesgo de anclaje/);
-assert.match(formHtml,/Proponer mensaje estratégico con IA[\s\S]*Mensaje estratégico<textarea/);
+assert.match(formHtml,/Proponer mensaje estratégico con IA[\s\S]*Insumos del mensaje<textarea/);
 assert.doesNotMatch(formHtml,/name="behaviorId"[^>]*disabled/);
 assert.match(formHtml,/name="biases"/);
 
@@ -47,7 +47,7 @@ assert.match(context.ddCommunicationPlan(x),/Pregunta al equipo/);
 x.actions[0].activationSequence[0].status='draft';
 assert.match(context.ddDesignPage(x,'communication'),/Narrativa y concepto visual/);
 assert.equal(context.ddState(x,'communication').tab,'narrative');context.ddState(x,'communication').tab='messages';
-assert.match(context.ddDesignPage(x,'communication'),/Crear comunicado y agregar al plan/);
+assert.match(context.ddDesignPage(x,'communication'),/Guardar acción e ir a activación/);
 assert.match(context.ivFilterPanel(x),/<details class="panel iv-filters iv-filters-compact"  ontoggle/);
 
 assert.equal(context.ddLinkedActions(x,'communication',r.id).length,1);

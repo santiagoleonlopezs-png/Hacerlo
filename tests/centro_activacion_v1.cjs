@@ -1,7 +1,7 @@
 /* Centro de activación: navegación, secuenciación y autorización sin disparar envíos de prueba. */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8');
-const app=read('src/core/app.js'),index=read('index.html'),code=read('src/modules/implementacion/mecanismos.js')+'\n'+read('src/modules/implementacion/centro-activacion.js');
+const app=read('src/core/app.js'),index=read('index.html'),code=read('src/modules/implementacion/flujo-activacion.js')+'\n'+read('src/modules/implementacion/mecanismos.js')+'\n'+read('src/modules/implementacion/centro-activacion.js');
 assert.match(app,/\['Intervenciones','▥','Plan de cambio'\],\['Centro de activación','✧'\],\['Laboratorio','◇'\]/);
 assert.match(app,/page==='Centro de activación'/);
 assert.match(index,/centro-activacion\.js\?v=2\.3\.1/);
@@ -26,14 +26,14 @@ assert.doesNotMatch(home,/class="cs-launch-card cs-routes/);
 assert.equal((home.match(/class="cs-launch-card /g)||[]).length,2);
 assert.doesNotMatch(home,/cac-launch-choose|cac-technical|cac-direct-list|cs-studio|<select/);
 ctx.cacEnterMessages();
-assert.match(ctx.renderCentroActivacion(x),/Nueva comunicación/);
+assert.match(ctx.renderCentroActivacion(x),/data-kind="comunicacion".*Diseñar nueva acción.*Producción abierta/);
 assert.match(ctx.renderCentroActivacion(x),/class="cac-launch"/);
 assert.match(ctx.renderCentroActivacion(x),/class="cac-extra-tools"/);
 assert.match(ctx.renderCentroActivacion(x),/class="cac-technical"/);
 assert.match(ctx.renderCentroActivacion(x),/class="ca-tools"/,'Crear secuencia es una opción secundaria');
 
 ctx.cacSwitchTab('reconocimiento');
-assert.match(ctx.renderCentroActivacion(x),/Nuevo reconocimiento/);
+assert.match(ctx.renderCentroActivacion(x),/data-kind="reconocimiento".*Diseñar nueva acción.*Producción abierta/);
 ctx.cacSwitchTab('comunicacion');
 assert.match(ctx.renderCentroActivacion(x),/Crear secuencia opcional/);
 ctx.cacStartDirect('comunicacion');
@@ -128,9 +128,9 @@ assert.ok(calls.save>=2);
 const plain={name:'Intervención sin mecanismos',mechanisms:['ninguno']};
 x.actions.push(plain);
 ctx.cacChooseAction(1);
-assert.match(ctx.renderCentroActivacion(x),/Nueva comunicación/);
+assert.match(ctx.renderCentroActivacion(x),/data-kind="comunicacion".*Diseñar nueva acción.*Producción abierta/);
 ctx.cacSwitchTab('reconocimiento');
-assert.match(ctx.renderCentroActivacion(x),/Nuevo reconocimiento/);
+assert.match(ctx.renderCentroActivacion(x),/data-kind="reconocimiento".*Diseñar nueva acción.*Producción abierta/);
 ctx.cacSwitchTab('comunicacion');
 assert.doesNotMatch(ctx.renderCentroActivacion(x),/activa Comunicación o Reconocimiento/);
 ctx.cacStartDirect('reconocimiento');
@@ -166,7 +166,7 @@ assert.match(style,/\.cac-editor-focused/,'Editor focalizado y coherente');
 assert.match(style,/\.cac-form-block-heading/,'Estructura editorial legible');
 assert.match(style,/\.cac-extra-content/,'Opciones complementarias plegadas');
 
-assert.match(ctx.renderCentroActivacion({...x,actions:[]}),/Nueva comunicación/);
+assert.match(ctx.renderCentroActivacion({...x,actions:[]}),/data-kind="comunicacion".*Diseñar nueva acción.*Producción abierta/);
 console.log('Centro de activación OK: línea gráfica oscura, acciones sin prerrequisitos, secuencias opcionales y cero envíos involuntarios.');
 
 x.audienceGroupsV1=[{id:'g1',name:'Grupo 1',audienceId:'a1',personIds:['p1']},{id:'g2',name:'Grupo transversal',audienceId:'',personIds:['p1']}];

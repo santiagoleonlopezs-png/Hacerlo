@@ -134,17 +134,13 @@ function actionLinksSet(form,action){
  actionLinksRefresh(form);
 }
 
-// Una acción de aprendizaje conserva su diseño instruccional en el mismo
-// registro, tanto si se edita desde Diseño como desde Implementación.
+// La sesión se diseña en Aprendizaje. La secuencia didáctica se edita en el Estudio.
 function actionLearningApplies(form,action){
  const dimension=String(form?.elements?.namedItem('dimension')?.value??action?.dimension??'').trim().toLocaleLowerCase('es');
  return dimension==='aprendizaje'||action?.designOrigin?.kind==='learning'||!!action?.learningDesign;
 }
 function actionLearningFields(x,action){
- if(typeof ddInstructionFields!=='function')return '';
- const old=action?.learningDesign||{},r=action?.designOrigin?.kind==='learning'&&typeof ddRecords==='function'?ddRecords(x,'learning').find(v=>String(v.id)===String(action.designOrigin.id)):null;
- const guide=r&&typeof ddLearningGuide==='function'?ddLearningGuide(x,r,old.topic):{},plan=old.instructionalDesignV1??guide.instructionalDesignV1??{};
- return '<details class="dd-learning-action-optional" open><summary><span>Diseño instruccional (opcional)</span></summary><div class="dd-learning-action-body"><label>Metodología o formato (opcional)<input name="learningFormat" maxlength="150" value="'+safe(old.format??guide.method??'')+'" placeholder="Tu propia metodología"></label>'+ddInstructionFields(plan)+'<label>Evidencia de aprendizaje (opcional)<input name="learningMeasurement" maxlength="250" value="'+safe(action?.measurement??guide.evidence??'')+'" placeholder="¿Cómo sabrás que se aprendió?"></label></div></details>';
+ return '<p class="dd-note">Elige el formato y los temas en Diseño del aprendizaje. El diseño instruccional se prepara en el Estudio de contenidos.</p>';
 }
 function actionLearningSet(form,action=null){
  const panel=form?.querySelector?.('[data-action-learning]');if(!panel)return;
@@ -157,15 +153,6 @@ function actionLearningRefresh(form){
  if(applies&&!panel.firstElementChild)panel.innerHTML=actionLearningFields(current(),action);
  panel.hidden=!applies;
 }
-function actionLearningRead(form,fd,existing,z){
- const panel=form?.querySelector?.('[data-action-learning]');
- if(panel&&!panel.hidden&&panel.querySelector('[data-dd-steps]')&&typeof ddInstructionRead==='function'){
-  const old=existing?.learningDesign||{};
-  z.learningDesign={...old,format:String(fd.get('learningFormat')??old.format??'').trim().slice(0,150),instructionalDesignV1:ddInstructionRead(form)};
-  z.measurement=String(fd.get('learningMeasurement')??existing?.measurement??'').trim().slice(0,250);
- }
- for(const key of ['learningFormat','learningMeasurement','instructionObjective','instructionTitle','instructionActivity','instructionMinutes','instructionResources'])delete z[key];
-}
 function addAction(e){
  e.preventDefault();
  const x=current(),f=e.target;
@@ -175,7 +162,6 @@ function addAction(e){
  delete z.editIndex; // El índice de edición es estado de UI, no un dato de la acción.
  // Un registro de acción, múltiples mecanismos vinculados.
  const existing=rawIndex!==''?x.actions?.[Number(rawIndex)]:null;
- try{actionLearningRead(f,fd,existing,z);}catch(err){return alert(err.message||'Revisa el diseño instruccional.');}
  if(f.querySelector?.('[data-action-links]')){
   z.audienceGroupIds=actionLinkIds(x,'audienceGroupIds',fd.getAll('audienceGroupIds'));
   if(z.audienceGroupIds.length&&!audGroupValid(x,z.audienceGroupIds))return alert('Revisa los grupos seleccionados y sus integrantes.');
@@ -196,6 +182,11 @@ function addAction(e){
    if(x.actions[i].activationSequence?.length&&JSON.stringify((x.actions[i].audienceGroupIds||[]).slice().sort())!==JSON.stringify((z.audienceGroupIds||[]).slice().sort()))return alert('Esta acción tiene activaciones vinculadas. Crea otra acción para modificar su alcance de grupos.');
    Object.assign(x.actions[i],z,{updatedAt:new Date().toISOString()});
  }else{
+   const kind=z.dimension==='Aprendizaje'?'learning':z.mechanisms.length===1&&['comunicacion','reconocimiento'].includes(z.mechanisms[0])?z.mechanisms[0]:null;
+   if(kind&&typeof faDesign==='function'){
+    if(typeof hcxRememberForm==='function')hcxRememberForm(f);
+    return faDesign(kind,null,z);
+   }
    x.actions.push({...z,status:'Pendiente'});
  }
  save();render();
@@ -203,6 +194,8 @@ function addAction(e){
 function editAction(i){
  const x=current(),action=x?.actions?.[i],f=document.getElementById('action-form');
  if(!action||!f)return;
+ if(typeof faDesign==='function'&&action.designOrigin?.kind==='learning')return faDesign('learning',i);
+ if(typeof faDesign==='function'&&action.designOrigin?.kind==='communication')return faDesign(ddCommKind(action),i);
  const editor=document.getElementById('action-editor');
  if(editor)editor.open=true; // El formulario está plegado hasta que se crea o edita una acción.
  f.elements.namedItem('editIndex').value=String(i);
