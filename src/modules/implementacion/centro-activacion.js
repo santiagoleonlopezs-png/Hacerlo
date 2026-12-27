@@ -1,6 +1,12 @@
 /* HACERLO · Centro de Activación Conductual: secuenciación, comunicación y reconocimiento.
  * Cada paso pertenece a la acción original. Nunca enviar automáticamente al guardar. */
 let cacActionIndex=null,cacStepId=null,cacEditorOpen=false,cacHistory=[],cacHistoryFor='',cacHistoryLoading=false,cacBusy=false,cacMessage='';
+let cacMessagesOpen=false;
+function cacEnterMessages(){cacMessagesOpen=true;render();}
+function cacBackHome(){
+ if(cacBusy||!cacKeepVisibleDraft())return;
+ cacMessagesOpen=false;cacEditorOpen=false;cacStepId=null;cacMessage='';render();
+}
 let cacAiBusy=false,cacAiSuggestion=null,cacAiNotice='';
 let cacDeliveryStatus=null,cacDeliveryLoading=false,cacProviderNotice='';
 const CAC_STAGES=[
@@ -82,19 +88,19 @@ function cacPrepareNavigation(target){
  if(page==='Centro de activación'&&typeof csUI!=='undefined'&&csUI?.routesOpen&&typeof lrCanLeave==='function'){if(!lrCanLeave())return false;lrResetEditor(lrGet(current()));}
  if(page==='Centro de activación'&&cacEditorOpen&&!cacKeepVisibleDraft())return false;
  if(page==='Centro de activación'&&target!=='Centro de activación'&&typeof csLeave==='function'&&typeof csActive!=='undefined'&&csActive)csLeave();
- if(target==='Centro de activación'){cacEditorOpen=false;cacStepId=null;}
+ if(target==='Centro de activación'){cacMessagesOpen=false;cacEditorOpen=false;cacStepId=null;}
  return true;
 }
 function cacBackToCenter(){
  if(cacBusy||!cacKeepVisibleDraft())return;
- cacEditorOpen=false;cacStepId=null;
- cacMessage='Volviste al Centro. El borrador se conservó sin enviarse.';
+ cacMessagesOpen=true; cacEditorOpen=false;cacStepId=null;
+ cacMessage='El borrador se conservó sin enviarse.';
  render();
  document.querySelector?.('.cac-launch')?.scrollIntoView?.({behavior:'smooth',block:'start'});
 }
 function cacChooseAction(index){
  if(cacBusy||!cacKeepVisibleDraft())return;
- cacActionIndex=Number(index);cacStepId=null;cacEditorOpen=false;cacMessage='';render();
+ cacMessagesOpen=true; cacActionIndex=Number(index);cacStepId=null;cacEditorOpen=false;cacMessage='';render();
 }
 function cacChooseStep(id){
  if(cacBusy||!cacKeepVisibleDraft())return;cacStepId=id;cacEditorOpen=true;cacMessage='';render();
@@ -678,7 +684,7 @@ function cacStepEditor(x,row,step){
  const selectedCount=(step.audienceIds||[]).length+(step.contactIds||[]).length+(step.manualEmail?1:0);
  const scheduleLabel=step.scheduledFor?'Programado para '+cacSafe(new Date(step.scheduledFor).toLocaleString('es-CO')):'Envío inmediato';
  return '<section id="cac-editor" class="cac-editor cac-editor-focused">'+
-  '<div class="cac-editor-back"><button type="button" class="secondary" onclick="cacBackToCenter()">← Volver al Centro</button>'+
+  '<div class="cac-editor-back"><button type="button" class="secondary" onclick="cacBackToCenter()">← Comunicaciones y reconocimientos</button>'+
   '<span>Tu borrador se conserva al regresar.</span></div>'+
   '<div class="cac-heading cac-compose-heading"><div><small>'+(step.standalone?'MENSAJE INDEPENDIENTE':'SECUENCIA OPCIONAL · PASO '+(cacSequenceSteps(row.action).indexOf(step)+1))+
   '</small><h3>'+(step.kind==='reconocimiento'?'Preparar reconocimiento':'Preparar comunicación')+'</h3>'+
@@ -760,9 +766,13 @@ function cacFoldToggle(el){
   ?.forEach(d=>{if(d!==el)d.open=false});
 }
 function renderCentroActivacion(x){
+ const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,'','RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
  if(typeof csActive!=='undefined'&&csActive&&typeof csStudio==='function'){
-  const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,'','RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
+
   return '<div class="cac-home cac-home-streamlined">'+title+csNavHTML()+csStudio(x)+'</div>';
+ }
+ if(!cacMessagesOpen&&!cacEditorOpen){
+  return '<div class="cac-home cac-home-streamlined">'+title+csLaunchActions()+'</div>';
  }
  const rows=cacActions(x),row=cacAction(x),
   sequence=row?cacSequenceSteps(row.action):[],direct=row?cacDirectSteps(row.action):[],step=cacStep(row);
@@ -778,22 +788,21 @@ function renderCentroActivacion(x){
    '<div class="cac-empty-copy"><span class="cac-eyebrow">EMPIEZA POR UNA INTERVENCIÓN</span>'+
    '<h3>Activa un comportamiento desde una acción existente</h3>'+
    '<p>Primero define una intervención; después podrás comunicar, reconocer o reforzar sin configurar un recorrido obligatorio.</p></div>'+
-   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver plan de cambio ↗</button>'+(typeof csSwitch==='function'?'<button class="secondary" type="button" onclick="csSwitch(true)">Aprendizaje ↗</button>':'')+'</section>';
+   '<button class="secondary" type="button" onclick="go(\'Intervenciones\')">Ver plan de cambio ↗</button>'+'</section>';
  }else{
   const action=row.action,allSteps=cacSteps(action),drafts=allSteps.filter(s=>s.status==='draft').length;
   const sent=allSteps.filter(s=>['sent','partial','scheduled'].includes(s.status)).length;
   const chooser='<section class="cac-launch"><div class="cac-launch-main"><div class="cac-launch-copy">'+
-   '<h3>'+(editing?'Estás preparando una activación':'¿Qué quieres activar hoy?')+'</h3>'+
+   '<h3>'+(editing?'Estás preparando una activación':'Comunicaciones y reconocimientos')+'</h3>'+
    '</div>'+
-   '<label class="cac-launch-choose">¿Qué intervención quieres activar?'+
+   '<label class="cac-launch-choose">Intervención de origen'+
     '<select onchange="cacChooseAction(this.value)" aria-label="Intervención de origen">'+
     rows.map(r=>'<option value="'+r.index+'"'+(row.index===r.index?' selected':'')+'>'+cacSafe(r.action.name||'Acción')+'</option>').join('')+
     '</select></label></div>'+
    (!editing?'<div class="cac-launch-bottom cs-launch-bottom"><div class="cac-launch-actions cs-launch-actions">'+
-    (typeof csLaunchActions==='function'?csLaunchActions(row):
-     '<details><summary>Comunicaciones y reconocimientos</summary><div class="cac-launch-actions">'+
-     '<button class="primary" type="button" onclick="cacStartDirect(\'comunicacion\')">'+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</button>'+
-     '<button class="secondary" type="button" onclick="cacStartDirect(\'reconocimiento\')">Nuevo reconocimiento</button></div></details>')+
+    '<div class="cs-message-types"><label>Tipo de mensaje<select><option value="comunicacion">'+(cacIsDesigned(action)?'Abrir comunicado diseñado':'Nueva comunicación')+'</option><option value="reconocimiento">Nuevo reconocimiento</option></select></label>'+
+    '<button type="button" class="primary" onclick="cacStartDirect(this.parentElement.querySelector(\'select\').value)">Continuar</button></div>'+
+
     (!sequence.length?'<details class="cac-action-menu"><summary>Más opciones <span aria-hidden="true">⌄</span></summary>'+
      '<div><button type="button" class="secondary" onclick="cacBuildSequence()">＋ Crear secuencia opcional</button></div></details>':'')+
     '</div><div class="cac-launch-counts"><span>'+drafts+' '+(drafts===1?'borrador':'borradores')+'</span>'+
@@ -841,9 +850,7 @@ function renderCentroActivacion(x){
   content=editing?chooser+cacStepEditor(x,row,step):
    chooser+directSection+sequenceSection+more;
  }
- const title=typeof hcxHero==='function'?hcxHero('Centro de Activación Conductual',x,
-  'Comunica, reconoce y desarrolla comportamientos desde cada intervención.',
-  'RDAIM · IMPLEMENTACIÓN','✧'):'<h2>Centro de Activación Conductual</h2>';
+
  const technical='<details class="cac-technical" ontoggle="cacFoldToggle(this)"><summary><span class="cac-fold-mark">◷</span>'+
   '<span class="cac-fold-copy"><strong>Resultados de tu activación</strong>'+
   '<small>Conoce qué se envió, qué llegó y qué necesita atención</small></span>'+
@@ -863,7 +870,7 @@ function renderCentroActivacion(x){
    '<div class="cac-metric-links"><button type="button" class="secondary" onclick="go(\'Indicadores\')">Ver indicadores</button>'+
    '<button type="button" class="secondary" onclick="go(\'Analítica\')">Ir a Analítica</button></div></section>'+
   '</div></details>';
- return '<div class="cac-home cac-home-streamlined">'+title+(typeof csNavHTML==='function'&&!editing?csNavHTML():'')+
+ return '<div class="cac-home cac-home-streamlined">'+title+(!editing?'<div class="cs-nav"><button type="button" class="secondary cs-small" onclick="cacBackHome()">← Centro de activación</button></div>':'')+
   '<p class="cac-notice" id="cac-notice" role="status" aria-live="polite">'+cacSafe(cacMessage)+'</p>'+
   content+(!editing&&typeof ddCommunicationRows==='function'?'<section class="cac-simple-list"><div class="cac-simple-head"><div><h3>Acciones de comunicación</h3><p>'+ddCommunicationRows(x).length+' comunicaciones</p></div><button class="secondary" type="button" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div></section>':'') +(!editing&&typeof acIntegrationsHTML==='function'?acIntegrationsHTML():'')+technical+
   '<p class="cac-disclaimer">Los envíos siempre requieren revisión, destinatarios autorizados y confirmación. Las recomendaciones no envían correos automáticamente.</p></div>';

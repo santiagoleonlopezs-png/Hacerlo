@@ -13,12 +13,14 @@ const q=s=>d.querySelector(s),all=s=>Array.from(d.querySelectorAll(s)),input=(s,
 async function run(){
  w.render();assert.deepEqual(all('.cs-launch-card strong').map(x=>x.textContent),['Comunicaciones y reconocimientos','Aprendizaje']);
  assert.ok(!d.body.textContent.includes('Seguimiento de participantes'));
+ assert.equal(all('select, .cac-technical, .cs-studio, .cac-direct-list').length,0);
  q('.cs-comm').click();assert.equal(q('.cs-message-types').hidden,false);
  assert.equal(q('.cs-message-types select').value,'comunicacion');
  assert.equal(q('.cs-message-types select').options[1].value,'reconocimiento');
  assert.equal(x.actions[0].activationSequence,undefined);
- q('.cs-comm').click();assert.equal(q('.cs-message-types').hidden,true);
+ q('[onclick="cacBackHome()"]').click();assert.equal(q('.cs-message-types'),null);
  q('.cs-learning').click();assert.ok(q('.cs-studio'));assert.equal(x.actions.length,2);assert.equal(x.actions[0].activationSequence,undefined);
+ assert.deepEqual(all('.cs-tile strong').map(e=>e.textContent),['Cápsula de lectura','Cápsula con pregunta','Guía práctica','Evaluación']);
  q('.cs-tile[onclick="csNew(\'guide\')"]').click();
  input('[data-cs-field="heading"]','Mi paso');input('[data-cs-field="body"]','Mi actividad');
  x._cloudId='fixture'; // Simulate sync without switching a real initiative; reload first to establish cloud key.
@@ -33,13 +35,15 @@ async function run(){
  q('[onclick="csSave()"]').click();assert.equal(x.actions[0].contentStudioV1.length,1);assert.equal(x.actions[0].contentStudioV1[0].content.title,'Guía IA');
  q('[onclick="csReuse()"]').click();assert.equal(x.actions[1].contentStudioV1.length,1);assert.notEqual(x.actions[0].contentStudioV1[0].id,x.actions[1].contentStudioV1[0].id);
  q('[onclick="csPhase(2)"]').click();assert.match(q('.cs-limits').textContent,/proveedor adicional/);
+ assert.deepEqual(all('.cs-tile strong').map(e=>e.textContent),['Audio o podcast','Video','Infografía']);
  q('[onclick="csPhase(3)"]').click();assert.ok(q('[onclick="csSimulation()"]'));assert.equal(all('.cs-phase-icon').length,3);
+ assert.equal(all('.cs-tile').length,1);
  q('[onclick="csSimulation()"]').click();assert.equal(w.page,'Centro de activación');assert.equal(w.labAdaptivePage(),true);assert.ok(q('.cs-simulation .hla'));assert.ok(q('.cs-phases .is-active').textContent.includes('Practicar'));
  assert.equal(w.labAdaptiveGet(x).topic,'Escucha');assert.equal(w.labAdaptiveGet(x).freeOnly,true);
  q('[onclick="csCloseSimulation()"]').click();assert.equal(w.labAdaptivePage(),false);assert.ok(q('[onclick="csSimulation()"]'));
- q('[onclick="csNew(\'quiz\')"]').click();input('[data-cs-field="question"]','¿Qué harías?');input('[data-cs-field="options"]','Escuchar\nActuar\nPreguntar');input('[data-cs-field="feedback"]','Escucha primero.');
+ q('[onclick="csPhase(1)"]').click(); q('[onclick="csNew(\'quiz\')"]').click();input('[data-cs-field="question"]','¿Qué harías?');input('[data-cs-field="options"]','Escuchar\nActuar\nPreguntar');input('[data-cs-field="feedback"]','Escucha primero.');
  q('[onclick="csPreview()"]').click();q('[onclick="csAnswer(0,0)"]').click();assert.match(q('.cs-quiz-score').textContent,/1\/1 correctas/);
- q('[onclick="csPhase(1)"]').click();q('.cs-tile[onclick="csNew(\'video\')"]').click();input('[data-cs-field="heading"]','Escucha');input('[data-cs-field="body"]','Conversa con tu equipo');q('[onclick="csPreview()"]').click();assert.equal(all('.cs-media-fold').length,2);assert.match(q('.cs-editor').textContent,/Importar imagen o video/);assert.match(q('.cs-editor').textContent,/Grabar mi voz/);assert.equal(q('[data-cs-export-video]').textContent,'Exportar video sin audio');
+ q('[onclick="csPhase(2)"]').click();q('.cs-tile[onclick="csNew(\'video\')"]').click();input('[data-cs-field="heading"]','Escucha');input('[data-cs-field="body"]','Conversa con tu equipo');q('[onclick="csPreview()"]').click();assert.equal(all('.cs-media-fold').length,2);assert.match(q('.cs-editor').textContent,/Importar imagen o video/);assert.match(q('.cs-editor').textContent,/Grabar mi voz/);assert.equal(q('[data-cs-export-video]').textContent,'Exportar video sin audio');
  // The share dialog receives a real video, not a script; web channels require attachment.
  assert.equal(q('[data-cs-share-video]').textContent,'Compartir video');assert.equal(q('.cs-slide > .cs-slide-brand').textContent,'✣ HACERLO');
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};

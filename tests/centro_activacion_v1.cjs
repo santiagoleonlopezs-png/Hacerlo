@@ -20,7 +20,11 @@ const ctx={console,Date,Number,crypto:{randomUUID:()=>String(calls.save+1).padSt
  document:{getElementById:()=>null},
  sb:{functions:{invoke:()=>{calls.network++;throw Error('No deberia enviar')}}}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/core/personas-audiencias.js','utf8')+'\n'+code,ctx);
-assert.match(ctx.renderCentroActivacion(x),/¿Qué quieres activar hoy\?|Nueva comunicación/);
+vm.runInContext(read('src/modules/implementacion/estudio-contenidos.js'),ctx);
+const home=ctx.renderCentroActivacion(x);
+assert.equal((home.match(/class="cs-launch-card /g)||[]).length,2);
+assert.doesNotMatch(home,/cac-launch-choose|cac-technical|cac-direct-list|cs-studio|<select/);
+ctx.cacEnterMessages();
 assert.match(ctx.renderCentroActivacion(x),/Nueva comunicación/);
 assert.match(ctx.renderCentroActivacion(x),/class="cac-launch"/);
 assert.match(ctx.renderCentroActivacion(x),/class="cac-extra-tools"/);
@@ -96,7 +100,7 @@ assert.equal(drafted.manualName,'Andrea');
 assert.equal(drafted.contactIds.join(','),'p2');
 assert.equal(drafted.audienceIds.length,0,'Los destinatarios individuales no requieren audiencia');
 assert.match(read('supabase/functions/hacerlo-activation-email/index.ts'),/!contactIds.length&&!manualEmail/);
-assert.match(ctx.renderCentroActivacion(x),/Qué intervención quieres activar/);
+assert.match(ctx.renderCentroActivacion(x),/Intervención de origen/);
 assert.match(ctx.renderCentroActivacion(x),/Dar sentido/);
 assert.match(ctx.renderCentroActivacion(x),/Recordar/);
 assert.match(ctx.renderCentroActivacion(x),/Reforzar/);
