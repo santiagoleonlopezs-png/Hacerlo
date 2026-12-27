@@ -14,6 +14,16 @@ const envelope=(nodes,edges)=>({board_proposal:{analysis:'Señales para revisar'
 (async()=>{
  x={id:'a',name:'Iniciativa A',nodes:[{name:'Portal',type:'Tecnología',graphPosition:{x:15,y:30}}],edges:[],audiences:[{id:'team',name:'Equipo de soporte',kind:'Grupo'}],behaviors:[{id:'b',name:'Usar portal'}],actions:[],audienceGroupsV1:[{id:'c',name:'Célula de soporte',audienceId:'team',personIds:['PRIVATE-ID']}],graphEdgeModelVersion:2};
  const original=JSON.stringify(x);
+ const large={...x,nodes:Array.from({length:55},(_,i)=>({name:'Proceso '+i,type:'Proceso',description:'A'.repeat(600)}))};
+ const compact=ctx.boardAIPacket(large,'graph','generate');
+ assert.equal(compact.board.existing.length,55);
+ assert.ok(ctx.aiContextSize(compact.board)<=32000);
+ assert.equal(large.nodes[0].description.length,600);
+ const success=ctx.fetch;
+ ctx.fetch=async()=>({ok:false,status:502,json:async()=>({})});
+ await ctx.boardAIRun('graph','generate');
+ assert.match(ctx.boardAIPanel('graph',x),/HTTP 502.*Reintentar/);
+ assert.equal(JSON.stringify(x),original);ctx.fetch=success;
  reply=envelope([node('p1','c0','Nombre inventado','Persona'),node('p2','','Uso del portal','Comportamiento')],[edge('e0','p1','Apoya a'),edge('p1','p2','Influye en')]);
  await ctx.boardAIRun('graph','generate');
  assert.equal(JSON.stringify(x),original,'Generación sin mutación');

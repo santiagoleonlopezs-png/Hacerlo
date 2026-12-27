@@ -30,7 +30,17 @@ function boardAIPacket(x,kind,mode){
  const catalog=sources.map(c=>({ref:c.ref,name:boardAIText(c.name,160),type:boardAIText(c.type,80),context:!!c.context,evidence:boardAIText(c.evidence,300)}));
  const behavior=system&&sdxUI.key.startsWith('behavior:')?(x.behaviors||[]).find((b,i)=>String(b.id??i)===sdxUI.key.slice(9)):null;
  const board={kind,mode,scope:behavior?boardAIText(behavior.name||behavior.behavior,180):'Toda la iniciativa',boundary:system?model.boundary:null,existing,links,catalog,catalogTotal:available.length};
- if(existing.length>500||links.length>500||JSON.stringify(board).length>32000)throw Error('Este tablero es demasiado grande para enviar una propuesta completa. Divide el análisis por comportamiento o reduce las relaciones.');
+ // Acortar solo la copia enviada. Conservar nodos, vínculos, signos y referencias.
+ const size=()=>aiContextSize(board);
+ if(size()>32000){
+  board.summarized=true;
+  for(const n of existing){n.context=n.context.slice(0,90);n.description=n.description.slice(0,100);}
+  for(const link of links)link.reason=link.reason.slice(0,100);
+  for(const c of catalog)c.evidence=c.evidence.slice(0,80);
+  while(catalog.length&&size()>32000)catalog.splice(Math.floor(catalog.length*.8));
+  sources.length=catalog.length;
+ }
+ if(existing.length>500||links.length>500||size()>32000)throw Error('El tablero supera el límite incluso con las descripciones resumidas. Prueba un análisis por comportamiento.');
  return {board,sources,savedNodes};
 }
 function boardAIStamp(x,kind,packet){
@@ -91,7 +101,10 @@ async function boardAIRun(kind,mode){
   const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
   const res=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'interpret',payload}),signal:controller.signal});
   const data=await res.json().catch(()=>null);
-  if(!res.ok)throw Error(typeof data?.detail==='string'?data.detail:'La IA no está disponible en este momento.');
+  if(!res.ok){
+   const message={401:'Inicia sesión nuevamente para consultar el tablero.',413:'El contexto es demasiado amplio. Prueba con un comportamiento específico.',429:'La IA alcanzó el límite de solicitudes. Espera antes de reintentar.',502:'No se recibió una propuesta válida. El tablero se conserva.',503:'El motor de IA no está disponible en este momento.',504:'La IA no respondió a tiempo.'};
+   throw Error((typeof data?.detail==='string'?data.detail:message[res.status]||'La IA no está disponible en este momento.')+' (HTTP '+res.status+')');
+  }
   s.draft=boardAIValidate(data,packet);s.packet=packet;s.stamp=stamp;
  }catch(e){s.error=e.name==='AbortError'?'La IA tardó demasiado. Intenta nuevamente.':e.message||'No fue posible preparar la propuesta.';}
  finally{if(timer)clearTimeout(timer);s.busy=false;if(current()===x&&boardAIKey(kind)===scope)boardAIRefresh(x,kind);}
@@ -118,8 +131,8 @@ function boardAIPanel(kind,x){
  const modeButtons=[['generate','Generar con IA'],['complement','Complementar'],['analyze','Analizar']].map(([mode,label])=>`<button type="button" class="secondary" onclick="boardAIRun('${kind}','${mode}')" ${s.busy?'disabled':''}>${safe(label)}</button>`).join('');
  const options=['+','-','?'].map(v=>`<option value="${v}">${v}</option>`);
  return `<div data-board-ai="${kind}" class="board-ai-content"><p class="muted">Usa resúmenes de esta iniciativa. Las propuestas son hipótesis y no cambian tu tablero hasta que las aceptes.</p><div class="board-ai-modes">${modeButtons}</div>
- ${s.busy?'<p role="status" class="muted">Preparando propuesta… Puede tardar hasta dos minutos.</p>':''}${s.error?`<p class="notice" role="alert">${safe(s.error)}</p>`:''}
- ${draft?`<div class="board-ai-result"><h3>Lectura de IA</h3><p>${safe(draft.analysis)}</p>${s.packet.board.catalogTotal>s.packet.board.catalog.length?'<small class="muted">El catálogo es una selección de los registros disponibles. Puede haber otros elementos pertinentes.</small>':''}
+ ${s.busy?'<p role="status" class="muted">Preparando propuesta… Puede tardar hasta dos minutos.</p>':''}${s.error?`<p class="notice" role="alert">${safe(s.error)} ${['generate','complement','analyze'].includes(s.mode)?`<button type="button" class="secondary" onclick="boardAIRun('${kind}','${s.mode}')">Reintentar</button>`:''}</p>`:''}
+ ${draft?`<div class="board-ai-result"><h3>Lectura de IA</h3><p>${safe(draft.analysis)}</p>${s.packet.board.summarized?'<small>Se resumieron las descripciones para incluir el tablero completo.</small>':''}${s.packet.board.catalogTotal>s.packet.board.catalog.length?'<small class="muted">Se usó una selección del catálogo disponible.</small>':''}
  ${draft.nodes.length?`<h3>${system?'Variables':'Elementos'} propuestos</h3>${draft.nodes.map((n,i)=>`<div class="board-ai-item"><label><input type="checkbox" ${n.selected?'checked':''} onchange="boardAISelect('${kind}','nodes',${i},this.checked)"> ${safe(n.type)}</label><label>Nombre<input maxlength="120" value="${safe(n.name)}" ${!system&&n.source?'readonly':''} onchange="boardAIEdit('${kind}','nodes',${i},'name',this.value)"></label><small>${safe(n.reason)}</small></div>`).join('')}`:''}
  ${draft.edges.length?`<h3>Relaciones por contrastar</h3>${draft.edges.map((e,i)=>`<div class="board-ai-item"><label><input type="checkbox" ${e.selected?'checked':''} ${!boardAIEndpointsSelected(s,e)?'disabled':''} onchange="boardAISelect('${kind}','edges',${i},this.checked)"> ${safe(boardAIRefName(s,e.from))} → ${safe(boardAIRefName(s,e.to))}</label><label>${system?`Sentido<select onchange="boardAIEdit('${kind}','edges',${i},'sign',this.value)">${options.map((o,j)=>o.replace('value="'+['+','-','?'][j]+'"','value="'+['+','-','?'][j]+'"'+(e.sign===['+','-','?'][j]?' selected':''))).join('')}</select>`:`Relación<input maxlength="80" value="${safe(e.relation)}" onchange="boardAIEdit('${kind}','edges',${i},'relation',this.value)">`}</label>${e.delay?`<small>Demora: ${safe(e.delay)}</small><br>`:''}<small>${safe(e.reason)}</small></div>`).join('')}`:''}
  ${!draft.nodes.length&&!draft.edges.length?'<p class="muted">No hay elementos nuevos para añadir.</p>':''}

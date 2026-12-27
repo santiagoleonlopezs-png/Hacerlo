@@ -50,9 +50,36 @@ class BoardAI(unittest.TestCase):
         result=request_board({'initiative':{'name':'Ejemplo'}},self.board,{},post,time.monotonic()+55)
         self.assertEqual(len(calls),2)
         self.assertNotEqual(calls[0]['model'],calls[1]['model'])
-        self.assertEqual(calls[1]['response_format']['type'],'json_schema')
+        self.assertEqual(calls[0]['response_format']['type'],'json_schema')
+        self.assertEqual(calls[1]['response_format']['type'],'json_object')
+        self.assertEqual(calls[1]['model'],'openrouter/free')
         self.assertEqual(json.loads(calls[1]['messages'][1]['content'])['board']['kind'],'system')
         self.assertIn('board_proposal',result)
+
+    def test_analysis_and_catalog_alias(self):
+        short = answer()
+        short['choices'][0]['message']['content']='{"analysis":"Revisar el alcance"}'
+        output=decode_board(short,dict(self.board, mode='analyze'))
+        self.assertEqual(output['board_proposal']['edges'],[])
+        self.board['kind']='graph'
+        link=edge(target='c0')
+        link.pop('delay')
+        proposal=decode_board(answer([node(source='c0')],[link]), self.board)['board_proposal']
+        self.assertEqual(proposal['edges'][0]['to'],'p1')
+        with self.assertRaises(ValueError):
+            decode_board(answer([], [link]), self.board)
+
+    def test_unsupported_schema_and_bad_fallback(self):
+        from urllib.error import HTTPError
+        calls=[]
+        def post(url,body,headers,timeout):
+            calls.append(body)
+            if len(calls)==1:
+                raise HTTPError(url,400,'unsupported',{},None)
+            return answer([node()],[edge(target='p999')])
+        with self.assertRaises(ValueError):
+            request_board({}, self.board, {}, post, time.monotonic()+60)
+        self.assertEqual(len(calls),2)
 
 if __name__=='__main__':
     unittest.main()
