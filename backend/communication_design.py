@@ -106,6 +106,24 @@ def learning_context(state, audience_id, behavior_id, gap, audience_ids=None, be
             "brecha_opcional": compact(gap, 600),
             "subtemas_ya_registrados": list(dict.fromkeys(v for v in subtopics if v))}
 
+def open_instruction_context(state, gap, topic, subtopics):
+    """En producción abierta el catálogo y los comportamientos son opcionales."""
+    origin = state["actions"][0]
+
+    def labels(key, field):
+        ids = {str(i) for i in origin.get(field, [])}
+        return [compact(r.get("name"), 120) for r in state.get(key, [])
+                if isinstance(r, dict) and ("__transversal__" in ids or str(r.get("id")) in ids)][:20]
+
+    return {
+        "audiencia": " / ".join(labels("audiences", "audienceIds")) or "Sin selección",
+        "comportamiento_observable": " / ".join(labels("behaviors", "behaviorIds")) or "Sin selección",
+        "tema_principal": compact(topic, 180),
+        "brecha": compact(gap, 600),
+        "subtemas_ya_registrados": [compact(t, 180) for t in (subtopics or [])[:30]],
+    }
+
+
 def instructional_context(context, state, name="", learning_format="", objective="",
                           steps=None, evidence="", group_ids=None):
     """Only send the selected learning context and group labels; never send member lists."""

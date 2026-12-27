@@ -21,7 +21,17 @@ function cacEnsureMechanism(action,kind){
  const active=typeof actionMechanisms==='function'?actionMechanisms(action):[];
  if(!active.includes(kind))action.mechanisms=[...new Set([...active.filter(m=>m!=='ninguno'),kind])];
 }
-function cacAction(x){const items=cacActions(x);return items.find(r=>r.index===cacActionIndex)||items[0]||null;}
+function cacAllRows(x){return cacActions(x).concat(typeof faRows==='function'?faRows(x,false):[]);}
+function cacAction(x){
+ const items=cacAllRows(x);
+ if(cacEditorOpen&&cacStepId)return items.find(r=>cacSteps(r.action).some(s=>s.id===cacStepId))||null;
+ return items.find(r=>r.index===cacActionIndex)||items[0]||null;
+}
+function cacPlannedRecipients(x,a){
+ const groups=Array.isArray(a.audienceGroupIds)?a.audienceGroupIds.map(String):[];
+ const ids=Array.isArray(a.audienceIds)?a.audienceIds.map(String):a.audienceId?[String(a.audienceId)]:[];
+ return {audienceGroupIds:groups,audienceIds:groups.length?[]:ids.includes('__transversal__')?(x.audiences||[]).map(v=>String(v.id)):ids};
+}
 function cacIsDesigned(action){return action?.designOrigin?.kind==='communication';}
 function cacSteps(action){return Array.isArray(action?.activationSequence)?action.activationSequence:[];}
 function cacSequenceSteps(action){return cacSteps(action).filter(s=>!s.standalone);}
@@ -61,19 +71,23 @@ function cacStartDirect(kind){
  const row=cacAction(current());if(!row)return;
  if(!['comunicacion','reconocimiento'].includes(kind))return;
  cacEnsureMechanism(row.action,kind);
- // Un comunicado diseñado ya es una acción y un borrador: abrirlo, no duplicarlo.
- if(kind==='comunicacion'&&cacIsDesigned(row.action)){
-  const existing=cacSteps(row.action).find(s=>s.kind==='comunicacion');
-  if(existing){cacStepId=existing.id;cacEditorOpen=true;cacMessage='Comunicado vinculado al diseño. Revisa los destinatarios y el envío.';render();return;}
+ const a=row.action,x=current(),designed=cacIsDesigned(a)||!!a.communicationDesign;
+ if(designed){
+  const existing=cacSteps(a).find(s=>s.kind===kind&&s.status==='draft')||cacSteps(a).find(s=>s.kind===kind);
+  if(existing){cacStepId=existing.id;cacEditorOpen=true;cacMessage='Revisa el contenido y los destinatarios.';render();return;}
  }
- const step=cacEnsureNew(row.action,kind==='comunicacion'?'activar':'sostener',kind);
- if(kind==='comunicacion'&&cacIsDesigned(row.action)){
-  const a=row.action,x=current();step.title=String(a.name||'Comunicado').slice(0,140);step.body=typeof ddPlanMessage==='function'?ddPlanMessage(x,a):a.mechanismDetails?.comunicacion?.message||'';step.audienceIds=Array.isArray(a.audienceIds)?a.audienceIds.includes('__transversal__')?(x.audiences||[]).map(v=>String(v.id)):a.audienceIds.map(String):[];step.cta=(x.behaviors||[]).filter(b=>(a.behaviorIds||[]).map(String).includes(String(b.id))).map(b=>b.name).join('; ').slice(0,450);
+ const step=cacEnsureNew(a,kind==='comunicacion'?'activar':'sostener',kind);
+ Object.assign(step,cacPlannedRecipients(x,a));
+ if(designed){
+  step.title=String(a.name||'Comunicado').slice(0,140);
+  step.body=typeof ddPlanMessage==='function'?ddPlanMessage(x,a):a.mechanismDetails?.[kind]?.message||'';
+  step.cta=(x.behaviors||[]).filter(b=>(a.behaviorIds||[]).map(String).includes(String(b.id))).map(b=>b.name).join('; ').slice(0,450);
+  if(kind==='reconocimiento')step.recognizedPersonIds=a.communicationDesign?.recognizedPersonIds?.slice()||[];
  }
  step.standalone=true;
  row.action.activationSequence=[...cacSteps(row.action),step];
  cacStepId=step.id;cacEditorOpen=true;
- cacMessage='Activación independiente creada. No necesitas una secuencia ni completar pasos anteriores.';
+ cacMessage='Contenido preparado a partir de la acción. Revisa los destinatarios antes del envío.';
  save();render();
  document.getElementById('cac-editor')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -85,15 +99,22 @@ function cacKeepVisibleDraft(){
 }
 function cacPrepareNavigation(target){
  if(typeof page==='undefined')return true;
+ if(page==='Centro de activación'&&(cacBusy||cacAiBusy||typeof csUI!=='undefined'&&csUI?.busy))return false;
+ if(page==='Diseño del aprendizaje'&&typeof lrGet==='function'&&lrGet(current()).designOpen){
+  if(!lrCanLeave())return false;
+  const r=lrGet(current());lrResetEditor(r);r.designOpen=false;
+ }
  if(page==='Centro de activación'&&typeof csUI!=='undefined'&&csUI?.routesOpen&&typeof lrCanLeave==='function'){if(!lrCanLeave())return false;lrResetEditor(lrGet(current()));}
  if(page==='Centro de activación'&&cacEditorOpen&&!cacKeepVisibleDraft())return false;
  if(page==='Centro de activación'&&target!=='Centro de activación'&&typeof csLeave==='function'&&typeof csActive!=='undefined'&&csActive)csLeave();
- if(target==='Centro de activación'){cacMessagesOpen=false;cacEditorOpen=false;cacStepId=null;}
+ if(target==='Centro de activación'||page==='Centro de activación'){
+  cacMessagesOpen=false;cacEditorOpen=false;cacStepId=null;cacActionIndex=null;cacMessage='';cacAiSuggestion=null;cacAiNotice='';
+ }
  return true;
 }
 function cacBackToCenter(){
  if(cacBusy||!cacKeepVisibleDraft())return;
- cacTab=cacStep(cacAction(current()))?.kind||cacTab;cacFilters={};cacMessagesOpen=true; cacEditorOpen=false;cacStepId=null;
+ cacTab=cacStep(cacAction(current()))?.kind||cacTab;if(cacActionIndex<0)cacActionIndex=null;cacFilters={};cacMessagesOpen=true; cacEditorOpen=false;cacStepId=null;
  cacMessage='El borrador se conservó sin enviarse.';
  render();
  document.querySelector?.('.cac-launch')?.scrollIntoView?.({behavior:'smooth',block:'start'});
@@ -118,12 +139,14 @@ function cacDeleteStep(){
  if(step.status!=='draft')return alert('No puedes eliminar un paso que ya fue enviado o programado.');
  if(!confirm('¿Eliminar este paso de la secuencia?'))return;
  row.action.activationSequence=cacSteps(row.action).filter(p=>p.id!==step.id);
- cacStepId=null;cacEditorOpen=false;cacMessage='Paso eliminado.';save();render();
+ if(row.open&&!row.action.activationSequence.length)current().openProductionsV1=current().openProductionsV1.filter(v=>v!==row.action);
+ cacStepId=null;cacEditorOpen=false;cacMessage='Paso eliminado.';if(!current().temporary)save();render();
 }
 // El alcance grupal es restrictivo. Usamos la ruta existente de contactos individuales,
 // nunca los IDs de las audiencias madre para despachar un mensaje de grupo.
 function cacGroupTarget(x,action,step){
- const ids=[...new Set((!step?.groupOverride&&Array.isArray(action?.audienceGroupIds)&&action.audienceGroupIds.length?action.audienceGroupIds:Array.isArray(step?.audienceGroupIds)?step.audienceGroupIds:[]).map(String).filter(Boolean))];
+ const frozen=step&&((step.status||'draft')!=='draft'||step.logId||step.requestKey);
+ const ids=[...new Set((!frozen&&!step?.groupOverride&&Array.isArray(action?.audienceGroupIds)&&action.audienceGroupIds.length?action.audienceGroupIds:Array.isArray(step?.audienceGroupIds)?step.audienceGroupIds:[]).map(String).filter(Boolean))];
  if(!ids.length)return null;
  const valid=audGroupValid(x,ids),people=valid?audGroupPeople(x,ids):[],contacts=people.filter(p=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(p.email||p.correo||'').trim()));
  return {ids,valid,people,contacts,names:audGroupNames(x,ids)};
@@ -139,14 +162,21 @@ function cacDraft(form,step,row){
  const manualName=String(target?'':d.manualName||'').trim().slice(0,120);
  const kind=String(d.kind||step.kind);
  const mechanisms=actionMechanisms(row.action);
- const biases=kind==='comunicacion'&&form.querySelector?.('.dd-brain')?Array.from(form.querySelectorAll('input[name="biases"]:checked'),v=>v.value):step.biases;
- return {operational:true,groupOverride:true,...(biases?{biases}:{}),title,body,cta,audienceIds,contactIds,manualEmail,manualName,audienceGroupIds:target?target.ids:[],kind:mechanisms.includes(kind)?kind:step.kind,
-  pulseFeedback:d.pulseFeedback==='on',
+ const recognizedPersonIds=kind==='reconocimiento'&&form.querySelector?.('[name="recognizedPersonIds"]')?Array.from(form.querySelectorAll('[name="recognizedPersonIds"]:checked'),v=>v.value):step.recognizedPersonIds;
+ const biases=form.querySelector?.('.dd-brain')?Array.from(form.querySelectorAll('input[name="biases"]:checked'),v=>v.value):step.biases;
+ return {operational:true,groupOverride:true,...(recognizedPersonIds?{recognizedPersonIds}:{}),...(biases?{biases}:{}),title,body,cta,audienceIds,contactIds,manualEmail,manualName,audienceGroupIds:target?target.ids:[],kind:mechanisms.includes(kind)?kind:step.kind,
+  pulseFeedback:!row.open&&d.pulseFeedback==='on',
   scheduledFor:d.scheduledFor?new Date(d.scheduledFor).toISOString():'',
   stage:String(d.stage||step.stage)};
 }
 function cacStoreDraft(row,step,draft){
- Object.assign(step,draft,{updatedAt:new Date().toISOString()});save();
+ Object.assign(step,draft,{updatedAt:new Date().toISOString()});
+ if(row.open){
+  const form=document.getElementById('cac-form');
+  if(form&&typeof ddFormBehaviors==='function')row.action.behaviorIds=ddFormBehaviors(form);
+  if(draft.title)row.action.name=draft.title;
+ }
+ if(!current().temporary)save();
 }
 function cacSaveStep(e){
  e?.preventDefault();if(cacBusy)return;
@@ -259,7 +289,7 @@ async function cacAiSuggest(){
     Authorization:'Bearer '+session.access_token,
     apikey:SUPABASE_PUBLISHABLE_KEY},
    body:JSON.stringify({action:'activation',payload:{
-    initiative_id:x._cloudId,action_index:row.index,
+    initiative_id:x._cloudId,...(row.open?faRequest(row):{action_index:row.index}),
     step_id:step.id,kind:draft.kind,stage:draft.stage,audience_ids:[...contextAudienceIds].slice(0,20),
     // La IA propone desde el diagnóstico; el texto privado del borrador no sale del navegador.
     subject:'',message:'',cta:''
@@ -505,7 +535,7 @@ async function cacActivateStep(){
    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(person.email||person.correo||'').trim()));
   const contactIds=[...new Set([...draft.contactIds,...secondaryContacts.map(p=>String(p.id))])];
   const payload={
-   initiative_id:x._cloudId,action_index:row.index,kind:draft.kind,audience_ids:draft.audienceIds,
+   initiative_id:x._cloudId,...(row.open?faRequest(row):{action_index:row.index}),kind:draft.kind,audience_ids:draft.audienceIds,
    contact_ids:contactIds,manual_email:draft.manualEmail,manual_name:draft.manualName,
    subject:draft.title,message:draft.body,cta:draft.cta,sequence_step:draft.stage,sequence_id:step.id,
    scheduled_for:draft.scheduledFor||''
@@ -678,7 +708,7 @@ async function cacLoadHistory(force=false){
  }
 }
 function cacStepEditor(x,row,step){
- const immutable=step.status!=='draft',designed=cacIsDesigned(row.action)&&step.kind==='comunicacion';
+ const immutable=step.status!=='draft',designed=cacIsDesigned(row.action);
 
  const field=(label,html)=>'<label class="cac-field"><span>'+label+'</span>'+html+'</label>';
  const select=(name,entries,value)=>'<select name="'+name+'" '+(immutable?'disabled':'')+'>'+entries.map(z=>
@@ -689,18 +719,21 @@ function cacStepEditor(x,row,step){
  return '<section id="cac-editor" class="cac-editor cac-editor-focused">'+
   '<div class="cac-editor-back"><button type="button" class="secondary" onclick="cacBackToCenter()">← Comunicaciones y reconocimientos</button>'+
   '<span>Tu borrador se conserva al regresar.</span></div>'+
-  '<div class="cac-heading cac-compose-heading"><div><small>'+(step.standalone?'MENSAJE INDEPENDIENTE':'SECUENCIA OPCIONAL · PASO '+(cacSequenceSteps(row.action).indexOf(step)+1))+
+  '<div class="cac-heading cac-compose-heading"><div><small>'+(row.open?'PRODUCCIÓN ABIERTA':step.standalone?'ACCIÓN DEL PLAN':'SECUENCIA OPCIONAL · PASO '+(cacSequenceSteps(row.action).indexOf(step)+1))+
   '</small><h3>'+(step.kind==='reconocimiento'?'Preparar reconocimiento':'Preparar comunicación')+'</h3>'+
   '<p>Redacta un mensaje claro. Nada se enviará sin tu confirmación.</p></div>'+
   (immutable?'<span class="cac-pill">'+cacSafe(cacStepLabel(step))+'</span>':
    '<button type="button" class="secondary cac-editor-remove" onclick="cacDeleteStep()">Eliminar borrador</button>')+'</div>'+
-  '<div class="cac-compose-guide" aria-label="Pasos para activar">'+
+  (typeof faRowLinks==='function'?faRowLinks(x,row,step.kind):'')+
+  '<div class="cac-compose-guide"  aria-label="Pasos para activar">'+
   '<span><b>1</b> Mensaje</span><span><b>2</b> Destinatarios</span><span><b>3</b> Confirmación</span></div>'+
   '<div class="cac-compose-grid"><form id="cac-form" onsubmit="cacSaveStep(event)" oninput="cacPreview()">'+
   '<section class="cac-form-block cac-message-block"><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">01 · CONTENIDO</span><h4>'+(designed?'Mensaje del diseño comunicacional':'¿Qué necesitas comunicar?')+'</h4>'+
-   '<p>'+(designed?'El mensaje y la audiencia se tomaron del comunicado del plan. Esta pantalla prepara correos; para otro canal registra su realización en Acciones de comunicación.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
+   '<p>'+(designed?'Revisa los insumos de Diseño, completa el mensaje y confirma los destinatarios.':'Una idea concreta y una acción que las personas puedan realizar.')+'</p></div>'+
    cacContext(x,row.action,step,immutable)+
+   (step.kind==='reconocimiento'&&typeof ddRecognizedPeople==='function'?ddRecognizedPeople(x,step.recognizedPersonIds??row.action.communicationDesign?.recognizedPersonIds,immutable):'')+
+   (row.open&&typeof ddBehaviorPicker==='function'?'<details class="ca-context"><summary>Comportamientos (opcional)</summary>'+ddBehaviorPicker(x,step.audienceIds||[],row.action)+'</details>':'')+
    (designed?'<div class="cac-ai-assist"><div><strong>Acción de comunicación vinculada</strong><small>'+cacSafe(typeof ddPlanChannel==='function'?ddPlanChannel(row.action):'Correo')+' · '+cacSafe(typeof ddDesignForAction==='function'?ddDesignForAction(x,row.action)?.topic||row.action.name:row.action.name)+'</small></div><button type="button" class="secondary" onclick="ddGoCommunication(\'plan\')">Ver acciones ↗</button></div>':'')+(immutable?'':'<div class="cac-ai-assist"><div><strong>✦ Crear una propuesta con IA</strong>'+
     '<small>Considera la intervención y el diagnóstico. Puedes editar todo.</small></div>'+
     '<button id="cac-ai-create" type="button" class="secondary" onclick="cacAiSuggest()">✦ Redactar con IA</button></div>'+
@@ -711,7 +744,7 @@ function cacStepEditor(x,row,step){
    field('Mensaje','<textarea name="message" maxlength="2400" rows="6" required '+(immutable?'readonly':'')+
     ' placeholder="Un mensaje sencillo, directo y útil.">'+cacSafe(step.body||'')+'</textarea>')+
    field('Acción esperada o refuerzo','<textarea name="cta" maxlength="450" rows="2" '+(immutable?'readonly':'')+'>'+cacSafe(step.cta||'')+'</textarea>')+
-   (step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'?(immutable?(step.pulsePublicationId?'<p class="cac-inline-help">Incluye enlace de valoración emocional.</p>':''):'<label class="cac-check"><input type="checkbox" name="pulseFeedback" '+(step.pulseFeedback!==false?'checked':'')+'><span>Incluir valoración emocional al final del correo (voluntaria y sin nombre o correo).</span></label>'):'')+
+   (!row.open&&step.kind==='comunicacion'&&typeof cpEnsurePublication==='function'?(immutable?(step.pulsePublicationId?'<p class="cac-inline-help">Incluye enlace de valoración emocional.</p>':''):'<label class="cac-check"><input type="checkbox" name="pulseFeedback" '+(step.pulseFeedback!==false?'checked':'')+'><span>Incluir valoración emocional al final del correo (voluntaria y sin nombre o correo).</span></label>'):'')+
   '</section>'+
   '<section class="cac-form-block cac-recipients-block"><div class="cac-form-block-heading">'+
    '<span class="cac-step-kicker">02 · DESTINATARIOS</span><h4>¿A quién va dirigido?</h4>'+
@@ -773,70 +806,57 @@ function cacFoldToggle(el){
 let cacTab='comunicacion',cacFilters={};
 function cacSwitchTab(kind){cacTab=kind;cacFilters={};cacMessage='';render();}
 function cacShowVersion(index,id){
- const a=current().actions[index],step=cacSteps(a).find(v=>v.id===id);
+ const a=cacAllRows(current()).find(r=>r.index===index)?.action,step=cacSteps(a).find(v=>v.id===id);
  if(!step||cacBusy)return;
  cacActionIndex=index;cacTab=step.kind;cacChooseStep(id);
 }
 function cacPreparePlan(i){
- const x=current(),r=ddRecords(x,'communication')[i];if(!r||cacBusy)return;
- const found=cacActions(x).find(v=>ddDesignForAction(x,v.action)===r);
- if(found){cacActionIndex=found.index;cacStartDirect('comunicacion');return;}
- try{
-  const action=ddBuildAction(x,'communication',r,{name:r.purpose||r.topic,actionMessage:r.message,channel:'Correo',start:r.plannedDate||''});
-  x.actions??=[];x.actions.push(action);save();cacShowVersion(x.actions.length-1,action.activationSequence[0].id);
- }catch(e){alert(e.message);}
-}
-function cacIndependent(e){
- e.preventDefault();if(cacBusy)return;
- const x=current(),name=e.target.elements.namedItem('title').value.trim().slice(0,140);
- if(!name)return;
- const ids=Array.from(e.target.querySelectorAll('[name="behavior"]:checked'),v=>v.value);
- const a={id:crypto.randomUUID(),name,source:'Centro de activación',status:'Pendiente',dimension:cacTab==='comunicacion'?'Entendimiento':'Disposición',mechanisms:[cacTab],behaviorIds:ids,createdAt:new Date().toISOString()};
- const step=cacEnsureNew(a,cacTab==='comunicacion'?'activar':'sostener',cacTab);
- Object.assign(step,{title:name,body:'',cta:'',standalone:true});a.activationSequence=[step];
- x.actions??=[];x.actions.push(a);save();cacShowVersion(x.actions.length-1,step.id);
+ const x=current(),r=ddRecords(x,'communication')[i];if(!r)return;
+ faDesign('comunicacion',null,{name:ddNextCommunicationName(x),designOrigin:{kind:'communication',id:r.id},start:r.plannedDate||'',communicationDesign:{message:r.message,channel:'Correo',topic:r.topic,purpose:r.purpose,biases:ddBiasIds(r)}});
 }
 function cacInbox(x,rows){
- const comm=cacTab==='comunicacion',label=comm?'Nueva comunicación':'Nuevo reconocimiento';
+ const comm=cacTab==='comunicacion';
  const esc=cacSafe,arr=v=>Array.isArray(v)?v.map(String):[];
  const plans=comm&&typeof ddRouteRows==='function'?ddRouteRows(x):[];
  const list=[],seen=new Set();
  function add(a,index,r,i,step){
   const groups=step?.groupOverride?arr(step.audienceGroupIds):arr(step?.audienceGroupIds||a?.audienceGroupIds||r?.audienceGroupIds);
   const aud=groups.length?audGroupScope(x,groups):arr(step?.audienceIds||a?.audienceIds||r?.audienceIds);
-  const state=step?.status||'pending',status=step?cacStepLabel(step):'Por preparar';
+  const done=a?.communicationExecutionV1?.date||['Completada','Ejecutada','Finalizada'].includes(a?.status);
+  const state=step?.status||(done?'sent':'pending'),status=step?cacStepLabel(step):done?'Ejecutada':'Por preparar';
   const title=step?.title||a?.name||r?.purpose||r?.topic||'Sin asunto';
   const date=step?.scheduledFor?new Date(step.scheduledFor).toLocaleDateString('es-CO'):a?.start||r?.plannedDate;
   const target=groups.length?audGroupNames(x,groups).join(', '):aud.includes('__transversal__')?'Transversal':(x.audiences||[]).filter(v=>aud.includes(String(v.id))).map(v=>v.name).join(', ');
   const behavior=typeof ddBehavior==='function'?ddBehavior(x,a||r)?.name:'';
-  const handler=step?'cacShowVersion('+index+',this.dataset.id)':a?'cacActionIndex='+index+';cacStartDirect(\'comunicacion\')':'cacPreparePlan('+i+')';
-  list.push({aud,groups,state,html:`<button type="button" class="cac-direct-item ca-job" data-id="${esc(step?.id||'')}" onclick="${handler}"><span><strong>${esc(title)}</strong><small>${esc([date,target,behavior].filter(Boolean).join(' · '))}</small>${r?.message?'<small>'+esc(r.message)+'</small>':''}</span><span>${esc(status)} ↗</span></button>`});
+  const handler=step?'cacShowVersion('+index+',this.dataset.id)':a?'cacActionIndex='+index+';cacStartDirect(cacTab)':'cacPreparePlan('+i+')';
+  list.push({aud,groups,state,html:`<button type="button" class="cac-direct-item ca-job" data-fa-index="${index}" data-id="${esc(step?.id||'')}" onclick="${handler}"><span><strong>${esc(title)}</strong><small>${esc([index<0?'Producción abierta':'',date,target,behavior].filter(Boolean).join(' · '))}</small>${r?.message?'<small>'+esc(r.message)+'</small>':''}</span><span>${esc(status)} ↗</span></button>`});
  }
  function action(row,r){
   const {action:a,index}=row;seen.add(index);
   const steps=cacSteps(a).filter(v=>v.kind===cacTab);
-  if(!steps.length&&comm&&(cacIsDesigned(a)||a.communicationDesign||a.mechanisms?.includes('comunicacion')))add(a,index,r);
+  const kind=typeof ddCommKind==='function'?ddCommKind(a):'comunicacion';
+  if(!steps.length&&!row.open&&((kind===cacTab&&(cacIsDesigned(a)||a.communicationDesign))||a.mechanisms?.includes(cacTab)))add(a,index,r);
   for(const step of steps)add(a,index,r,null,step);
  }
  for(const {r,i} of plans){
   const linked=rows.filter(v=>ddDesignForAction(x,v.action)===r);
-  if(!linked.length)add(null,null,r,i);else linked.forEach(v=>action(v,r));
+  if(linked.length)linked.forEach(v=>action(v,r));
  }
  for(const row of rows)if(!seen.has(row.index))action(row);
+ if(typeof faRows==='function')for(const row of faRows(x,false))action(row);
+ const order=['pending','draft','scheduled','unknown','partial','sent'];
+ list.sort((a,b)=>order.indexOf(a.state)-order.indexOf(b.state));
  const filters=(key,title,items)=>`<label>${title}<select onchange="cacFilters.${key}=this.value;render()"><option value="">Todos</option>${items.map(v=>`<option value="${esc(v.id)}" ${cacFilters[key]===String(v.id)?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>`;
  const show=list.filter(v=>(!cacFilters.group||v.groups.includes(cacFilters.group))&&(!cacFilters.audience||v.aud.includes('__transversal__')||v.aud.includes(cacFilters.audience))&&(!cacFilters.state||cacFilters.state===v.state));
  return `<section class="cac-launch"><div class="ca-tabs"><button class="${comm?'primary':'secondary'}" aria-pressed="${comm}" onclick="cacSwitchTab('comunicacion')">Comunicaciones</button><button class="${comm?'secondary':'primary'}" aria-pressed="${!comm}" onclick="cacSwitchTab('reconocimiento')">Reconocimientos</button></div>
- <details class="ca-new"><summary>＋ ${label}</summary><form onsubmit="cacIndependent(event)"><label>${comm?'¿Qué quieres comunicar?':'¿Qué quieres reconocer?'}<input required name="title" maxlength="140"></label>
- ${x.behaviors?.length?'<details><summary>Comportamientos relacionados</summary>'+x.behaviors.map(v=>'<label><input type="checkbox" name="behavior" value="'+esc(v.id)+'">'+esc(v.name)+'</label>').join('')+'</details>':''}
- <button class="primary">Crear borrador</button><small>Se guardará como una acción en el Plan de Cambio.</small></form></details>
  <div class="ca-filters">${filters('audience','Audiencia',x.audiences||[])}${filters('group','Grupo',x.audienceGroupsV1||[])}${filters('state','Estado',['pending','draft','scheduled','sent','partial','unknown'].map(id=>({id,name:id==='pending'?'Por preparar':cacStepLabel({status:id})})))}</div>
- <div class="cac-direct-list">${show.map(v=>v.html).join('')||'<p>Sin mensajes para esta selección.</p>'}</div></section>`;
+ <div class="cac-direct-list">${show.map(v=>v.html).join('')||'<p>Sin mensajes para esta selección.</p>'}</div>${typeof faControls==='function'?faControls(x,cacTab):''}</section>`;
 }
 function cacContext(x,a,step,immutable){
- if(step.kind!=='comunicacion'||typeof ddBiasPicker!=='function')return '';
- const r=ddDesignForAction(x,a)||a.communicationDesign||{},ids=ddBiasIds(step.biases?step:r);
+ if(typeof ddBiasPicker!=='function')return '';
+ const r={...ddDesignForAction(x,a),...a.communicationDesign},ids=ddBiasIds(step.biases?step:r);
  const behavior=ddBehavior(x,a)?.name;
- const macro=[r.purpose,r.momentLabel,r.plannedDate,behavior].filter(Boolean).join(' · ');
+ const macro=[r.purpose,r.topic,r.format,r.momentLabel,a.start||r.plannedDate,behavior].filter(Boolean).join(' · ');
  return (macro||r.message?`<details class="ca-context"><summary>Contexto estratégico</summary><small>${cacSafe(macro)}</small><p>${cacSafe(r.message||'')}</p></details>`:'')+
  `<details class="ca-context"><summary>Mecanismos conductuales · <span data-ca-count>${ddBrainCount(ids)}</span></summary>${immutable?cacSafe(ddBiasLabels({biases:ids}).join(', ')):ddBiasPicker({biases:ids})}</details>`;
 }
@@ -848,7 +868,7 @@ function cacSetGroups(form){
  if(!ids.length&&!cacGroupTarget(current(),row.action,step))return;
  if(!cacKeepVisibleDraft())return;
  Object.assign(step,{groupOverride:true,audienceGroupIds:ids,audienceIds:[],contactIds:[],manualEmail:'',manualName:''});
- cacAiSuggestion=null;cacMessage='Destinatarios actualizados. Revisa la selección antes de enviar.';save();render();
+ cacAiSuggestion=null;cacMessage='Destinatarios actualizados. Revisa la selección antes de enviar.';if(!current().temporary)save();render();
  document.querySelector('.cac-recipients-block')?.scrollIntoView?.({block:'nearest'});
 }
 function cacGroupsHTML(x,target,immutable){
@@ -864,11 +884,11 @@ function cacLaunchActions(){
  return `<div class="cs-launch-grid">
   <button type="button" class="cs-launch-card cs-comm" onclick="cacEnterMessages()">
    <span class="cs-launch-icon" aria-hidden="true">✉</span><span class="cs-launch-main"><strong>Comunicaciones y reconocimientos</strong>
-   <small>Crear mensajes o reconocer avances</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
+   <small>Preparar mensajes y reconocimientos</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
   </button>
   <button type="button" class="cs-launch-card cs-learning" onclick="csSwitch(true)">
    <span class="cs-launch-icon" aria-hidden="true">▤</span><span class="cs-launch-main"><strong>Aprendizaje</strong>
-   <small>Estudio de contenidos y rutas</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
+   <small>Acciones y Estudio de contenidos</small></span><span class="cs-launch-arrow" aria-hidden="true">↗</span>
   </button>
 
  </div>`;
@@ -891,7 +911,7 @@ function renderCentroActivacion(x){
  if(cloudReady&&!cacDeliveryStatus&&!cacDeliveryLoading)void cacCheckDelivery();
  const editing=!!(cacEditorOpen&&step&&row);
  let content=editing?cacStepEditor(x,row,step):cacInbox(x,rows);
- if(!editing&&row){
+ if(!editing&&row&&!row.open){
   let sequenceSection='';
   if(sequence.length){
    sequenceSection='<details class="cac-sequence cac-simple-fold" ontoggle="cacFoldToggle(this)"><summary><span class="cac-fold-mark">◇</span>'+

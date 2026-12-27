@@ -5,7 +5,7 @@ if(!w.crypto.randomUUID)w.crypto.randomUUID=crypto.randomUUID;
 const x={id:1,actions:[{id:'ac1',name:'Sesión',learningDesign:{topic:'Escucha'},audienceIds:['a'],behaviorIds:['b'],mechanisms:['ninguno']},{id:'ac2',name:'Otro taller',mechanisms:['ninguno']}],audiences:[{id:'a',name:'Equipo'}],behaviors:[{id:'b',name:'Escuchar'}],audiencePeople:[],indicators:[]};
 Object.assign(w,{current:()=>x,safe:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  cloudReady:false,page:'Centro de activación',hcxHero:()=>'<h2>Centro de activación</h2>',save:()=>{},confirm:()=>true,alert:m=>{throw Error(m)}});
-for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/compartir-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/centro-dashboard.js','src/modules/implementacion/laboratorio-adaptativo.js']){
+for(const path of ['src/modules/implementacion/flujo-activacion.js','src/modules/diseno/disenos-activacion.js','src/modules/diseno/malla-curricular.js','src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/compartir-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/centro-dashboard.js','src/modules/implementacion/laboratorio-adaptativo.js']){
  const script=d.createElement('script');script.textContent=fs.readFileSync(path,'utf8');d.body.append(script);
 }
 w.render=()=>{d.querySelector('#app').innerHTML=w.renderCentroActivacion(x)};w.go=n=>{if(!w.cacPrepareNavigation(n))return false;w.page=n;w.render()};
@@ -29,12 +29,13 @@ async function run(){
  assert.equal(q('.ad-cards strong').textContent,'0');
  delete x._cloudId;w.cloudReady=false;delete w.lrRequest;delete w.sb;
  q('.cs-comm').click();assert.equal(q('.ad-board'),null);assert.equal(q('.cs-message-types'),null);
- assert.equal(q('.ca-new summary').textContent,'＋ Nueva comunicación');
- all('.ca-tabs button')[1].click();assert.equal(q('.ca-new summary').textContent,'＋ Nuevo reconocimiento');
+ assert.equal(q('.fa-open summary').textContent,'Producción abierta');assert.equal(q('.fa-links button').dataset.kind,'comunicacion');
+ all('.ca-tabs button')[1].click();assert.equal(q('.fa-links button').dataset.kind,'reconocimiento');
  assert.equal(q('.cac-launch-choose'),null);
  assert.equal(x.actions[0].activationSequence,undefined);
  q('[onclick="cacBackHome()"]').click();assert.equal(q('.cs-message-types'),null);
  q('.cs-learning').click();assert.ok(q('.cs-studio'));assert.equal(x.actions.length,2);assert.equal(x.actions[0].activationSequence,undefined);
+ assert.equal(q('.cs-tile'),null);q('.ca-job').click();
  assert.deepEqual(all('.cs-tile strong').map(e=>e.textContent),['Cápsula de lectura','Cápsula con pregunta','Guía práctica','Evaluación']);
  q('.cs-tile[onclick="csNew(\'guide\')"]').click();
  input('[data-cs-field="heading"]','Mi paso');input('[data-cs-field="body"]','Mi actividad');

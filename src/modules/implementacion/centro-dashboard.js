@@ -12,7 +12,7 @@ const activationDashboard=(()=>{
   const within=d=>d&&d<=today&&(!f.from||d>=f.from)&&(!f.to||d<=f.to);
   const lookup=new Map(),reached=new Set(),invited=new Set(),events=[],scores=[],starts=new Set(),finishes=new Set();
   const learning=new Set(),steps=new Map();
-  list(x.actions).forEach((a,i)=>{
+  list(x.actions).concat(list(x.openProductionsV1)).forEach((a,i)=>{
    if(norm(a?.dimension)==='aprendizaje'){learning.add(csToken(a,i));if(a.giKey)learning.add(a.giKey);}
    for(const step of list(a?.activationSequence))if(step.logId)steps.set(step.logId,step);
   });
@@ -20,7 +20,7 @@ const activationDashboard=(()=>{
    if(!norm(v))continue;const key=k+':'+norm(v);
    lookup.set(key,lookup.has(key)?null:String(p.id));
   }
-  let accepted=0,delivered=0,opened=0,clicked=0,recognized=0,tracked=0,sent=0,attended=0,assessed=0,passed=0,excluded=0,unknown=false;
+  let openSends=0,accepted=0,delivered=0,opened=0,clicked=0,recognized=0,tracked=0,sent=0,attended=0,assessed=0,passed=0,excluded=0,unknown=false;
   for(const m of list(data.mail)){
    const d=day(m.scheduled_for||m.submitted_at);
    if(!within(d)||!['sent','partial','scheduled'].includes(m.status)||!(m.accepted_count>0))continue;
@@ -28,6 +28,9 @@ const activationDashboard=(()=>{
    const contacts=list(m.contact_ids).map(String),aud=list(m.audience_ids).map(String);
    const targeted=(!f.audience||aud.includes(f.audience))&&(!f.group||list(steps.get(m.id)?.audienceGroupIds).map(String).includes(f.group));
    if(scoped&&!targeted&&(m.manual_email_count||aud.length||!contacts.length||!contacts.every(id=>allowed.has(id)))){excluded++;continue;}
+   // El origen del envío es histórico, incluso si después se vinculó la pieza.
+   const open=m.action_index===2147483647;
+   if(open)openSends++;
    sent++;accepted+=Number(m.accepted_count);
    if(m.kind==='reconocimiento')recognized++;
    if(m.event_updated_at||m.delivery_check_at||m.delivered_count||m.opened_count||m.clicked_count)tracked++;
@@ -35,7 +38,7 @@ const activationDashboard=(()=>{
    if(contacts.length&&!aud.length&&!m.manual_email_count&&contacts.length===Number(m.recipient_count)&&contacts.length===Number(m.delivered_count)){
     contacts.filter(id=>!scoped||allowed.has(id)).forEach(id=>reached.add(id));
    }else if(!m.delivery_check_at||m.delivered_count)unknown=true;
-   events.push({d,type:0,title:m.subject||'Mensaje',detail:m.accepted_count+' aceptados'});
+   events.push({d,type:0,title:m.subject||'Mensaje',detail:(open?'Producción abierta · ':'')+m.accepted_count+' aceptados'});
   }
   for(const r of list(data.sessions)){
    const a=r.data,d=day(a?.date);
@@ -80,7 +83,7 @@ const activationDashboard=(()=>{
     ['Personas alcanzadas',reached.size||(!unknown&&data.mail&&data.routes&&data.sessions?0:null),'Personas únicas identificadas'],
     ['Participación',pct(attended,assessed),assessed?attended+' de '+assessed+' asistencias':'Sesiones de aprendizaje'],
     ['Aprendizaje',avg,'Promedio de aciertos']],
-   comm:[['Mensajes aceptados',mail(accepted)],['Entregados',tracked||!sent?mail(delivered):null],['Aperturas',tracked||!sent?mail(opened):null],['Clics',tracked||!sent?mail(clicked):null],['Reconocimientos enviados',mail(recognized)]],
+   comm:[['Mensajes aceptados',mail(accepted)],['Entregados',tracked||!sent?mail(delivered):null],['Aperturas',tracked||!sent?mail(opened):null],['Clics',tracked||!sent?mail(clicked):null],['Reconocimientos enviados',mail(recognized)],['Envíos de producción abierta',mail(openSends)]],
    learn:[['Personas convocadas a sesiones',session(invited.size)],['Rutas iniciadas',route(starts.size)],['Rutas finalizadas',route(finishes.size)],['Evaluaciones aprobadas',scores.length?passed:null],['Promedio de aciertos',avg]]};
  }
  const value=v=>v??'—';
@@ -111,7 +114,7 @@ const activationDashboard=(()=>{
  async function readMail(x){
   const rows=[];
   for(let i=0;;i+=500){
-   const {data,error}=await sb.from('activation_sends').select('id,subject,kind,status,recipient_count,accepted_count,submitted_at,scheduled_for,delivered_count,opened_count,clicked_count,event_updated_at,delivery_check_at,contact_ids,manual_email_count,audience_ids').eq('initiative_id',x._cloudId).order('submitted_at',{ascending:false}).order('id').range(i,i+499);
+   const {data,error}=await sb.from('activation_sends').select('id,action_index,subject,kind,status,recipient_count,accepted_count,submitted_at,scheduled_for,delivered_count,opened_count,clicked_count,event_updated_at,delivery_check_at,contact_ids,manual_email_count,audience_ids').eq('initiative_id',x._cloudId).order('submitted_at',{ascending:false}).order('id').range(i,i+499);
    if(error||!data)throw Error();
    rows.push(...data);if(data.length<500)return rows;
   }

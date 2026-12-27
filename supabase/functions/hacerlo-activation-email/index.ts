@@ -154,6 +154,8 @@ Deno.serve(async(request:Request)=>{
  }
  const initiativeId=text(body?.initiative_id,60);
  const actionIndex=body?.action_index;
+ const openId=body?.open_production_id;
+ const isOpen=openId!==undefined;
  const kind=body?.kind;
  const requestKey=text(body?.request_key,60);
  const subject=text(body?.subject,140);
@@ -172,7 +174,8 @@ Deno.serve(async(request:Request)=>{
     (body?.manual_email!=null&&typeof body.manual_email!=='string'))
   return json({error:'Revisa los contactos y el correo manual.'},400);
  if(!['preview','send'].includes(mode)||!uuid.test(initiativeId)||
-    !Number.isSafeInteger(actionIndex)||actionIndex<0||
+    (isOpen?(typeof openId!=='string'||!uuid.test(openId)||actionIndex!==undefined||!sequenceId||!!body.pulse_publication_id)
+           :(!Number.isSafeInteger(actionIndex)||actionIndex<0))||
     !['comunicacion','reconocimiento'].includes(kind)||
     audienceIds.length>20||(!audienceIds.length&&!contactIds.length&&!manualEmail)||
     !subject||!message)return json({error:'Selecciona una audiencia, un contacto o escribe un correo individual válido.'},400);
@@ -191,7 +194,13 @@ Deno.serve(async(request:Request)=>{
  const {data:canEdit,error:permissionError}=await caller.rpc('can_edit_org',{p_org:initiative.organization_id});
  if(permissionError||canEdit!==true)return json({error:'Necesitas permiso de edición en una fábrica activa para enviar.'},403);
  const state=initiative.app_state||{};
- const action=Array.isArray(state.actions)?state.actions[actionIndex]:null;
+ // No aceptar un índice del plan como alternativa a una producción ausente.
+ const matches=isOpen&&Array.isArray(state.openProductionsV1)?
+   state.openProductionsV1.filter((a:any)=>a?.id===openId):[];
+ const action=isOpen?(matches.length===1?matches[0]:null):Array.isArray(state.actions)?state.actions[actionIndex]:null;
+ if(isOpen&&(action?.openKind!==kind||!Array.isArray(action.activationSequence)||
+    !action.activationSequence.some((s:any)=>s?.id===sequenceId&&s?.kind===kind&&s?.status==='draft')))
+  return json({error:'La producción abierta cambió. Vuelve a abrir el borrador.'},409);
  const mechanisms=Array.isArray(action?.mechanisms)?action.mechanisms:
    (action?.mechanismRecords?Object.keys(action.mechanismRecords):[]);
  if(!action||!mechanisms.includes(kind))return json({error:'Esta intervención no tiene habilitado el mecanismo seleccionado.'},400);
@@ -276,7 +285,9 @@ Deno.serve(async(request:Request)=>{
  }
  const insert={
   initiative_id:initiative.id,organization_id:initiative.organization_id,sender_user_id:user.id,
-  request_key:requestKey,action_index:actionIndex,kind,audience_ids:audienceIds,
+  // El registro histórico requiere un entero. Las producciones abiertas usan
+  // un valor fuera del rango de acciones y se identifican por sequence_id.
+  request_key:requestKey,action_index:isOpen?2147483647:actionIndex,kind,audience_ids:audienceIds,
   subject,message,cta,recipient_count:count,status:'processing',
   contact_ids:contactIds,manual_email_count:manualEmail?1:0,
   scheduled_for:scheduledIso||null,sequence_step:sequenceStep||null,sequence_id:sequenceId||null

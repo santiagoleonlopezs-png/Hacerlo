@@ -6,7 +6,7 @@ w.addEventListener('error',e=>errors.push(e.error));w.HTMLElement.prototype.scro
 if(!w.crypto.randomUUID)w.crypto.randomUUID=crypto.randomUUID;
 w.safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 Object.assign(w,{current:()=>x,save:()=>{},hcxHero:t=>'<h1>'+t+'</h1>',cloudReady:false,dims:['Entendimiento','Disposición','Aprendizaje'],page:'Diseño comunicacional',hcxPrepareNavigation:()=>true,alert:m=>{throw Error(m)},confirm:()=>true,atDate:v=>/^\d{4}-\d{2}-\d{2}$/.test(v),fetch:()=>{throw Error('No network')}});
-for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/centro-activacion.js','src/modules/diseno/disenos-activacion.js','src/modules/diseno/malla-curricular.js','src/modules/implementacion/filtros-intervenciones.js']){
+for(const path of ['src/modules/implementacion/flujo-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/centro-activacion.js','src/modules/diseno/disenos-activacion.js','src/modules/diseno/malla-curricular.js','src/modules/implementacion/filtros-intervenciones.js']){
  const script=d.createElement('script');script.textContent=fs.readFileSync(path,'utf8');d.body.append(script);
 }
 w.render=()=>{d.getElementById('app').innerHTML=w.page==='Centro de activación'?w.renderCentroActivacion(x):w.ddDesignPage(x,'communication')};
@@ -31,14 +31,14 @@ assert.ok(!w.ddRouteMatches(x,{audienceIds:['a1'],behaviorIds:['b2']},{audience:
 assert.equal(x.communicationDesignV1[0].biases.join(','),'framing,reciprocity');assert.equal(x.communicationDesignV1[0].behaviorIds.slice().sort().join(','),'b1,b2');
 assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 1');
 submit(q('.dd-action-fold form'));assert.equal(q('.dd-action-fold [name="name"]').value,'Comunicado 2');
-submit(q('.dd-action-fold form'));assert.equal(x.actions.length,2);assert.ok(x.actions.every(a=>a.dimension==='Entendimiento'&&a.activationSequence.length===1&&a.behaviorIds.slice().sort().join(',')==='b1,b2'));
+submit(q('.dd-action-fold form'));assert.equal(x.actions.length,2);assert.ok(x.actions.every(a=>a.dimension==='Entendimiento'&&!a.activationSequence&&a.behaviorIds.slice().sort().join(',')==='b1,b2'));
 q('.dd-tabs button[onclick*="plan"]').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
 assert.equal(q('.dd-comm-accordion').open,false,'Lista de acciones inicialmente cerrada');
 q('.dd-comm-accordion summary').click();q('.dd-plan-row').click();
 assert.equal(d.querySelectorAll('.dd-single').length,1);assert.equal(d.querySelectorAll('.dd-plan-row').length,2,'El listado permanece al abrir una acción');assert.equal(q('.dd-single form'),null);assert.equal(q('.dd-single details[open]'),null);
 assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 1');q('.dd-single [onclick="ddCommClose()"]').click();assert.equal(d.querySelectorAll('.dd-plan-row').length,2);
 d.querySelectorAll('.dd-plan-row')[1].click();assert.equal(q('.dd-comm-selected .dd-session-title').textContent,'Comunicado 2');q('.dd-single button[onclick^="ddOpenActivation"]').click();
-assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.ok(q('#cac-ai-create'));assert.equal(x.actions[0].activationSequence.length,1);
+assert.equal(w.page,'Centro de activación');assert.equal(q('textarea[name="message"]').value,'Pide apoyo para el nuevo proceso.');assert.ok(q('#cac-ai-create'));assert.equal(x.actions[0].activationSequence,undefined);assert.equal(x.actions[1].activationSequence.length,1);
 assert.ok(q('.ca-context .dd-brain'));
 assert.equal(d.querySelectorAll('[name="biases"]:checked').length,2);
 q('[name="biases"][value="none"]').click();
@@ -61,7 +61,8 @@ async function checkDrafts(){
  await w.ddGenerateMessages(q('[data-dd-generate]'));
  assert.equal(draftField.value,'Mensaje escrito manualmente','Se conserva el texto propio');
  q('.dd-suggestions button').click();assert.equal(q('[name="message"]').value,'Mensaje generado de prueba');
- w.render=()=>{d.getElementById('app').innerHTML=w.ddDesignPage(x,'learning')};w.render();
+ w.page='Diseño del aprendizaje';
+ w.render=()=>{d.getElementById('app').innerHTML=w.page==='Centro de activación'?w.renderCentroActivacion(x):w.ddDesignPage(x,'learning')};w.render();
  assert.equal(q('.dd-session-card'),null);
  assert.equal(q('#dd-design-form'),null,'No hay un segundo diseño ni contenedores de temas');
  q('button[onclick="ddSessionOpen(null,\'new\')"]').click();
@@ -71,10 +72,17 @@ async function checkDrafts(){
  session.querySelector('[name="behaviorIds"][value="b2"]').click();
  session.elements.topic.value='Escucha activa';session.elements.name.value='Sesión de líderes';session.elements.subtopics.value='Escucha de barreras\nPreguntas abiertas';session.elements.gap.value='Escuchar antes de responder';session.elements.format.value='Metodología propia';
  assert.equal(session.querySelectorAll('.dd-bias-picker > summary > small').length,0,'Cada selector solo tiene la flecha de CSS');
+ assert.equal(session.querySelector('[data-session-ai]'),null);
+ session.elements.moment.value='2';
+ submit(session);assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;
+ assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
+ assert.equal(d.querySelectorAll('.dd-session-card').length,1);
+ w.cloudReady=false;w.csOpen(2);w.cloudReady=true;
+ session=q('#cs-instruction-form');assert.ok(session);session.closest('details').open=true;
  w.fetch=async()=>({ok:false,status:502,json:async()=>({detail:'No se pudieron generar propuestas.'})});
  await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
  assert.match(session.querySelector('[data-session-ai-status]').textContent,/Tu diseño se conserva/);assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
- assert.equal(session.querySelector('[data-session-ai]').closest('details').querySelector('summary').textContent,'Diseño instruccional');
+ assert.match(session.closest('details').querySelector('summary').textContent,/Diseño instruccional/);
  w.fetch=async(url,options)=>{const p=JSON.parse(options.body).payload;assert.equal(p.learning,true);assert.equal(p.instructional_design,true);assert.equal(p.learning_topic,'Escucha activa');assert.equal(p.topic,'Escuchar antes de responder');assert.equal(p.learning_subtopics.join(','),'Escucha de barreras,Preguntas abiertas');assert.equal(p.learning_format,'Metodología propia');return {ok:true,json:async()=>({instructionalDesign:{objective:'Practicar escucha',steps:[{title:'Caso guiado',activity:'Practicar con un caso',minutes:10,resources:'Guía validada'}],measurement:'Demostración'}})}};
  await w.ddSessionSuggest(session.querySelector('[data-session-ai]'));
  assert.equal(session.querySelectorAll('[data-dd-step]').length,0,'La propuesta no cambia el diseño antes de revisar');
@@ -84,12 +92,8 @@ async function checkDrafts(){
  assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.elements.topic.value,'Escucha activa');assert.equal(session.elements.subtopics.value,'Escucha de barreras\nPreguntas abiertas');
  // Dejar la acción manual vacía para probar la edición de pasos después.
  session.querySelector('[aria-label="Quitar paso"]').click();session.elements.instructionObjective.value='';session.elements.measurement.value='';
- session.elements.moment.value='2';
- submit(session);assert.equal(x.actions.length,3);const action=x.actions[2],actionId=action.id;
- assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.subtopics.join(','),'Escucha de barreras,Preguntas abiertas');assert.equal(action.learningDesign.moment,2);assert.equal(action.status,'Pendiente');assert.equal(x.learningDesignV1,undefined);
- assert.equal(d.querySelectorAll('.dd-session-card').length,1);
- q('.dd-session-title').click();session=q('.dd-session-form');assert.equal(session.elements.name.value,'Sesión de líderes');assert.equal(session.querySelector('.dd-learning-action-optional').open,false);assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);session.querySelector('.dd-learning-action-optional').open=true;
- session.elements.format.value='Aprendizaje experiencial propio';session.elements.instructionObjective.value='Escuchar y practicar';session.elements.measurement.value='Demostración en pares';
+ assert.equal(action.learningDesign.topic,'Escucha activa');assert.equal(action.learningDesign.subtopics.join(','),'Escucha de barreras,Preguntas abiertas');
+ session.elements.instructionObjective.value='Escuchar y practicar';session.elements.measurement.value='Demostración en pares';
  const addStep=()=>session.querySelector('[data-dd-add-step]').click(),stepRows=()=>Array.from(session.querySelectorAll('[data-dd-step]'));
  addStep();addStep();addStep();let steps=stepRows();assert.equal(steps.length,3);
  assert.equal(session.querySelectorAll('[data-dd-step-extra]:not([open])').length,6);
@@ -107,20 +111,19 @@ async function checkDrafts(){
  stepRows()[2].querySelector('[aria-label="Quitar paso"]').click();
 
  submit(session);assert.equal(x.actions.length,3);assert.equal(action.id,actionId);assert.equal(action.learningDesign.instructionalDesignV1.steps[0].title,'Introducción');assert.equal(action.learningDesign.instructionalDesignV1.steps[1].activity,'Resolver un caso');
- // Implementación edita exactamente el mismo registro.
- const script=d.createElement('script');script.textContent=fs.readFileSync('src/modules/implementacion/operaciones.js','utf8');d.body.append(script);
- d.getElementById('app').innerHTML='<details id="action-editor"><summary>Editar</summary><h3 id="action-form-title"></h3><form id="action-form" onsubmit="addAction(event)"><input name="editIndex" value=""><input name="name"><select name="dimension"><option>Entendimiento</option><option>Aprendizaje</option></select><input name="owner"><input name="start"><input name="end"><input name="source"><input name="hypothesis"><div data-action-learning hidden></div><button id="action-submit"></button><button type="button" id="action-cancel"></button></form></details>';
- const implForm=q('#action-form');w.editAction(2);
- assert.equal(q('[data-action-learning]').hidden,false);
- assert.equal(q('[data-action-learning] details').open,true);
- assert.equal(implForm.elements.instructionObjective.value,'Escuchar y practicar');
+ // Se puede volver a editar sin cambiar la identidad de la acción.
+ const implForm=q('#cs-instruction-form');assert.equal(implForm.elements.instructionObjective.value,'Escuchar y practicar');
  implForm.elements.instructionObjective.value='Objetivo completado desde Implementación';
  assert.equal(implForm.querySelector('[data-dd-step] [name="instructionTitle"]').value,'Introducción');
- submit(implForm);
- assert.equal(x.actions.length,3);assert.equal(x.actions[2].id,actionId);
+ submit(implForm);assert.equal(x.actions.length,3);assert.equal(x.actions[2].id,actionId);
  assert.equal(x.actions[2].learningDesign.instructionalDesignV1.objective,'Objetivo completado desde Implementación');
  assert.equal(x.actions[2].learningDesign.instructionalDesignV1.steps[0].title,'Introducción');
- assert.equal(x.actions[2].instructionObjective,undefined,'No persiste campos de formulario duplicados');
+ assert.equal(x.actions[2].instructionObjective,undefined);
+ w.faDesign('learning',2);session=q('.dd-session-form');
+ assert.equal(session.querySelector('[name=instructionObjective]'),null);
+ assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);
+ session.elements.format.value='Aprendizaje experiencial propio';submit(session);
+ assert.equal(action.learningDesign.instructionalDesignV1.steps.length,2);
 
  // La sesión copiada tiene un nuevo ID, conserva el diseño y no copia resultados.
  x.audienceGroupsV1=[{id:'grupo',name:'Día 1',audienceId:'a2',personIds:[]},{id:'grupo2',name:'Día 2',audienceId:'a2',personIds:[]},{id:'grupo3',name:'Día 3',audienceId:'a2',personIds:[]}];action.results={score:80};action.status='Completada';w.render();
@@ -140,7 +143,7 @@ async function checkDrafts(){
  assert.equal(q('.dd-session-accordion').open,true);q('.dd-session-accordion > summary').click();assert.equal(q('.dd-session-accordion').open,false);
  const target=Array.from(d.querySelectorAll('[data-lc-node]')).find(b=>b.getAttribute('aria-pressed')==='true')||q('[data-lc-node]');target.click();
  assert.equal(q('.dd-session-accordion').open,true);assert.equal(d.querySelectorAll('.dd-session-card').length,2);assert.equal(d.querySelectorAll('.dd-session-selected').length,1);assert.equal(q('.lc-detail .dd-session-card'),null);assert.equal(q('.lc-source'),null);
- q('.dd-session-selected button[title="Editar diseño instruccional"]').click();session=q('.dd-session-selected .dd-session-form');assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);const selected=w.ddSessionByRef(x,w.ddState(x,'learning').sessionRef).action;
+ q('.dd-session-selected button[title="Editar acción de aprendizaje"]').click();session=q('.dd-session-selected .dd-session-form');assert.equal(session.querySelectorAll('details.dd-session-fold[open]').length,0);const selected=w.ddSessionByRef(x,w.ddState(x,'learning').sessionRef).action;
  session.elements.moment.value='5';
  assert.equal(session.querySelectorAll('[data-session-groups] input:checked').length,2,'Grupos previamente guardados siguen seleccionados');
  Array.from(session.querySelectorAll('[data-session-groups] input:checked')).forEach(b=>b.click());

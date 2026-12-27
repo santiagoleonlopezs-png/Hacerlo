@@ -12,7 +12,7 @@ const audiences=read('src/modules/diseno/audiencias.js');
 const surveys=read('src/modules/encuestas/encuestas.js');
 const css=read('assets/css/experiencia-ui.css');
 const ux=read('src/core/experiencia-ui.js');
-assert.match(core,/if\(phase===0\)body=resultadosHome\(x\)/,'Resultados delega en su home actual');
+assert.match(core,/if\(index===0\)return resultadosHome\(x\)/,'Resultados delega en su home actual');
 const stage0=core.slice(core.indexOf('function resultadosHome(x)'),core.indexOf('// Laboratorio exploratorio:'));
 assert.match(stage0,/results-stage-stack/,'Resultados usa distribución vertical propia');
 for(const destination of ['Resultado global','Comportamiento objetivo','Diagnóstico','Indicadores']){
@@ -38,7 +38,7 @@ assert.match(core,/if\(page==='Pensamiento sistémico'\)\{sysHubRender\(a,x\)/);
 assert.match(diagnosis,/hcxHero\('Diagnóstico'/);
 assert.match(audiences,/hcxHero\('Gestión de audiencias'/);
 assert.match(surveys,/RDAIM · RESULTADOS · DIAGNÓSTICO/);
-assert.match(surveys,/hcx-more/);
+assert.match(surveys,/<details class="ee-design-section".*advanced/);
 for(const attr of ['data-k="id"','data-k="type"','data-k="min"','data-k="max"','data-k="options"','data-k="correct"']){
  assert.ok(surveys.includes(attr),'No debe perderse el campo '+attr);
 }
