@@ -15,7 +15,9 @@
 #mb-root .mb-options>summary,#mb-root .mb-block>summary,#mb-root .mb-guide>summary{
  display:flex;align-items:center;gap:9px;width:fit-content;min-height:34px;font-size:13px
 }
-#mb-root .mb-options>summary{color:var(--hp-accent);max-width:calc(100% - 110px)}
+#mb-root .mb-options>summary{color:var(--hp-accent);max-width:100%;width:max-content;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+#mb-root .mb-options>summary>svg{display:block;width:16px;height:16px;flex:0 0 16px;max-width:16px}
+#mb-root .mb-options>summary>.mb-scope{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 #mb-root .mb-scope{font-weight:400;border-left:var(--mb-border);padding-left:10px}
 #mb-root .mb-clear{position:absolute;top:0;right:0;color:var(--hp-accent);background:none;border:none;box-shadow:none;padding:7px 0}
 #mb-root [hidden]{display:none}
@@ -84,8 +86,12 @@
  #mb-root .mb-card{padding:10px}
  #mb-root .mb-card>summary>strong{font-size:18px}
  #mb-root .mb-missing>summary>strong{font-size:12px}
- #mb-root .mb-options>summary{flex-wrap:wrap;gap:5px}
+ #mb-root .mb-options>summary{flex-wrap:nowrap;gap:5px}
+ #mb-root .mb-clear{position:static;padding:4px 0}
  #mb-root .mb-scope{font-size:11px;padding-left:5px}
+}
+@container medicion (max-width:230px){
+ #mb-root .mb-options>summary{flex-wrap:wrap}
 }
 @container medicion (max-width:310px){
  #mb-root .mb-filters{grid-template-columns:1fr}
