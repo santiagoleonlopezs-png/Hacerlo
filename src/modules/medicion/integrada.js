@@ -327,12 +327,26 @@ function medSetGlobalIndicator(select){
  else{const index=Number(select.value),r=Number.isInteger(index)?x.indicators?.[index]:null;if(!r)return;r.id||=crypto.randomUUID();x.measurementV1.globalIndicatorId=String(r.id);}
  save();render();
 }
-function renderMeasurementPage(x,embedded=false){
+function medDiagnosisEvidence(x,findings,conditions){return '<h3>Diagnóstico</h3><p>'+findings.length+' hallazgos registrados. Las barreras y facilitadores explican hipótesis; no son medidas de adopción.</p><ul class="med-list">'+findings.slice(-8).map(f=>'<li>'+safe(f.text||f.title||f.finding||'Hallazgo registrado')+'</li>').join('')+'</ul><details><summary>Causas e hipótesis del diagnóstico</summary><ul class="med-list">'+medArray(x.diagnosisPossibleCauses).map(c=>'<li>'+safe(c.statement||'Posible causa')+'<small>'+safe(c.status||'Por comprobar')+'</small></li>').join('')+medArray(x.diagnosisHypotheses).map(h=>'<li>'+safe(h.text||h.statement||h.title||'Hipótesis registrada')+'</li>').join('')+'</ul></details>'+medNav('Examinar diagnóstico','Diagnóstico')+
+   '<h3>Grafo y pensamiento sistémico</h3><p>'+medArray(x.nodes).length+' nodos · '+medArray(x.edges).length+' relaciones · '+conditions.length+' condiciones registradas.</p>'+medNav('Consultar grafo','Grafo de adopción')+medNav('Consultar sistema e histórico','Pensamiento sistémico');}
+function medNetworkProposals(x){return '<details><summary>Propuestas del grafo y del sistema</summary><ul class="med-list">'+medArray(x.actionExplorationsV1).map(p=>'<li><strong>'+safe(p.name)+'</strong><small>'+safe(p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico')+'</small><p>'+safe(p.expected||'')+'</p><small>'+safe(p.measurement||'Medición por definir')+'</small></li>').join('')+'</ul></details>';}
+function medLinkedComparisons(x){
+ const surveys=medArray(x.surveys);
+ const linkedGroups=new Set();const comparisons=surveys.flatMap(s=>{
+  if(!s.measurementGroupId||linkedGroups.has(s.measurementGroupId)||typeof eeLinkedEvolutionData!=='function')return [];
+  linkedGroups.add(s.measurementGroupId);let e;try{e=eeLinkedEvolutionData(x,s,medView.audience);}catch(_){return [];}
+  if(!e)return [];
+  return ['<article class="med-survey"><h4>'+safe(s.title||'Encuestas conectadas')+'</h4><p>'+safe(e.baseline)+' → '+safe(e.latest)+'</p>'+medArray(e.comparisons).filter(m=>medNumber(m.latestValue)!==null).map(m=>'<p>'+safe(m.label)+': '+safe(medValue(m.baselineValue))+' → '+safe(medValue(m.latestValue))+' '+safe(m.unit)+' · diferencia '+safe(medValue(m.delta))+' · n = '+safe(m.baselineN)+' / '+safe(m.latestN)+'</p>').join('')+(e.hasComparison?'':medEmpty('Todavía no hay momentos o medidas comparables suficientes.'))+'<p class="med-caption">Comparación de la iniciativa; no se atribuye automáticamente a un comportamiento o intervención.</p></article>'];
+ }).join('');
+ return comparisons;
+}
+function medComparisonCards(x){return '<section class="med-headline" aria-label="Indicadores generales de la iniciativa"><div class="med-section-heading"><h2>¿Cómo va la iniciativa?</h2><span>INS y CNPS</span></div>'+(typeof medPeriodControls==='function'?medPeriodControls('initiative',x):'')+'<div class="med-instruments">'+[['INS personas','ins_personas'],['INS proceso','ins_proceso'],['CNPS','cnps']].map(([label,key])=>medCoreCard(x,label,key,typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?medPeriodSummary(x,key,medPeriodView('initiative',x)):null)).join('')+'</div>'+(typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?'<p class="med-caption">Promedio simple de las mediciones fechadas del período, incluidas las encuestas vinculadas compatibles. Cada momento de encuesta cuenta como una medición. Los demás resultados del tablero conservan su propio alcance.</p>':'')+'</section>';}
+function medOutcomePanel(x,r){return '<section class="med-outcome"><div class="med-section-heading"><span class="med-eyebrow">RESULTADO ESPERADO</span>'+medNav('Ver resultado','Resultado global')+'</div><h2>'+safe([r.verb,r.complement].filter(Boolean).join(' ')||x.expected||'Resultado global por definir')+'</h2><details><summary>Meta y seguimiento del resultado</summary><div class="med-values">'+[['Base',r.baseline],['Meta',r.target]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+safe(medValue(value))+'</strong></div>').join('')+'<div><small>Fecha meta</small><strong>'+safe(medDate(r.dueDate))+'</strong></div></div><p class="med-caption">'+safe(r.unit||'Unidad por definir')+' · '+safe(r.measureType||'Método por definir')+'</p>'+medGlobalIndicator(x)+'</details></section>';}
+function medLearningHistory(x){return medFold('learning','Aprendizaje e histórico','Revisiones y eventos con fecha, conservando su procedencia','<h3>Contrastes registrados en Inteligencia integrada</h3><ul class="med-list">'+medArray(x.observations).map(o=>'<li>'+safe(medDate(o.date))+' · '+safe(o.scenario||'Contraste')+'<p>Esperado: '+safe(o.expected||'Sin registrar')+' · Observado: '+safe(o.observed||'Sin registrar')+'</p><p>'+safe(o.learning||'')+'</p></li>').join('')+'</ul>'+medNav('Consultar experimentos y aprendizajes','Inteligencia integrada')+'<h3>Últimos 30 eventos fechados</h3><ul class="med-list">'+medTimeline(x)+'</ul>');}
+function renderMeasurementPage(x,embedded=false,dimension=null,scope=null){
  if(!x)return medEmpty('Selecciona una iniciativa para consultar sus resultados.');
- if(!embedded&&typeof medBoard!=='undefined'){
-  return medBoard.renderBoard(x)+hcxFold('Comparador, fuentes y seguimiento independiente','',renderMeasurementPage(x,true));
- }
  const identity=String(x._cloudId||x.id);if(medView.key!==identity)medView={key:identity,behavior:'all',audience:'',open:'',tab:'results'};
+ if(!embedded&&typeof medBoard!=='undefined')return medBoard.renderBoard(x);
  const behaviors=medArray(x.behaviors),surveys=medArray(x.surveys),indicators=medArray(x.indicators),actions=medArray(x.actions),s=x.systemV23||{};
  if(medView.audience&&!medArray(x.audiences).some(a=>String(a.id)===medView.audience))medView.audience='';
  if(medView.behavior!=='all'&&medView.behavior!=='__transversal__'&&!behaviors[Number(medView.behavior)])medView.behavior='all';
@@ -341,33 +355,57 @@ function renderMeasurementPage(x,embedded=false){
  const unlinkedSurveys=surveys.filter(r=>!medSurveyKeys(x,r).some(id=>behaviors.some((b,i)=>medKey(b,i)===id)));
  const r=x.globalResult||{},completed=actions.filter(a=>a.status==='Completada').length;
  const hypotheses=medArray(s.hypotheses),conditions=medArray(s.conditions),findings=medArray(x.diagnosisFindings);
- const general=
+ const general=dimension===null?
   '<h3>Encuestas sin vínculo explícito · '+unlinkedSurveys.length+'</h3>'+unlinkedSurveys.map(s=>medSurveyCard(x,s)).join('')+
-  '<p class="med-caption">Las encuestas vinculadas se muestran dentro de sus comportamientos.</p>'+medNav('Consultar todos los instrumentos','Encuestas y experiencias')+
-  '<details><summary>Dimensiones registradas</summary><p class="med-caption">Valores descriptivos de la iniciativa; no equivalen a un porcentaje de adopción observado.</p><ul class="med-list">'+Object.entries(x.dimensions||{}).map(([name,value])=>'<li>'+safe(name)+': '+safe(medValue(value))+'</li>').join('')+'</ul></details>'+
+  '<p class="med-caption">Las encuestas vinculadas se muestran dentro de sus comportamientos.</p>'+medNav('Consultar todos los instrumentos','Encuestas y experiencias'):'';
+ const dimensionsPanel=dimension!==0&&dimension!==null?'':'<details><summary>Dimensiones registradas</summary><p class="med-caption">Valores descriptivos de la iniciativa; no equivalen a un porcentaje de adopción observado.</p><ul class="med-list">'+Object.entries(x.dimensions||{}).map(([name,value])=>'<li>'+safe(name)+': '+safe(medValue(value))+'</li>').join('')+'</ul></details>'+
   (typeof portfolioMetricSummary==='function'?'<details><summary>Consolidado del portafolio</summary>'+portfolioMetricSummary()+'</details>':'');
- const linkedGroups=new Set();const comparisons=surveys.flatMap(s=>{
-  if(!s.measurementGroupId||linkedGroups.has(s.measurementGroupId)||typeof eeLinkedEvolutionData!=='function')return [];
-  linkedGroups.add(s.measurementGroupId);let e;try{e=eeLinkedEvolutionData(x,s,medView.audience);}catch(_){return [];}
-  if(!e)return [];
-  return ['<article class="med-survey"><h4>'+safe(s.title||'Encuestas conectadas')+'</h4><p>'+safe(e.baseline)+' → '+safe(e.latest)+'</p>'+medArray(e.comparisons).filter(m=>medNumber(m.latestValue)!==null).map(m=>'<p>'+safe(m.label)+': '+safe(medValue(m.baselineValue))+' → '+safe(medValue(m.latestValue))+' '+safe(m.unit)+' · diferencia '+safe(medValue(m.delta))+' · n = '+safe(m.baselineN)+' / '+safe(m.latestN)+'</p>').join('')+(e.hasComparison?'':medEmpty('Todavía no hay momentos o medidas comparables suficientes.'))+'<p class="med-caption">Comparación de la iniciativa; no se atribuye automáticamente a un comportamiento o intervención.</p></article>'];
- }).join('');
+ const comparisonView=scope?.view||x;
+ const comparisons=dimension===null||dimension===0?medLinkedComparisons(comparisonView):'';
+ if(dimension!==null){
+  const panel=(key,title,body)=>'<details class="mb-block mb-tool" data-tool="'+key+'" '+(scope.open===key?'open ':'')+'ontoggle="if(this.isConnected)medBoard.remember(this)"><summary>'+safe(title)+'</summary><div class="mb-tool-body">'+body+'</div></details>';
+  const chosen=scope.behaviors,filtered=scope.filtered;
+  if(dimension===0){
+   const compare=medComparisonCards(comparisonView)+(comparisons?'<h3>Encuestas conectadas</h3>'+comparisons:'');
+   return panel('compare','Comparar mediciones',compare)+medNav('Gestionar indicadores','Indicadores')+
+    (!filtered?panel('outcome','Resultado esperado y meta',medOutcomePanel(x,r))+
+     panel('portfolio','Dimensiones y portafolio',dimensionsPanel):'');
+  }
+  if(dimension===1){
+   const linked=filtered?[...new Set(chosen.flatMap(b=>medHypotheses(x,b,behaviors.indexOf(b))))]:hypotheses;
+   return panel('hypotheses','Hipótesis de cambio',medHypothesisList(x,linked))+
+    panel('scenarios','Escenarios guardados','<ul class="med-list">'+medModelRuns({modelRuns:scope.runs})+'</ul>'+medNav('Explorar simulaciones','Simulación de agentes'));
+  }
+  const instruments=filtered?scope.view.surveys.filter(s=>s.responses.length):surveys;
+  const reviews=chosen.map(b=>{
+   const bi=behaviors.indexOf(b);
+   return '<details class="mb-behavior"><summary>'+safe(b.name||'Comportamiento')+'</summary>'+
+    (scope.reviewable?medReview(x,b,bi):medEmpty('Para registrar una conclusión selecciona como máximo una audiencia y quita el filtro de grupo.'))+
+    medLinkEditor(x,b,bi)+'</details>';
+  }).join('');
+  const transverse=medActionList(scope.actions.filter(a=>medActionKeys(x,a).includes('__transversal__')))+
+   '<ul>'+scope.indicators.filter(r=>medIndicatorKeys(x,r).includes('__transversal__')).map(r=>'<li>'+safe(r.name||r.title)+' · '+safe(r.value??'Sin dato')+'</li>').join('')+'</ul>'+medTransversalSurveys(x);
+  return panel('surveys','Encuestas e instrumentos',instruments.map(s=>medSurveyCard(comparisonView,s)).join('')+medNav('Ver instrumentos','Encuestas y experiencias'))+
+   panel('reviews','Seguimiento por comportamiento',reviews||medEmpty('Sin comportamientos asociados'))+
+   panel('transverse','Vínculos transversales',transverse)+
+   medNav('Plan de cambio','Intervenciones')+
+   (!filtered?panel('analysis','Diagnóstico y propuestas de intervención',medDiagnosisEvidence(x,findings,conditions)+medNetworkProposals(x))+medLearningHistory(x)+panel('connections','Entregas y resultados de laboratorio','<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes</button><div id="med-external-body">'+medExternalBody(x)+'</div>'):'');
+ }
  return '<div class="med-page">'+(embedded?'':hcxHero('Medición y aprendizaje',x,'Conecta lo que hicimos, lo que observamos y lo que decidimos.','RDAIM · MEDICIÓN','◷'))+
   '<section class="med-selector"><div><h2>'+safe(selected?'Analítica del comportamiento':'Panorama de la iniciativa')+'</h2></div><div class="med-filters"><label for="med-behavior-select">Comportamiento<select id="med-behavior-select" onchange="medSetFilter(\'behavior\',this.value)"><option value="all">Vista general de la iniciativa</option><option value="__transversal__" '+(medView.behavior==='__transversal__'?'selected':'')+'>Transversal</option>'+behaviors.map((b,i)=>'<option value="'+i+'"'+(medView.behavior===String(i)?' selected':'')+'>'+safe(b.name)+'</option>').join('')+'</select></label>'+(selected?'<label for="med-audience-select">Audiencia<select id="med-audience-select" onchange="medSetFilter(\'audience\',this.value)"><option value="">Todas las audiencias</option>'+medArray(x.audiences).filter(a=>selected.scope!=='specific'||medArray(selected.audienceIds).map(String).includes(String(a.id))).map(a=>'<option value="'+safe(a.id)+'"'+(medView.audience===String(a.id)?' selected':'')+'>'+safe(a.name)+'</option>').join('')+'</select></label>':'')+'</div></section>'+
   (medView.behavior==='__transversal__'?'<section class="panel"><h2>Intervenciones transversales</h2>'+medActionList(actions.filter(a=>medActionKeys(x,a).includes('__transversal__')))+'<h2>Indicadores transversales</h2><ul>'+indicators.filter(r=>medIndicatorKeys(x,r).includes('__transversal__')).map(r=>'<li>'+safe(r.name||r.title||'Indicador')+' · '+safe(String(r.value??'Sin dato'))+'</li>').join('')+'</ul>'+medTransversalSurveys(x)+'</section>':selected?medDashboard(x,selected,Number(medView.behavior)):
-  '<section class="med-headline" aria-label="Indicadores generales de la iniciativa"><div class="med-section-heading"><h2>¿Cómo va la iniciativa?</h2><span>INS y CNPS</span></div>'+(typeof medPeriodControls==='function'?medPeriodControls('initiative',x):'')+'<div class="med-instruments">'+[['INS personas','ins_personas'],['INS proceso','ins_proceso'],['CNPS','cnps']].map(([label,key])=>medCoreCard(x,label,key,typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?medPeriodSummary(x,key,medPeriodView('initiative',x)):null)).join('')+'</div>'+(typeof medPeriodView==='function'&&medPeriodView('initiative',x).mode!=='latest'?'<p class="med-caption">Promedio simple de las mediciones fechadas del período, incluidas las encuestas vinculadas compatibles. Cada momento de encuesta cuenta como una medición. Los demás resultados del tablero conservan su propio alcance.</p>':'')+'</section>'+
+  medComparisonCards(x)+
   medVisualSummary(indicators,actions)+
-  '<section class="med-outcome"><div class="med-section-heading"><span class="med-eyebrow">RESULTADO ESPERADO</span>'+medNav('Ver resultado','Resultado global')+'</div><h2>'+safe([r.verb,r.complement].filter(Boolean).join(' ')||x.expected||'Resultado global por definir')+'</h2><details><summary>Meta y seguimiento del resultado</summary><div class="med-values">'+[['Base',r.baseline],['Meta',r.target]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+safe(medValue(value))+'</strong></div>').join('')+'<div><small>Fecha meta</small><strong>'+safe(medDate(r.dueDate))+'</strong></div></div><p class="med-caption">'+safe(r.unit||'Unidad por definir')+' · '+safe(r.measureType||'Método por definir')+'</p>'+medGlobalIndicator(x)+'</details></section>'+
+  medOutcomePanel(x,r)+
   '<div class="med-overview"><div><strong>'+behaviors.length+'</strong><span>comportamientos definidos</span></div><div><strong>'+indicators.filter(r=>medNumber(r.value)!==null).length+'/'+indicators.length+'</strong><span>indicadores con medición</span></div><div><strong>'+completed+'/'+actions.length+'</strong><span>intervenciones completadas</span></div></div>'+
   '<section class="med-initiative-indicators"><div class="med-section-heading"><h2>Indicadores de la iniciativa</h2>'+medNav('Gestionar indicadores','Indicadores')+'</div><div class="med-indicators">'+indicators.map(r=>medIndicatorCard(x,r)).join('')+'</div>'+(indicators.length?'':medEmpty('Aún no hay indicadores configurados.'))+'</section>')+
   (selected?'':'<div class="med-supporting">'+
-  medFold('general','Evidencia general e instrumentos',unlinkedIndicators.length+' indicadores y '+unlinkedSurveys.length+' encuestas sin vínculo específico',general+'<h3>Comparaciones entre encuestas conectadas</h3>'+(comparisons||medEmpty('Sin comparaciones conectadas disponibles.')))+
+  medFold('general','Evidencia general e instrumentos',unlinkedIndicators.length+' indicadores y '+unlinkedSurveys.length+' encuestas sin vínculo específico',general+dimensionsPanel+'<h3>Comparaciones entre encuestas conectadas</h3>'+(comparisons||medEmpty('Sin comparaciones conectadas disponibles.')))+
   medFold('analysis','Diagnóstico, sistema y escenarios',findings.length+' hallazgos · '+conditions.length+' condiciones · '+medArray(x.modelRuns).length+' simulaciones',
-   '<h3>Diagnóstico</h3><p>'+findings.length+' hallazgos registrados. Las barreras y facilitadores explican hipótesis; no son medidas de adopción.</p><ul class="med-list">'+findings.slice(-8).map(f=>'<li>'+safe(f.text||f.title||f.finding||'Hallazgo registrado')+'</li>').join('')+'</ul><details><summary>Causas e hipótesis del diagnóstico</summary><ul class="med-list">'+medArray(x.diagnosisPossibleCauses).map(c=>'<li>'+safe(c.statement||'Posible causa')+'<small>'+safe(c.status||'Por comprobar')+'</small></li>').join('')+medArray(x.diagnosisHypotheses).map(h=>'<li>'+safe(h.text||h.statement||h.title||'Hipótesis registrada')+'</li>').join('')+'</ul></details>'+medNav('Examinar diagnóstico','Diagnóstico')+
-   '<h3>Grafo y pensamiento sistémico</h3><p>'+medArray(x.nodes).length+' nodos · '+medArray(x.edges).length+' relaciones · '+conditions.length+' condiciones registradas.</p>'+medNav('Consultar grafo','Grafo de adopción')+medNav('Consultar sistema e histórico','Pensamiento sistémico')+
-   '<details><summary>Hipótesis de la iniciativa · '+hypotheses.length+'</summary>'+medHypothesisList(x,hypotheses)+'</details><details><summary>Propuestas del grafo y del sistema</summary><ul class="med-list">'+medArray(x.actionExplorationsV1).map(p=>'<li><strong>'+safe(p.name)+'</strong><small>'+safe(p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico')+'</small><p>'+safe(p.expected||'')+'</p><small>'+safe(p.measurement||'Medición por definir')+'</small></li>').join('')+'</ul></details><details><summary>Últimos escenarios guardados</summary><ul class="med-list">'+medModelRuns(x)+'</ul>'+medNav('Explorar simulaciones','Simulación de agentes')+'</details>')+
+   medDiagnosisEvidence(x,findings,conditions)+
+   '<details><summary>Hipótesis de la iniciativa · '+hypotheses.length+'</summary>'+medHypothesisList(x,hypotheses)+'</details>' +medNetworkProposals(x)+'<details><summary>Últimos escenarios guardados</summary><ul class="med-list">'+medModelRuns(x)+'</ul>'+medNav('Explorar simulaciones','Simulación de agentes')+'</details>')+
   medFold('execution','Ejecución, activación y Laboratorio',completed+' de '+actions.length+' intervenciones completadas','<p class="med-caption">Completar una acción no demuestra que haya cambiado un comportamiento.</p>'+medActionList(actions)+medNav('Gestionar implementación','Intervenciones')+'<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes conectadas</button><div id="med-external-body" aria-live="polite">'+medExternalBody(x)+'</div>')+
-  medFold('learning','Aprendizaje e histórico','Revisiones y eventos con fecha, conservando su procedencia','<h3>Contrastes registrados en Inteligencia integrada</h3><ul class="med-list">'+medArray(x.observations).map(o=>'<li>'+safe(medDate(o.date))+' · '+safe(o.scenario||'Contraste')+'<p>Esperado: '+safe(o.expected||'Sin registrar')+' · Observado: '+safe(o.observed||'Sin registrar')+'</p><p>'+safe(o.learning||'')+'</p></li>').join('')+'</ul>'+medNav('Consultar experimentos y aprendizajes','Inteligencia integrada')+'<h3>Últimos 30 eventos fechados</h3><ul class="med-list">'+medTimeline(x)+'</ul>')+
+  medLearningHistory(x)+
   '</div>')+
   '<p class="med-caption med-footer">Cada fuente conserva su escala, fecha y alcance. Las hipótesis se revisan con evidencia; las simulaciones permanecen como escenarios exploratorios.</p></div>';
 }

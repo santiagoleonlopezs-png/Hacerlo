@@ -7,7 +7,7 @@ const medBoard=(()=>{
  function groups(x,f){
   return list(x.audienceGroupsV1).filter(g=>!f.aud.length||audGroupScope(x,[id(g)]).some(k=>f.aud.includes(k)));
  }
- function build(x,f,data={}){
+ function build(x,f,data={},scope=null){
   const items=[[],[],[]], segment=f.aud.length||f.group.length, scoped=segment||f.beh.length;
   const dated=f.from||f.to, filtered=scoped||dated||f.wave;
   const within=value=>{
@@ -26,7 +26,7 @@ const medBoard=(()=>{
   const people=list(x.audiencePeople).filter(p=>matches(f.aud,audPersonAudienceIds(p))&&(!f.group.length||memberIds.has(id(p)))&&(!f.beh.length||behaviors.some(b=>b.scope!=='specific'||matches(audPersonAudienceIds(p),list(b.audienceIds)))))
    .map(p=>({...p,adoptionHistory:list(p.adoptionHistory).filter(h=>within(h.observedOn)&&(!f.wave||h.wave&&wave(h.wave)))}));
   function add(t,section,label,value,source,detail='',bar=null){
-   items[t].push({section,label,value,source,detail,bar});
+   const item={section,label,value,source,detail,bar};items[t].push(item);return item;
   }
   function count(section,label,rows,source,available=true){
    const names=list(rows).map(r=>r?.name||r?.title||r?.factor||r?.text||r?.label).filter(Boolean);
@@ -39,14 +39,21 @@ const medBoard=(()=>{
    return {...s,responses:linked?list(s.responses).filter(r=>wave(r.wave)&&within(surveyDay(r))&&matches(f.aud,[r.audienceId])&&matches(f.group,ddGroupIds(r).concat(r.groupId||[]))):[]};
   });
   const applied=surveys.filter(s=>s.responses.length);
-  const view={...x,surveys,audiencePeople:people};
+  const view={...x,surveys,audiencePeople:people,metrics:{...x.metrics},metricHistory:{...x.metricHistory}};
+  const indicators=[];
+  if(scope)medView.audience=f.aud.length===1?f.aud[0]:'';
+
   for(const [key,label] of [['cnps','CNPS'],['ins_personas','INS personas'],['ins_proceso','INS proceso']]){
    const m=medCoreSeries(view,key),manual=m.kind==='manual';
    const rows=m.rows.filter(r=>within(r.date)&&(!f.wave||r.period&&wave(r.period)));
    const allowed=!manual||!scoped&&!f.wave;
    const v=allowed?(filtered?rows.at(-1)?.value:m.current):null;
+   if(manual&&filtered){
+    view.metricHistory[key]=allowed?rows:[];
+    view.metrics[key]=v??null;
+   }
    add(0,'Indicadores consolidados',label,v,m.label+(manual?' · Registro de iniciativa':' · '+(rows.at(-1)?.n||0)+' respuestas'),
-    allowed&&rows.length?medSeriesChart(rows)+'<ol>'+rows.map(r=>'<li>'+safe(r.period||medDate(r.date))+' · '+medValue(r.value)+'</li>').join('')+'</ol>':'');
+    (allowed&&rows.length?medSeriesChart(rows):'')+medSourceControl(x,key,m));
   }
   const evidence=(bs,ids)=>bs.reduce((sum,b)=>{
    const e=abmV2EvidenceSummary(view,b,ids);
@@ -54,7 +61,7 @@ const medBoard=(()=>{
   },[0,0,0]);
   function adoption(section,name,bs,ids){
    const [yes,n,total]=evidence(bs,ids);
-   add(0,section,name,n?pct(yes,total):null,yes+' de '+total+' pares persona y comportamiento con estado Realiza o Sostiene. '+(total-n)+' sin evaluar. Se toma el último estado por persona y comportamiento.', '',n?100*yes/total:null);
+   add(0,section,name,n?pct(yes,total):null,yes+' de '+total+' pares persona y comportamiento con estado Realiza o Sostiene. '+(total-n)+' sin evaluar. Se toma el último estado por persona y comportamiento.', scope&&bs.length===1&&section==='Por comportamiento'?medAdoption(view,bs[0]):'',n?100*yes/total:null);
   }
   adoption('Indicadores consolidados','Adopción observada',behaviors,f.aud.length?f.aud:null);
   for(const b of behaviors)adoption('Por comportamiento',b.name,[b],f.aud.length?f.aud:null);
@@ -66,10 +73,16 @@ const medBoard=(()=>{
    const row={...r,history,value:dated||f.wave?history.at(-1)?.value:r.value};
    const t=({Resultados:0,Predictivos:1,'Gestión':2})[indicatorGroupKey(r.type)]??2;
    if(!t&&['met','pending'].includes(medIndicatorState(row)))measured.push(row);
-   add(t,'Indicadores registrados',r.name,medNumber(row.value)==null?null:medValue(row.value)+' '+indicatorUnitLabel(row),r.type,medIndicatorCard(view,row));
+   indicators.push(row);
+   const metric=add(t,'Indicadores registrados',r.name,medNumber(row.value)==null?null:medValue(row.value)+' '+indicatorUnitLabel(row),r.type,medIndicatorCard(view,row));
+   const base=medNumber(row.baseline),goal=medNumber(row.target),now=medNumber(row.value);
+   if(base!==null&&goal!==null&&now!==null){
+    if(goal!==base)metric.progress=100*(now-base)/(goal-base);
+    else if(now===goal)metric.progress=100;
+   }
   }
   const met=measured.filter(r=>medIndicatorState(r)==='met').length;
-  add(0,'Indicadores consolidados','Metas alcanzadas',pct(met,measured.length),met+' de '+measured.length+' indicadores de resultados con base, meta y medición.');
+  add(0,'Indicadores consolidados','Metas alcanzadas',pct(met,measured.length),met+' de '+measured.length+' indicadores de resultados con base, meta y medición.').progress=measured.length?100*met/measured.length:null;
   const runs=list(x.modelRuns).filter(r=>!f.group.length&&!f.wave&&within(r.date)&&matches(f.beh,[r.behaviorId])&&(!f.aud.length||r.settings?.selectedAudienceIds?.length&&r.settings.selectedAudienceIds.every(k=>f.aud.includes(String(k)))));
   for(const r of runs.slice().reverse()){
    const v=medNumber(r.result?.final?.intervention?.mean);
@@ -84,7 +97,7 @@ const medBoard=(()=>{
    const executed=rows.filter(done), n=rows.length;
    const stat=(name,s)=>add(2,section,name,n||!filtered?s.length:null,'Plan de cambio · Se agrupa por fecha de inicio. Cada acción cuenta una vez.',medActionList(s));
    stat('Planificadas',rows);stat('Ejecutadas',executed);
-   add(2,section,'Cumplimiento',pct(executed.length,n),executed.length+' completadas de '+n+' planificadas','',n?100*executed.length/n:null);
+   add(2,section,'Cumplimiento',pct(executed.length,n),executed.length+' completadas de '+n+' planificadas','',n?100*executed.length/n:null).progress=n?100*executed.length/n:null;
    stat('En ejecución',rows.filter(a=>!late(a)&&a.status==='En ejecución'));
    stat('Pendientes',rows.filter(a=>!late(a)&&normalizedStatus(a.status)==='Pendiente'));
    stat('Vencidas',rows.filter(late));
@@ -190,6 +203,7 @@ const medBoard=(()=>{
   const labs=data.lab?.filter(r=>!f.wave&&within(r.captured_at)&&target(r.data||{}));
   count('Laboratorio','Resultados registrados',labs,'Experiencias guardadas');
   add(2,'Laboratorio','Participaciones',labs?.length?sum(labs,'sample_size'):null,'Suma de muestras, puede incluir repeticiones');
+  if(scope)Object.assign(scope,{view,behaviors,filtered,actions,indicators,runs,reviewable:f.aud.length<=1&&!f.group.length});
   return items;
  }
  async function pages(query){
@@ -249,9 +263,45 @@ const medBoard=(()=>{
   const series=rows.filter(r=>r.section===(s.tab?'Pulso del cambio':'Indicadores consolidados')&&r.detail.includes('<svg')).slice(0,s.tab?1:3);
   return series.length?'<div class="mb-grid">'+series.map(r=>'<figure><figcaption>'+safe(r.label)+' · Evolución</figcaption>'+r.detail.match(/<svg[\s\S]*?<\/svg>/)[0]+'</figure>').join('')+'</div>':'';
  }
+ function status(r){
+  if(r.value==null)return ['none',''];
+  const p=r.progress;
+  if(Number.isFinite(p)){
+   if(p>=100)return ['green',r.label==='Cumplimiento'?'Completo':'Meta alcanzada'];
+   if(p>=70)return ['blue','Avance alto'];
+   if(p>=30)return ['yellow','En progreso'];
+   return ['red',p<0?'Retroceso':'Avance inicial'];
+  }
+  if(r.section!=='Indicadores registrados'&&r.label==='Vencidas'&&r.value>0)return ['red','Revisar'];
+  if(r.section==='Pulso del cambio'){
+   const v=Number(String(r.value).replace(',','.'));
+   if(Number.isFinite(v))return v>0?['green','Positivo']:v<0?['red','Negativo']:['blue','Neutral'];
+  }
+  return ['info',''];
+ }
  function card(r){
-  return '<details class="mb-card'+(r.value==null?' mb-missing':'')+'"><summary><span>'+safe(r.label)+'</span><strong>'+safe(r.value??'Sin datos asociados')+'</strong>'+
-   (r.bar==null?'':'<meter min="0" max="100" value="'+r.bar+'"></meter>')+'</summary><div><small>'+safe(r.source)+'</small>'+r.detail+'</div></details>';
+  const [tone,label]=status(r);
+  const score=Number.isFinite(r.progress)?r.progress:r.bar;
+  const width=Number.isFinite(score)?Math.min(100,Math.max(0,score)):null;
+  return '<details data-tone="'+tone+'" class="mb-card'+(r.value==null?' mb-missing':'')+'"><summary><span>'+safe(r.label)+'</span><strong>'+safe(r.value??'Sin datos asociados')+'</strong>'+
+   (width==null?'':'<span class="mb-track" aria-hidden="true"><i style="width:'+width+'%"></i></span>')+
+   (label?'<small class="mb-tag">'+label+(r.section==='Indicadores registrados'&&Number.isFinite(score)?' · '+medValue(score)+' % del recorrido':'')+'</small>':'')+
+   '</summary><div><small>'+safe(r.source)+'</small>'+r.detail+'</div></details>';
+ }
+ function compare(){
+  const panel=document.querySelector('#mb-root [data-tool="compare"]');
+  if(!panel)return;
+  panel.open=true;
+  panel.querySelector('summary').focus({preventScroll:true});
+  panel.scrollIntoView({block:'start'});
+ }
+ function remember(el){
+  const key=el.dataset.tool;
+  if(el.open)state.open=key;
+  else if(state.open===key)state.open='';
+ }
+ function canLeave(){
+  return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();
  }
  function paint(reset=false){
   const root=document.getElementById('mb-root'),s=state;
@@ -267,7 +317,15 @@ const medBoard=(()=>{
   root.querySelector('.mb-clear').hidden=!chosen;
   root.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',s.tab===i));
   root.querySelectorAll('header button').forEach(b=>b.disabled=s.busy||!valid(s));
-  s.rows=valid(s)?build(s.x,s.f,s.data):[[],[],[]];
+  const scope={open:s.open};
+  s.rows=valid(s)?build(s.x,s.f,s.data,scope):[[],[],[]];
+  const tools=root.querySelector('.mb-tools');
+  root.querySelector('.mb-compare').hidden=s.tab!==0||!valid(s);
+  const signature=JSON.stringify([s.tab,s.f]);
+  if(tools.dataset.signature!==signature){
+   tools.dataset.signature=signature;
+   tools.innerHTML=valid(s)?renderMeasurementPage(s.x,true,s.tab,scope):'';
+  }
   const sections=new Map();
   for(const r of s.rows[s.tab]){
    if(!sections.has(r.section))sections.set(r.section,[]);
@@ -280,13 +338,14 @@ const medBoard=(()=>{
  function change(el){
   const s=state,k=el.dataset.key;
   if(!k)return;
+  if(!canLeave()){paint(true);return;}
   if(Array.isArray(s.f[k]))s.f[k]=el.checked?[...s.f[k],el.value]:s.f[k].filter(v=>v!==el.value);
   else s.f[k]=el.value;
   if(k==='aud')s.f.group=s.f.group.filter(v=>groups(s.x,s.f).some(g=>id(g)===v));
   s.task=null;s.ai='';paint(true);
  }
- function reset(){state.task=null;state.f=blank();state.ai='';paint(true);}
- function select(i){state.tab=i;paint();}
+ function reset(){if(!canLeave())return;state.task=null;state.f=blank();state.ai='';paint(true);}
+ function select(i){if(i===state.tab||!canLeave())return;state.tab=i;state.open='';paint();}
  function table(s){
   return s.rows.flatMap((rows,i)=>rows.map(r=>[tabs[i],r.section,r.label,r.value??'Sin datos asociados',r.source]));
  }
@@ -321,10 +380,11 @@ const medBoard=(()=>{
     <details class="mb-options"><summary><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 6h5m4 0h7M2 14h9m4 0h3"/><circle cx="9" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg>Filtros <span class="mb-scope">Toda la iniciativa</span></summary>
      <div class="mb-filters" onchange="medBoard.change(event.target)"></div>
     </details>
+    <button class="mb-compare secondary" onclick="medBoard.compare()">Comparar mediciones</button>
     <button class="mb-clear" hidden onclick="medBoard.reset()">Limpiar filtros</button>
    </div>
-   <div class="mb-out"></div>
-   <details class="mb-guide"><summary>Cómo leer los indicadores</summary><small>Abre una tarjeta para consultar su fuente. Cada filtro incluye solo registros vinculados a tu selección. El momento se aplica a datos con una ola de medición. Diseño refleja la configuración actual.</small></details></section>`;
+   <div class="mb-out"></div><div class="mb-tools"></div>
+   <details class="mb-guide"><summary>Cómo leer los indicadores</summary><small>Abre una tarjeta para consultar su fuente. Los colores muestran el avance hacia la meta. Rojo por debajo del 30 %, amarillo desde el 30 %, azul desde el 70 % y verde al alcanzar el 100 %. El avance se calcula desde la línea base, también para metas de reducción. Los conteos sin meta son informativos. El pulso muestra el signo de la valoración. Cada filtro incluye solo registros vinculados a tu selección. El momento se aplica a datos con una ola de medición. Diseño refleja la configuración actual.</small></details></section>`;
  }
- return {renderBoard,build,refresh,insight,download,change,reset,select};
+ return {renderBoard,build,compare,remember,refresh,insight,download,change,reset,select};
 })();

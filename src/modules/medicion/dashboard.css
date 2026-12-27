@@ -98,3 +98,30 @@
  #mb-root nav{flex-wrap:wrap}
  #mb-root nav button{min-width:75px}
 }
+
+/* Color y texto comparten la misma lectura de avance. */
+#mb-root .mb-card{--mb-tone:#83caff;position:relative;background:linear-gradient(120deg,color-mix(in srgb,var(--mb-tone) 7%,transparent),transparent 75%),var(--hp-base)}
+#mb-root .mb-card[data-tone=green]{--mb-tone:#56dfab}
+#mb-root .mb-card[data-tone=yellow]{--mb-tone:#ffce65}
+#mb-root .mb-card[data-tone=red]{--mb-tone:#ff9494}
+#mb-root .mb-card[data-tone=blue]{--mb-tone:#81bcff}
+#mb-root .mb-card[data-tone=none]{--mb-tone:var(--hp-muted);background:var(--hp-base)}
+#mb-root .mb-card:not(.mb-missing)>summary>strong{color:var(--mb-tone);font-size:clamp(20px,2.4cqi,28px)}
+#mb-root .mb-card:hover,#mb-root .mb-card[open]{border-color:var(--mb-tone)}
+#mb-root .mb-card>summary>.mb-track{display:block;margin:11px 0 6px;padding:0;background:var(--hp-soft);height:5px;border-radius:5px;overflow:hidden}
+#mb-root .mb-track>i{display:block;background:var(--mb-tone);height:100%;border-radius:inherit}
+#mb-root .mb-card .mb-tag{color:var(--mb-tone);font-size:12px;display:flex;align-items:center;gap:6px;margin-top:7px}
+#mb-root .mb-tag::before{content:"";width:6px;height:6px;flex:none;background:currentColor;border-radius:50%}
+#mb-root .mb-grid{align-items:stretch}
+#mb-root .mb-tools{min-width:0}
+#mb-root .mb-tool{scroll-margin-top:30px}
+#mb-root .mb-tool-body{padding:10px 0;overflow-wrap:anywhere;min-width:0}
+#mb-root .mb-tool-body details>summary,#mb-root .mb-card>div details>summary{list-style:disclosure-closed;color:var(--hp-accent);padding:8px 0}
+#mb-root .mb-tool-body details[open]>summary,#mb-root .mb-card>div details[open]>summary{list-style:disclosure-open}
+#mb-root .mb-behavior{border:var(--mb-border);border-radius:12px;padding:6px 14px;margin:8px 0;background:var(--hp-base)}
+#mb-root .mb-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px 14px}
+#mb-root .mb-options{flex:1 1 auto;min-width:0}
+#mb-root .mb-options[open]{flex-basis:100%}
+#mb-root .mb-clear{position:static}
+#mb-root .mb-compare{color:var(--hp-accent);font-weight:500}
+#mb-root .mb-tools>button{margin:6px 0 12px}
