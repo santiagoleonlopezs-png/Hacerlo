@@ -5,7 +5,7 @@ if(!w.crypto.randomUUID)w.crypto.randomUUID=crypto.randomUUID;
 const x={id:1,actions:[{id:'ac1',name:'Sesión',learningDesign:{topic:'Escucha'},audienceIds:['a'],behaviorIds:['b'],mechanisms:['ninguno']},{id:'ac2',name:'Otro taller',mechanisms:['ninguno']}],audiences:[{id:'a',name:'Equipo'}],behaviors:[{id:'b',name:'Escuchar'}],audiencePeople:[],indicators:[]};
 Object.assign(w,{current:()=>x,safe:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
  cloudReady:false,page:'Centro de activación',hcxHero:()=>'<h2>Centro de activación</h2>',save:()=>{},confirm:()=>true,alert:m=>{throw Error(m)}});
-for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/compartir-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/laboratorio-adaptativo.js']){
+for(const path of ['src/core/personas-audiencias.js','src/modules/implementacion/mecanismos.js','src/modules/implementacion/compartir-activacion.js','src/modules/implementacion/estudio-media.js','src/modules/implementacion/estudio-contenidos.js','src/modules/implementacion/centro-activacion.js','src/modules/implementacion/centro-dashboard.js','src/modules/implementacion/laboratorio-adaptativo.js']){
  const script=d.createElement('script');script.textContent=fs.readFileSync(path,'utf8');d.body.append(script);
 }
 w.render=()=>{d.querySelector('#app').innerHTML=w.renderCentroActivacion(x)};w.go=n=>{if(!w.cacPrepareNavigation(n))return false;w.page=n;w.render()};
@@ -13,8 +13,22 @@ const q=s=>d.querySelector(s),all=s=>Array.from(d.querySelectorAll(s)),input=(s,
 async function run(){
  w.render();assert.deepEqual(all('.cs-launch-card strong').map(x=>x.textContent),['Comunicaciones y reconocimientos','Aprendizaje']);
  assert.ok(!d.body.textContent.includes('Seguimiento de participantes'));
- assert.equal(all('select, .cac-technical, .cs-studio, .cac-direct-list').length,0);
- q('.cs-comm').click();assert.equal(q('.cs-message-types').hidden,false);
+ assert.equal(all('.cac-launch-choose, .cac-technical, .cs-studio, .cac-direct-list').length,0);
+ await Promise.resolve();
+ assert.equal(all('.ad-cards article').length,4);
+ assert.equal(all('.ad-filters select').length,2);
+ assert.match(q('.ad-board').textContent,/Sincroniza la iniciativa/);
+ x._cloudId='test';w.cloudReady=true;
+ const query={select(){return this},eq(){return this},order(){return this},range(){return {data:[{kind:'comunicacion',submitted_at:'2025-01-01',status:'sent',accepted_count:1,subject:'<img src=x>'}]}}};
+ w.sb={from:()=>query,rpc:async()=>({data:{records:[]}})};
+ w.lrRequest=async()=>({routes:[]});
+ w.render();await new Promise(resolve=>w.setTimeout(resolve,10));
+ assert.equal(q('.ad-cards strong').textContent,'1');
+ assert.equal(q('.ad-board img'),null);
+ q('.ad-filters select').selectedIndex=1;q('.ad-filters select').dispatchEvent(new w.Event('change'));
+ assert.equal(q('.ad-cards strong').textContent,'0');
+ delete x._cloudId;w.cloudReady=false;delete w.lrRequest;delete w.sb;
+ q('.cs-comm').click();assert.equal(q('.ad-board'),null);assert.equal(q('.cs-message-types').hidden,false);
  assert.equal(q('.cs-message-types select').value,'comunicacion');
  assert.equal(q('.cs-message-types select').options[1].value,'reconocimiento');
  assert.equal(x.actions[0].activationSequence,undefined);

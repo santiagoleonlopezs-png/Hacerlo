@@ -786,7 +786,7 @@ function renderCentroActivacion(x){
   return '<div class="cac-home cac-home-streamlined">'+title+csNavHTML()+csStudio(x)+'</div>';
  }
  if(!cacMessagesOpen&&!cacEditorOpen){
-  return '<div class="cac-home cac-home-streamlined">'+title+cacLaunchActions()+'</div>';
+  return '<div class="cac-home cac-home-streamlined">'+title+cacLaunchActions()+(typeof activationDashboard!=='undefined'?activationDashboard.render(x):'')+'</div>';
  }
  const rows=cacActions(x),row=cacAction(x),
   sequence=row?cacSequenceSteps(row.action):[],direct=row?cacDirectSteps(row.action):[],step=cacStep(row);

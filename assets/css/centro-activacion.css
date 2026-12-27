@@ -493,3 +493,29 @@
 .cac-home-streamlined .cac-provider-links>small{font-size:10.5px;color:#a6c8d1;line-height:1.55}
 .cac-home-streamlined .cac-provider-summary{margin-top:14px}
 .cac-home-streamlined .cac-provider-events{line-height:1.6}
+
+/* Centro · Resultados */
+.ad-board{margin-top:22px;--ad-a:#68cfff;--ad-b:#60e5c2}
+.ad-board :is(h3,h4){margin:0}
+.ad-board :is(small,.ad-info,details p){font-size:13px;opacity:.82;line-height:1.5}
+.ad-board small{display:block}
+.ad-line,.ad-series,.ad-legend{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ad-board .ad-line{margin:12px 0 5px;overflow-wrap:anywhere}
+.ad-board :is(.ad-filters,.ad-cards,.ad-pair){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0;align-items:stretch}
+.ad-board .ad-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ad-filters :is(select,input){width:100%;min-width:0;display:block;margin-top:4px}
+.ad-board :is(article,details){border:1px solid var(--hp-line,#294853);border-radius:14px;background:rgba(85,147,165,.065);padding:17px;min-width:0}
+.ad-board summary{cursor:pointer}
+.ad-board details{margin-top:12px;padding:13px 17px}
+.ad-cards strong{display:block;font-size:clamp(24px,2.3vw,36px);color:var(--ad-b);margin:6px 0}
+.ad-cards article:nth-child(-n+2) strong,.ad-legend span:first-child{color:var(--ad-a)}
+.ad-track{height:5px;background:#91b6c529;border-radius:6px}
+.ad-track i,.ad-series i{display:block;height:100%;border-radius:6px;background:var(--ad-a)}
+.ad-pair article+article i,.ad-series .ad-s1{background:var(--ad-b)}
+.ad-legend{justify-content:flex-start;color:var(--ad-b);margin:12px 0;font-size:13px}
+.ad-month{display:grid;grid-template-columns:70px 1fr;align-items:center;margin:8px 0;font-size:13px}
+.ad-series{justify-content:flex-start;flex-wrap:nowrap;gap:6px}
+.ad-series i{height:7px}
+.ad-chart{max-height:270px;overflow:auto}
+@media(max-width:1000px){.ad-board :is(.ad-cards,.ad-filters){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){.ad-board .ad-pair{grid-template-columns:1fr}.ad-board article{padding:12px}.ad-board .ad-cards{font-size:14px}}
