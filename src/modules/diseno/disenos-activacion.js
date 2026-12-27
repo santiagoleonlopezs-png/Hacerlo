@@ -472,7 +472,8 @@ function ddRouteFilter(box){
   node.hidden=!ddRouteMatches(x,rows[Number(node.dataset.road)],f);
   if(!node.hidden)node.querySelector('.dd-num').textContent=String(++n).padStart(2,'0');
  });
- root.querySelector('[data-empty]').hidden=n>0;
+ const empty=root.querySelector('[data-empty]');if(empty)empty.hidden=n>0;
+ const shell=root.querySelector('[data-ddtx-content]');if(shell){const state=ddState(x,'communication');state.txCamera=null;shell.innerHTML=ddTxCanvas(x,state);ddTxMount(root,x);}
 }
 function ddRouteMove(i,delta,to=null){
  const x=current(),s=ddState(x,'communication'),rows=ddRouteRows(x),shown=rows.filter(v=>ddRouteMatches(x,v.r,s.routeFilter||{}));
@@ -487,7 +488,7 @@ function ddRoute(x,s){
  const rows=ddRouteRows(x),f=s.routeFilter||{};
  const filter=(key,label,items)=>`<details><summary>${label} · <b>${f[key]?.length||'Todos'}</b></summary>${[{id:'__transversal__',name:'Transversal'},...items].filter(v=>v.id!=null&&(key!=='group'||v.id!=='__transversal__')).map(v=>`<label><input type="checkbox" name="${key}" value="${safe(v.id)}" ${f[key]?.includes(String(v.id))?'checked':''} onchange="ddRouteFilter(this)">${safe(v.name)}</label>`).join('')}</details>`;
  let n=0;
- const cards=rows.map(({r,i})=>{
+ const cards=s.txList?rows.map(({r,i})=>{
   const visible=ddRouteMatches(x,r,f),aud=ddAudienceTarget(x,r)?.name,beh=ddBehavior(x,ddBehaviorIds(r))?.name;
   return `<div class="dd-stop" data-road="${i}" ${visible?'':'hidden'} ondragover="event.preventDefault()" ondrop="event.preventDefault();if(event.dataTransfer.types.includes('application/x-hacerlo-route'))ddRouteMove(Number(event.dataTransfer.getData('application/x-hacerlo-route')),0,${i})">
    <span class="dd-num" title="Arrastrar para ordenar" draggable="true" ondragstart="event.dataTransfer.setData('application/x-hacerlo-route','${i}')">${visible?String(++n).padStart(2,'0'):''}</span>
@@ -497,8 +498,8 @@ function ddRoute(x,s){
     <div class="dd-record-body"><p>${safe(r.topic)}</p><button type="button" class="secondary" onclick="ddEdit('communication',${i})">Editar mensaje</button>${ddActionUI(x,'communication',r,i)}</div>
    </details><div><button type="button" aria-label="Subir mensaje" onclick="ddRouteMove(${i},-1)">↑</button><button type="button" aria-label="Bajar mensaje" onclick="ddRouteMove(${i},1)">↓</button></div>
   </div>`;
- }).join('');
- return `<section class="panel dd-road"><h2>Ruta de comunicación</h2><div class="dd-road-filters">${filter('audience','Audiencias',ddRows(x.audiences))}${filter('behavior','Comportamientos',ddRows(x.behaviors))}${typeof audGroups==='function'&&audGroups(x).length?filter('group','Grupos',audGroups(x)):''}</div>${cards}<p data-empty ${n?'hidden':''}>Sin mensajes para esta selección.</p></section>`;
+ }).join(''):'';
+ return `<section class="panel dd-road"><div class="lc-heading"><h2>Ruta de comunicación</h2><button type="button" class="secondary" onclick="ddTxToggleList()">${s.txList?'Ver mapa':'Vista de lista'}</button></div><div class="dd-road-filters">${filter('audience','Audiencias',ddRows(x.audiences))}${filter('behavior','Comportamientos',ddRows(x.behaviors))}${typeof audGroups==='function'&&audGroups(x).length?filter('group','Grupos',audGroups(x)):''}</div>${s.txList?cards+`<p data-empty ${n?'hidden':''}>Sin mensajes para esta selección.</p>`:`<div class="ddtx-shell ${s.txExpanded?'ddtx-expanded':''}" data-ddtx-shell><div class="lc-heading ddtx-heading"><h2>Mapa de transmisión narrativa</h2><div class="lc-tools"><button type="button" class="secondary" onclick="ddTxFit()">Ver mapa</button><button type="button" class="secondary" data-ddtx-expand aria-pressed="${!!s.txExpanded}" onclick="ddTxExpand()">${s.txExpanded?'Salir de pantalla completa':'⛶ Pantalla completa'}</button></div></div><div class="ddtx-layout ${s.openId?'ddtx-has-detail':''}"><div data-ddtx-content>${ddTxCanvas(x,s)}</div>${ddTxDetail(x,s)}</div></div>`}</section>`;
 }
 function ddEdit(kind,index){
  const x=current(),r=ddRecords(x,kind)[index];if(!r)return;if(typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
@@ -622,7 +623,7 @@ function ddCommunicationTabs(x){
 }
 function ddSelectTab(tab){
  if(!['messages','narrative','plan'].includes(tab)||typeof hcxPrepareNavigation==='function'&&!hcxPrepareNavigation())return;
- const x=current();if(!x)return;const state=ddState(x,'communication');
+ const x=current();if(!x)return;const state=ddState(x,'communication');state.txExpanded=false;
  if(tab==='messages'&&!ddDraftFor(x,state.edit)){const d=[...ddDrafts.values()].find(v=>v.scope===state.key);if(d&&(!d.edit||ddRecords(x,'communication').some(r=>ddId(r.id)===d.edit)))state.edit=d.edit;}
  Object.assign(state,{tab,openPlanIndex:null,planMode:null,planRef:null,external:false,actionNotice:''});render();
 }
@@ -1087,4 +1088,106 @@ async function ddSessionSuggest(button){
   ddSessionInstructionPreview(form,{...proposal,measurement});
  }catch(err){status.textContent=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Tu diseño se conserva; puedes reintentar o diseñar la sesión manualmente.';}
  finally{clearTimeout(timer);button.disabled=false;button.textContent='✦ Sugerir diseño con IA';}
+}
+
+
+/* Transmisión narrativa: representación de los mensajes guardados, sin datos paralelos. */
+const DDTX_COLORS=['#42d6c5','#8ab8ff','#d6a4f4','#f2c078','#ed93ae','#a8d88b','#76d3ef','#c9c3fa'];
+function ddTxModel(x,s){
+ const catalog=ddRows(x.audiences).filter(a=>a.id!=null).map(a=>({id:ddId(a.id),label:a.name||'Sin nombre'}));
+ const all=catalog.map(a=>a.id), known=new Set(all);
+ const messages=ddRouteRows(x).filter(({r})=>ddRouteMatches(x,r,s.routeFilter||{})).map(({r,i})=>{
+  const raw=ddRecordAudienceIds(x,r),transversal=raw.includes('__transversal__');
+  let ids=transversal?all.slice():[...new Set(raw)];
+  if(!ids.length)ids=['__missing__'];
+  return {r,i,ids,transversal, title:r.purpose||r.topic||'Mensaje estratégico'};
+ });
+ const active=new Set(messages.flatMap(m=>m.ids));
+ const routes=[...catalog.filter(a=>!s.routeFilter?.audience?.length||s.routeFilter.audience.includes('__transversal__')||s.routeFilter.audience.includes(a.id)||active.has(a.id)),...[...active].filter(id=>!known.has(id)).map(id=>({id,label:id==='__missing__'?'Sin audiencia asignada':'Audiencia no disponible'}))].map((r,i)=>({...r,color:DDTX_COLORS[(known.has(r.id)?all.indexOf(r.id):all.length+i)%DDTX_COLORS.length],y:100+i*112}));
+ const byId=new Map(routes.map(r=>[r.id,r])), start=180, step=260, width=Math.max(560,start+messages.length*step+50),height=Math.max(300,100+(routes.length-1)*112+98);
+ const stations=messages.map((m,k)=>{
+  const rs=m.ids.map(id=>byId.get(id)).filter(Boolean).sort((a,b)=>a.y-b.y);
+  return {...m,k,x:start+k*step+130,y:rs[Math.floor((rs.length-1)/2)]?.y||100,rs,shared:rs.length>1};
+ });
+ return {routes,stations,start,step,width,height};
+}
+function ddTxPaths(model){
+ const out=[];
+ for(const r of model.routes){
+  let x=model.start-25;
+  for(const m of model.stations){
+   const left=m.x-115,right=m.x+115,join=m.x-48,split=m.x+48,selected=m.ids.includes(r.id);
+   if(left>x)out.push({d:'M '+x+' '+r.y+' H '+left,color:r.color});
+   if(selected&&m.shared){
+    out.push({d:'M '+left+' '+r.y+' C '+(left+36)+' '+r.y+' '+(join-25)+' '+m.y+' '+join+' '+m.y,color:r.color});
+    out.push({d:'M '+split+' '+m.y+' C '+(split+25)+' '+m.y+' '+(right-36)+' '+r.y+' '+right+' '+r.y,color:r.color});
+   }else out.push({d:'M '+left+' '+r.y+' H '+right,color:r.color,opacity:selected ? .95 : .46});
+   x=right;
+  }
+  out.push({d:'M '+x+' '+r.y+' H '+(model.width-26),color:r.color});
+ }
+ for(const m of model.stations.filter(m=>m.shared))out.push({d:'M '+(m.x-48)+' '+m.y+' H '+(m.x+48),color:'#91e4d2',shared:true});
+ return out;
+}
+function ddTxSvgPaths(model,width=2.3){
+ return ddTxPaths(model).map(p=>'<path d="'+p.d+'" fill="none" stroke="'+p.color+'" stroke-width="'+(p.shared?width+1:width)+'" opacity="'+(p.opacity??.88)+'" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+}
+function ddTxCanvas(x,s){
+ const m=ddTxModel(x,s);
+ if(!m.stations.length)return '<div class="lc-empty ddtx-empty">Sin mensajes para esta selección.</div>';
+ const labels=m.routes.map(r=>'<div class="ddtx-label" style="left:12px;top:'+(r.y-20)+'px;--tx-color:'+r.color+'" title="'+safe(r.label)+'"><i></i><span>'+safe(r.label)+'</span></div>').join('');
+ const picks=m.stations.map(n=>'<button type="button" class="ddtx-message'+(s.openId===ddId(n.r.id)?' ddtx-picked':'')+'" data-ddtx-station="'+n.i+'" data-ddtx-order="'+n.k+'" style="left:'+(n.x-104)+'px;top:'+(n.y-56)+'px;--tx-color:'+(n.shared?'#91e4d2':n.rs[0]?.color||'#42d6c5')+'" onclick="ddTxSelect('+n.i+')" title="'+safe(n.title+' · '+(ddAudienceTarget(x,n.r)?.name||'Sin audiencia asignada'))+'" aria-pressed="'+(s.openId===ddId(n.r.id))+'"><span class="ddtx-message-title">'+safe(n.title)+'</span><small>'+safe(n.transversal?'Transversal':n.shared?n.rs.length+' audiencias':ddGroupIds(n.r).length?'Grupo de audiencia':'')+'</small><i></i></button>').join('');
+ const mini='<svg viewBox="0 0 '+m.width+' '+m.height+'" preserveAspectRatio="xMidYMid meet" data-ddtx-mini aria-hidden="true">'+ddTxSvgPaths(m,5)+m.stations.map(n=>'<circle cx="'+n.x+'" cy="'+n.y+'" r="6" fill="#b2ddd3"/>').join('')+'<rect data-ddtx-mini-view fill="#42d6c51a" stroke="#42d6c5" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+ return '<div class="lc-viewport ddtx-viewport" data-ddtx-viewport tabindex="0" aria-label="Mapa de transmisión desplazable. Arrastra el fondo o usa las flechas; selecciona un mensaje para editar."><div class="lc-world ddtx-world" data-ddtx-world style="width:'+m.width+'px;height:'+m.height+'px"><svg class="lc-paths" width="'+m.width+'" height="'+m.height+'" aria-hidden="true">'+ddTxSvgPaths(m)+'</svg>'+labels+picks+'</div><div class="lc-nav"><button type="button" class="secondary" onclick="ddTxZoom(.8)" aria-label="Alejar">−</button><span data-ddtx-zoom>100%</span><button type="button" class="secondary" onclick="ddTxZoom(1.25)" aria-label="Acercar">+</button></div><div class="lc-minimap" data-ddtx-minimap title="Navegar por el mapa">'+mini+'</div></div><div class="lc-footer"><span>Arrastra el fondo para recorrer · Arrastra un mensaje para ordenar</span><span><i></i> Transmisión compartida</span></div>';
+}
+function ddTxDetail(x,s){
+ const i=ddRecords(x,'communication').findIndex(r=>ddId(r.id)===s.openId),r=ddRecords(x,'communication')[i];
+ if(!r)return '';
+ const aud=ddAudienceTarget(x,r)?.name,beh=ddBehavior(x,ddBehaviorIds(r))?.name;
+ return '<aside class="ddtx-detail"><div class="ddtx-detail-head"><strong>Mensaje estratégico</strong><button type="button" class="secondary" onclick="ddTxClose()">Cerrar</button></div><h3>'+safe(r.purpose||r.topic||'Mensaje estratégico')+'</h3><small>'+safe([r.momentLabel,r.plannedDate,aud,beh].filter(Boolean).join(' · '))+'</small><p class="ddtx-body">'+safe(r.message||'')+'</p><small>'+safe(ddBiasLabels(r).join(' · '))+'</small><div class="dd-button-row"><button type="button" class="secondary" onclick="ddTxEdit('+i+')">Editar mensaje</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',-1)" title="Mover antes">←</button><button type="button" class="secondary" onclick="ddRouteMove('+i+',1)" title="Mover después">→</button></div>'+ddActionUI(x,'communication',r,i)+'</aside>';
+}
+function ddTxToggleList(){if(!ddTxOK())return;const s=ddState(current(),'communication');s.txList=!s.txList;s.txExpanded=false;render();}
+function ddTxSelect(i){
+ const x=current(),s=ddState(x,'communication'),r=ddRecords(x,'communication')[i];if(!r||!ddTxOK())return;
+ s.openId=ddId(r.id);render();
+}
+function ddTxClose(){if(!ddTxOK())return;ddState(current(),'communication').openId=null;render();}
+function ddTxEdit(i){ddTxExit();ddEdit('communication',i);}
+function ddTxOK(){return typeof hcxPrepareNavigation!=='function'||hcxPrepareNavigation();}
+function ddTxExit(){const s=ddState(current(),'communication');s.txExpanded=false;document.querySelector('.ddtx-expanded')?.classList.remove('ddtx-expanded');}
+function ddTxExpand(){const x=current(),s=ddState(x,'communication'),el=document.querySelector('[data-ddtx-shell]');if(!el)return;s.txExpanded=!s.txExpanded;el.classList.toggle('ddtx-expanded',s.txExpanded);const button=el.querySelector('[data-ddtx-expand]');if(button){button.setAttribute('aria-pressed',String(s.txExpanded));button.textContent=s.txExpanded?'Salir de pantalla completa':'⛶ Pantalla completa';}ddTxFit();}
+function ddTxFit(){document.querySelector('[data-ddtx-viewport]')?.ddTxFit?.();}
+function ddTxZoom(f){document.querySelector('[data-ddtx-viewport]')?.ddTxZoom?.(f);}
+function ddTxMount(root,x){
+ const viewport=root.querySelector('[data-ddtx-viewport]');if(!viewport||viewport.dataset.mounted)return;
+ viewport.dataset.mounted='1';
+ const s=ddState(x,'communication'),model=ddTxModel(x,s),world=viewport.querySelector('[data-ddtx-world]'),mini=viewport.querySelector('[data-ddtx-mini]'),miniView=viewport.querySelector('[data-ddtx-mini-view]'),zoom=viewport.querySelector('[data-ddtx-zoom]');
+ function apply(){const c=s.txCamera;if(!c)return;world.style.transform='translate('+c.x+'px,'+c.y+'px) scale('+c.scale+')';zoom.textContent=Math.round(c.scale*100)+'%';if(miniView){miniView.setAttribute('x',-c.x/c.scale);miniView.setAttribute('y',-c.y/c.scale);miniView.setAttribute('width',viewport.clientWidth/c.scale);miniView.setAttribute('height',viewport.clientHeight/c.scale);}}
+ function fit(){const scale=Math.max(.01,Math.min(1,(viewport.clientWidth-32)/model.width,(viewport.clientHeight-58)/model.height));s.txCamera={scale,x:(viewport.clientWidth-model.width*scale)/2,y:12};apply();}
+ function at(f,x,y){const c=s.txCamera,scale=Math.max(.01,Math.min(3,c.scale*f)),ratio=scale/c.scale;c.x=x-(x-c.x)*ratio;c.y=y-(y-c.y)*ratio;c.scale=scale;apply();}
+ viewport.ddTxFit=fit;viewport.ddTxZoom=f=>at(f,viewport.clientWidth/2,viewport.clientHeight/2);
+ if(!s.txCamera){const scale=Math.max(.15,Math.min(1,(viewport.clientWidth-24)/Math.min(model.width,1000),(viewport.clientHeight-58)/Math.min(model.height,520)));s.txCamera={scale,x:12,y:12};}apply();
+ let drag=null,station=null,blockClick=false;
+ viewport.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;blockClick=false;
+  const node=e.target.closest('[data-ddtx-station]');
+  if(node){station={el:node,id:e.pointerId,x:e.clientX,y:e.clientY,i:Number(node.dataset.ddtxStation),moved:false};node.setPointerCapture?.(e.pointerId);return;}
+  if(e.target.closest('button,[data-ddtx-minimap]'))return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:s.txCamera.x,cy:s.txCamera.y};viewport.setPointerCapture(e.pointerId);viewport.classList.add('lc-dragging');
+ });
+ viewport.addEventListener('pointermove',e=>{
+  if(station?.id===e.pointerId){const d=station,dx=e.clientX-d.x,dy=e.clientY-d.y;if(!d.moved&&Math.hypot(dx,dy)<8)return;d.moved=true;d.el.classList.add('ddtx-moving');d.el.style.transform='translate('+dx/s.txCamera.scale+'px,'+dy/s.txCamera.scale+'px)';return;}
+  if(drag?.id===e.pointerId){s.txCamera.x=drag.cx+e.clientX-drag.x;s.txCamera.y=drag.cy+e.clientY-drag.y;apply();}
+ });
+ function stop(e,cancel=false){
+  if(drag?.id===e.pointerId){drag=null;viewport.classList.remove('lc-dragging');}
+  if(station?.id!==e.pointerId)return;
+  const d=station;station=null;d.el.classList.remove('ddtx-moving');d.el.style.transform='';
+  if(d.moved){blockClick=true;if(cancel)return;const vr=viewport.getBoundingClientRect();if(e.clientX<vr.left||e.clientX>vr.right||e.clientY<vr.top||e.clientY>vr.bottom)return;const wr=world.getBoundingClientRect(),wx=(e.clientX-wr.left)/s.txCamera.scale,target=model.stations[Math.max(0,Math.min(model.stations.length-1,Math.floor((wx-model.start)/model.step)))];if(target&&target.i!==d.i)ddRouteMove(d.i,0,target.i);}
+ }
+ viewport.addEventListener('pointerup',e=>stop(e));['pointercancel','lostpointercapture'].forEach(t=>viewport.addEventListener(t,e=>stop(e,true)));
+ viewport.addEventListener('click',e=>{if(blockClick&&e.target.closest('[data-ddtx-station]')){blockClick=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+ viewport.addEventListener('wheel',e=>{if(e.target.closest('[data-ddtx-minimap]'))return;if(e.ctrlKey||e.metaKey){e.preventDefault();const r=viewport.getBoundingClientRect();at(Math.exp(-e.deltaY*.004),e.clientX-r.left,e.clientY-r.top);}else if(e.shiftKey||Math.abs(e.deltaX)>0){e.preventDefault();s.txCamera.x-=e.deltaX||e.deltaY;s.txCamera.y-=e.deltaX?e.deltaY:0;apply();}},{passive:false});
+ viewport.addEventListener('keydown',e=>{if(e.key==='Escape'&&s.txExpanded){ddTxExpand();return;}if(e.target!==viewport)return;const v={ArrowLeft:[70,0],ArrowRight:[-70,0],ArrowUp:[0,70],ArrowDown:[0,-70]}[e.key];if(v){e.preventDefault();s.txCamera.x+=v[0];s.txCamera.y+=v[1];apply();}});
+ mini?.addEventListener('click',e=>{const r=mini.getBoundingClientRect(),k=Math.min(r.width/model.width,r.height/model.height),mx=(e.clientX-r.left-(r.width-model.width*k)/2)/k,my=(e.clientY-r.top-(r.height-model.height*k)/2)/k;s.txCamera.x=viewport.clientWidth/2-mx*s.txCamera.scale;s.txCamera.y=viewport.clientHeight/2-my*s.txCamera.scale;apply();});
 }
