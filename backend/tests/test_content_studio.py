@@ -57,3 +57,22 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(r["questions"][0]["correctIndex"],1)
         with self.assertRaises(ValueError):
             studio_parse('{"title":"a","summary":"b","questions":[]}', "quiz")
+
+
+    def test_question_from_resource_only(self):
+        source="En cada ingreso registra la asistencia; verifica el registro antes de cerrar. Contacto privado: prueba@example.com"
+        c=studio_context(self.state,0,"ac","Práctica","question","",source)
+        self.assertEqual(list(c),["contenido_del_recurso"])
+        self.assertIn("registra la asistencia",c["contenido_del_recurso"])
+        self.assertNotIn("prueba@example.com",str(c))
+        self.assertNotIn("Persona privada",str(c))
+        with self.assertRaises(ValueError):
+            studio_context(self.state,0,"otra","Práctica","question","",source)
+        with self.assertRaises(ValueError):
+            studio_context(self.state,0,"ac","Práctica","question","","Hola")
+        self.assertIn("exclusivamente",studio_prompt("question"))
+        valid={"title":"Comprobación","summary":"Repaso","questions":[{"question":"¿Qué registras?","options":["Asistencia","Color"],"correctIndex":0,"feedback":"Registra asistencia."}]}
+        self.assertEqual(len(studio_parse(json.dumps(valid),"question")["questions"]),1)
+        for questions in ([],valid["questions"]*2):
+            with self.assertRaises(ValueError):
+                studio_parse(json.dumps({**valid,"questions":questions}),"question")
