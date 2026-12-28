@@ -120,6 +120,7 @@ jobs:
           node tests/practicas_publicas_v1.cjs
           node --check src/modules/implementacion/rutas-aprendizaje.js
           node --check src/modules/implementacion/ruta-publica.js
+          node tests/tutor_personal_v1.cjs
           node tests/rutas_aprendizaje_v1.cjs
           node tests/rutas_temas_v1.cjs
           node --check src/modules/implementacion/video-aprendizaje.js
@@ -235,5 +236,6 @@ jobs:
 
       - name: Verificar version publicada en el dominio
         run: python .github/scripts/pages_release.py verify
+
 
 
