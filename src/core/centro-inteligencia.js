@@ -171,5 +171,6 @@ function renderIntelligenceHome(){
  factor('Ambivalentes',e.ambivalent,'ambivalent')+'</div>':
  '<p class="ci-evidence-empty">Todavía no hay factores clasificados como barreras, facilitadores o ambivalentes.</p>')+
  '<p class="ci-caveat">Los conteos no indican magnitud del efecto ni demuestran causalidad.</p></section></div>'+
- ciRunningTodayPanel()+(typeof atPanel==='function'?atPanel('all'):'')+(typeof medPortfolioPeriodPanel==='function'?medPortfolioPeriodPanel():'')+'</div>';
+ (typeof biaHomePanel==='function'?biaHomePanel(current()):'')+ciRunningTodayPanel()+(typeof atPanel==='function'?atPanel('all'):'')+(typeof medPortfolioPeriodPanel==='function'?medPortfolioPeriodPanel():'')+'</div>';
 }
+
