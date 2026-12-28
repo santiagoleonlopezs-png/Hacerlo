@@ -156,11 +156,22 @@ function graphEdgeGeometry(p,q){
  const dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,r=Math.min(16,len/2);
  return {x1:p.x+dx/len*r,y1:p.y+dy/len*r,x2:q.x-dx/len*r,y2:q.y-dy/len*r};
 }
+// Keep labels readable without changing the canvas architecture or node positions.
+function graphLabelLines(name,max=25){
+ const words=String(name||'').trim().split(/\s+/),lines=[];let line='';
+ for(const word of words){if(!word)continue;if(line&&line.length+word.length+1>max){lines.push(line);line=word;}else line+=(line?' ':'')+word;}
+ if(line)lines.push(line);
+ return lines.slice(0,2).map((l,i)=>l.length>max?l.slice(0,max-1)+'…':i===1&&lines.length>2?l.slice(0,max-1)+'…':l);
+}
+function graphLabelText(n,x){
+ const name=String(n.name||''),lines=graphLabelLines(name);
+ return '<title>'+safe(name)+'</title>'+lines.map((line,i)=>'<tspan x="'+x+'" dy="'+(i?13:0)+'">'+safe(line)+'</tspan>').join('');
+}
 function graphUpdateCanvasPositions(svg,positions){
  for(const el of svg.querySelectorAll('[data-graph-node],[data-graph-label]')){
   const p=positions[Number(el.dataset.graphNode??el.dataset.graphLabel)];if(!p)continue;
   if(el.hasAttribute('data-graph-node')){el.setAttribute('cx',p.x);el.setAttribute('cy',p.y);}
-  else{el.setAttribute('x',p.x);el.setAttribute('y',p.y+27);}
+  else{el.setAttribute('x',p.x);el.setAttribute('y',p.y+27);el.querySelectorAll('tspan').forEach(t=>t.setAttribute('x',p.x));}
  }
  for(const el of svg.querySelectorAll('[data-graph-from][data-graph-to]')){
   const p=positions[Number(el.dataset.graphFrom)],q=positions[Number(el.dataset.graphTo)];if(!p||!q)continue;
@@ -312,7 +323,7 @@ function renderAdoptionGraphPage(a,head,x){
  <svg viewBox="0 0 600 420" role="img" aria-label="Grafo de nodos y conexiones"><defs>
   <marker id="edgeArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker>
   <marker id="edgeArrowStart" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth"><path d="M 10 0 L 0 5 L 10 10 z" fill="context-stroke"/></marker>
- </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphCanvasNodeClick(${i})" onkeydown="graphCanvasNodeKey(event,${i})" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text data-graph-label="${i}" x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" onclick="graphCanvasNodeClick(${i})">${safe(String(n.name||'').slice(0,25))}</text>`).join('')}</svg>
+ </defs>${draw.map(d=>line(d.e,d.rev)).join('')}${ns.map((n,i)=>`<circle data-graph-node="${i}" onclick="graphCanvasNodeClick(${i})" onkeydown="graphCanvasNodeKey(event,${i})" tabindex="0" role="button" aria-label="Editar nodo ${safe(n.name)}" cx="${coords[i].x}" cy="${coords[i].y}" r="13" fill="${['#17b3d2','#8855ce','#e9a52e','#20b789','#d76e9c','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#4bc4e5','#e4b864','#e4b864'][['Equipo','Persona','Barrera','Facilitador','Intervención','Tecnología','Plataforma','Base de datos','Repositorio','Documento','Herramienta','Conocimiento','Proceso','Indicador'].indexOf(n.type)]||'#58b6bb'}"/><text data-graph-label="${i}" x="${coords[i].x}" y="${coords[i].y+27}" fill="white" font-size="11" text-anchor="middle" onclick="graphCanvasNodeClick(${i})">${graphLabelText(n,coords[i].x)}</text>`).join('')}</svg>
  <div class="graph-legend"><span><i style="background:#17b3d2"></i>Equipos</span><span><i style="background:#8855ce"></i>Personas</span><span><i style="background:#e9a52e"></i>Barreras</span><span><i style="background:#20b789"></i>Facilitadores</span><span>⚠ Alerta en relación</span></div>
  <label style="display:flex;align-items:center;gap:9px;font-size:13px"><input type="checkbox" style="width:auto" ${x.graphShowAlerts===false?'':'checked'} onchange="graphToggleAlerts(this)"> Mostrar alertas y facilitadores en las conexiones</label><p class="muted">${ns.length} nodos · ${edges.length} aristas en ${filter==='Todas'?'la vista global':'la capa '+safe(filter)}</p>
  <p class="muted" style="font-size:11px;line-height:1.25;margin-top:4px;opacity:.72">→ dirigida · ↔ recíproca · ━ observada/registrada/estimada · ┄ declarada/hipotética</p>
@@ -497,4 +508,5 @@ function graphWorkspaceMount(root,x){
  const end=()=>{pan=null;};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);svg.addEventListener('lostpointercapture',end);
  shell.addEventListener('keydown',event=>{if(event.key==='Escape'&&graphWorkspaceUI.panel){event.preventDefault();graphWorkspaceOpen('');}});
 }
+
 

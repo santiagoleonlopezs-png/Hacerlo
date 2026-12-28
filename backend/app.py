@@ -55,7 +55,7 @@ def health():
         'ai': 'openrouter-configured' if os.getenv('OPENROUTER_API_KEY') else 'not-configured',
         'abm': 'experimental-v1.2',
         'adaptive_lab': 'practice-v3-conversation',
-        'board_ai': 'review-v1',
+        'board_ai': 'network-v2',
         'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
         'learning_design': 'instructional-v3',
@@ -149,8 +149,9 @@ def ai_interpret(
             validate_board(payload.board)
             if len(json.dumps(payload.board, ensure_ascii=False)) + len(encoded) > 70000:
                 raise HTTPException(413, 'El contexto del tablero supera el límite compatible.')
-        except ValueError:
-            raise HTTPException(422, 'La solicitud del tablero no es válida.')
+        except ValueError as exc:
+            detail = str(exc) if str(exc).startswith('Actualiza HACERLO') else 'La solicitud del tablero no es válida.'
+            raise HTTPException(422, detail)
         try:
             return request_board(context, payload.board, {
                 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json',
@@ -875,4 +876,5 @@ class PublicPracticeRequest(BaseModel):
 @app.post('/api/ai/public-practice')
 def ai_public_practice(payload: PublicPracticeRequest, x_supabase_apikey: Optional[str] = Header(None)):
     return run_public_practice(payload.ticket, x_supabase_apikey, post_json)
+
 
