@@ -99,7 +99,7 @@ function biaMotorPanel(x){
  '<div class="triple"><div><strong>'+m.rows.length+'</strong><p class="muted">Comportamientos conectables</p></div><div><strong>'+decisions.length+'</strong><p class="muted">Decisiones y señales</p></div><div><strong>'+ev.length+'/'+ex.length+'</strong><p class="muted">Experimentos contrastados</p></div></div>'+
  '<p role="status" class="muted">'+safe(biaMessage)+'</p></section>'+
  biaFold('memory','Memoria comportamental','Vínculos y cobertura de los registros',memory)+biaFold('decisions','Decisión','Señales y recomendaciones en una lectura',decision)+
- biaFold('experiments','Experimentación','Hipótesis, indicadores y periodos comparables',experimentation)+biaFold('adaptation','Adaptación','Contrastes observados y aprendizaje acumulado',adaptation);
+ biaFold('experiments','Experimentación','Hipótesis, indicadores y periodos comparables',experimentation)+biaFold('adaptation','Adaptación','Contrastes observados y aprendizaje acumulado',adaptation)+(typeof biaAdvancedPanel==='function'?biaAdvancedPanel(x):'');
 }
 function biaDecisionCard(s){
  return '<article class="hcx-ai-choice"><small class="muted">'+safe(s.source)+'</small><h4>'+safe(s.title)+'</h4><p>'+safe(s.detail)+'</p>'+

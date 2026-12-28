@@ -165,6 +165,7 @@ const BIA=(()=>{
    push({key:'adapt:'+JSON.stringify([o.actionId,o.audienceId,o.indicatorId,o.behaviorId,o.direction]),source:'Medición · Evidencia acumulada',
     rank:v.negative?1:2,title:name(a)+': '+v.recommendation,detail:v.count+' contraste(s) no solapado(s) · '+o.indicator+' · '+o.scenario+'. No demuestra causalidad.',target:'Inteligencia integrada'});
   }
+  if(typeof BIA_ML!=='undefined')for(const v of BIA_ML.optimizationSignals(x))push(v);
   return out.sort((a,b)=>a.rank-b.rank||a.title.localeCompare(b.title,'es'));
  }
  return Object.freeze({arr,id,num,date,today,name,find,catalog,assignIds,behaviorRefs,audienceRefs,memory,create,observe,scopedReadings,evidence,adaptations,decisions});
