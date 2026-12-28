@@ -54,7 +54,7 @@ def health():
         'networkx': 'ready-v1.1',
         'ai': 'openrouter-configured' if os.getenv('OPENROUTER_API_KEY') else 'not-configured',
         'abm': 'experimental-v1.2',
-        'adaptive_lab': 'practice-v3-conversation',
+        'adaptive_lab': 'practice-v4-roles',
         'board_ai': 'network-v2-compat',
         'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
@@ -502,7 +502,7 @@ def ai_activation_message(
 
 # Laboratorio adaptativo: generación, conversación y evaluación formativa.
 from adaptive_lab import (context_for, decode as lab_decode, scenario as lab_scenario, transcript as lab_transcript,
-                          evaluation as lab_evaluation, refine_scenario as lab_refine, LAB_PROMPTS)
+                          evaluation as lab_evaluation, refine_scenario as lab_refine, LAB_PROMPTS, practice_config, generated_scenario, validate_history, character_reply)
 
 class AdaptiveLabRequest(BaseModel):
     initiative_id: UUID
@@ -552,7 +552,7 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
         context = context_for(state, payload.behavior_id, payload.audience_id, payload.audience_ids, payload.training, payload.topic, payload.behavior_ids)
         if not context['comportamiento'] or not context['audiencia']:
             raise ValueError('Completa el comportamiento y la audiencia.')
-        data = {'contexto': context, 'dificultad': payload.difficulty}
+        data = {'contexto': context, 'dificultad': payload.difficulty, 'configuracion': practice_config(payload.scenario)}
         if payload.operation == 'refine':
             sc = lab_scenario(payload.scenario)
             # No se necesita historial ni datos de personas para mejorar el inicio.
@@ -560,9 +560,8 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
                     'tema_entrenamiento': context['tema_entrenamiento'], 'dificultad': payload.difficulty}
         elif payload.operation != 'generate':
             sc = lab_scenario(payload.scenario)
-            history = lab_transcript(payload.history)
-            if len(history) < 2 or (len(history) % 2 != 0 and payload.operation == 'turn'):
-                raise ValueError('Registra al menos una respuesta de práctica.')
+            history = lab_transcript(payload.history, sc['starter'])
+            validate_history(history, payload.operation)
             # Rehearsal/evaluation need no additional personal/diagnostic narratives.
             data = {'escenario': sc, 'historial': history, 'dificultad': payload.difficulty}
         raw = json.dumps(data, ensure_ascii=False)
@@ -587,15 +586,12 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
     def parse_lab(content):
         obj = lab_decode(content)
         if payload.operation == 'generate':
-            return {'scenario': lab_scenario(obj)}
+            return {'scenario': generated_scenario(obj, payload.scenario)}
         if payload.operation == 'refine':
             return {'scenario': lab_refine(sc, obj)}
         if payload.operation == 'evaluate':
-            return {'evaluation': lab_evaluation(obj, sc['criteria'], history)}
-        reply = obj.get('reply')
-        if not isinstance(reply, str) or not reply.strip():
-            raise ValueError('Respuesta vacía')
-        return {'reply': reply.strip()[:1200]}
+            return {'evaluation': lab_evaluation(obj, sc['criteria'], history, sc['weights'])}
+        return {'reply': character_reply(obj, sc)}
 
     try:
         return request_structured(
@@ -924,3 +920,4 @@ class PublicPracticeRequest(BaseModel):
 @app.post('/api/ai/public-practice')
 def ai_public_practice(payload: PublicPracticeRequest, x_supabase_apikey: Optional[str] = Header(None)):
     return run_public_practice(payload.ticket, x_supabase_apikey, post_json)
+

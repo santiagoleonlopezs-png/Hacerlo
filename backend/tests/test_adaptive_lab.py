@@ -60,3 +60,44 @@ class AdaptiveLabTests(unittest.TestCase):
         self.assertIn("No inventes pasos oficiales",LAB_PROMPTS["turn"])
         self.assertIn("No des calificaciones",LAB_PROMPTS["turn"])
         self.assertIn("Conserva el objetivo",LAB_PROMPTS["refine"])
+
+
+
+class ExplicitRolesTests(unittest.TestCase):
+    def setUp(self):
+        self.base = {"title":"Reclamo","role":"Cliente","participantRole":"Asesor","rolesExplicit":True,
+                     "situation":"Pedido atrasado","opening":"Mi pedido no llegó","criteria":["Escucha","Acuerdo"],"weights":[70,30]}
+
+    def test_configuration_survives_generation_and_refinement(self):
+        from adaptive_lab import generated_scenario
+        config = {"role":"Cliente","participantRole":"Asesor","starter":"participant","emotion":"Frustrado","intensity":8,"adaptiveEmotion":False,"brief":"Pedido no entregado"}
+        sc = generated_scenario({**self.base,"role":"Otro","participantRole":"Otra","intention":"Resolver","boundaries":"No resolver por la empresa"},config)
+        for k,v in config.items(): self.assertEqual(sc[k],v)
+        self.assertEqual(refine_scenario(sc,{"role":"Asesor","opening":"Hola"})["role"],"Cliente")
+        self.assertEqual(sc["intention"],"Resolver")
+        with self.assertRaises(ValueError): scenario({**self.base,"participantRole":"cliente"})
+        with self.assertRaises(ValueError): scenario({**self.base,"weights":[70,40]})
+        self.assertEqual(scenario({**self.base,"starter":"participant","opening":""})["opening"],"")
+
+    def test_either_role_can_start_but_turns_cannot_swap(self):
+        from adaptive_lab import validate_history, character_reply
+        sc=scenario({**self.base,"starter":"participant"})
+        h=transcript([{"role":"participant","text":"Hola, ¿cómo puedo ayudar?"}],"participant")
+        validate_history(h,"turn")
+        validate_history(h,"evaluate")
+        with self.assertRaises(ValueError): transcript(h,"character")
+        h.append({"role":"character","text":"Mi pedido no llegó"})
+        with self.assertRaises(ValueError): validate_history(h,"turn")
+        self.assertEqual(character_reply({"reply":"Mi pedido no llegó","speaker":"character"},sc),"Mi pedido no llegó")
+        with self.assertRaises(ValueError): character_reply({"reply":"Dime tu pedido","speaker":"participant"},sc)
+        with self.assertRaises(ValueError): character_reply({"reply":"Asesor: con gusto te ayudo"},sc)
+        with self.assertRaises(ValueError): character_reply({"reply":"Mi pedido no llegó.\nAsesor: voy a resolverlo."},sc)
+
+    def test_weighted_score_excludes_missing_evidence(self):
+        h=transcript([{"role":"participant","text":"Entiendo su preocupación, lo revisaré."}],"participant")
+        data={"assessments":[{"score":4,"evidence":"Entiendo su preocupación","feedback":"Bien"},{"score":0,"evidence":"lo revisaré","feedback":"Practica el cierre"}]}
+        result=evaluation(data,self.base["criteria"],h,[70,30])
+        self.assertEqual(result["score"],70)
+        self.assertEqual(result["assessments"][0]["weight"],70)
+        data["assessments"][1]["evidence"]="No dicho"
+        self.assertEqual(evaluation(data,self.base["criteria"],h,[70,30])["score"],100)
