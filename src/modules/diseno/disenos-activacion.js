@@ -433,12 +433,14 @@ function ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid){
  (valid?'<details class="dd-action-fold" '+(!linked.length?'open':'')+'><summary>＋ Crear actividad de aprendizaje</summary>'+ddLearningActionForm(x,r,index,topicFilter,defaults)+'</details>':'<p class="notice">Actualiza el diseño antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
 }
 function ddActionUI(x,kind,r,index,topicFilter=null,defaults={}){
- const c=DD_CONFIG[kind],linked=ddLinkedActions(x,kind,r.id).filter(({action})=>topicFilter===null||action.learningDesign?.topic===topicFilter),valid=ddScopeValid(x,r);
- if(kind==='learning')return ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid);
+ const valid=ddScopeValid(x,r);
+ if(kind==='learning'){
+  const linked=ddLinkedActions(x,kind,r.id).filter(({action})=>topicFilter===null||action.learningDesign?.topic===topicFilter);
+  return ddLearningActionsUI(x,r,index,topicFilter,defaults,linked,valid);
+ }
+ if(!valid)return '<p class="notice">Actualiza el diseño o crea uno nuevo antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>';
  const seed={name:ddNextCommunicationName(x),start:r.plannedDate||'',designOrigin:{kind:'communication',id:ddId(r.id)},communicationDesign:{channel:'Correo',topic:r.topic,message:r.message,purpose:r.purpose,biases:ddBiasIds(r)}};
- return '<div class="dd-actions"><div class="dd-heading"><h3>Acciones de comunicación</h3><span>'+linked.length+' '+(linked.length===1?'acción':'acciones')+'</span></div><p class="dd-note">Cada acción se incorpora al plan y al Centro de Activación.</p>'+
- (linked.length?'<ul class="dd-action-list">'+linked.map(({action:a,index:i})=>'<li><div><strong>'+safe(a.name)+'</strong><small>'+safe(a.dimension||'Sin dimensión')+' · '+safe(a.status||'Pendiente')+(a.start?' · '+safe(a.start):'')+'</small></div><div class="dd-button-row"><button type="button" class="secondary" onclick="ddOpenCommunicationRow('+i+')">Ver detalle</button></div></li>').join('')+'</ul>':'<p class="dd-note">Aún no hay acciones vinculadas.</p>')+
- (valid?'<details class="dd-action-fold"><summary>＋ Diseñar acción</summary>'+ddCommForm(x,{planMode:'new',messageId:ddId(r.id)},seed)+'</details>':'<p class="notice">Actualiza el diseño o crea uno nuevo antes de agregar acciones: la audiencia o el comportamiento no están disponibles.</p>')+'</div>';
+ return '<details class="dd-action-fold"><summary>＋ Diseñar acción</summary>'+ddCommForm(x,{planMode:'new',messageId:ddId(r.id)},seed)+'</details>';
 }
 function ddDesignPage(x,kind){
  if(kind==='learning')return ddLearningPage(x);

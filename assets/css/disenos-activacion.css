@@ -241,10 +241,11 @@
 .ddtx-world .ddtx-moving{z-index:6!important;cursor:grabbing!important;opacity:.86;outline:1px solid var(--tx-color)}
 .ddtx-detail{border:1px solid var(--hp-line,#294853);border-radius:10px;background:var(--hp-surface,#102d39);padding:12px;max-height:var(--tx-height);overflow:auto;min-width:0;box-sizing:border-box;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .ddtx-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.ddtx-detail-head strong{font-size:12px;color:var(--hp-accent,#42d6c5)}.ddtx-detail-head button,.ddtx-detail .dd-button-row button{font-size:11px!important;padding:6px 9px!important}.ddtx-detail>h3{font-size:15px;font-weight:600;line-height:1.35;margin:0 0 6px;overflow-wrap:anywhere}.ddtx-detail small{font-size:11px;color:var(--hp-muted,#a9c0cb);overflow-wrap:anywhere}.ddtx-body{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:12px 0}
-.ddtx-detail>.dd-button-row{margin:12px 0}.ddtx-detail .dd-fields{display:grid;grid-template-columns:1fr}.ddtx-detail .dd-action-list li,.ddtx-detail .dd-heading{flex-wrap:wrap}
-.ddtx-detail .dd-heading h3{font-size:14px}.ddtx-detail .dd-heading span{font-size:12px}
+.ddtx-detail>.dd-button-row{margin:12px 0}.ddtx-detail .dd-fields{display:grid;grid-template-columns:1fr}
+.ddtx-detail>.dd-action-fold{border-top:1px solid var(--hp-line,#294853);padding-top:10px}
+.ddtx-detail>.dd-action-fold>summary{font-size:12px;color:var(--hp-accent,#42d6c5)}
 .ddtx-detail :is(input,textarea,select,button){min-width:0;max-width:100%}
-.ddtx-detail :is(.dd-actions,.dd-comm-form,.dd-action-fold,.dd-fields,.dd-bias-picker){min-width:0}
+.ddtx-detail :is(.dd-comm-form,.dd-action-fold,.dd-fields,.dd-bias-picker){min-width:0}
 .ddtx-detail:focus-visible{outline:1px solid var(--hp-accent,#42d6c5);outline-offset:-1px}
 .ddtx-list{margin-top:13px;border-top:1px solid var(--hp-line,#294853);padding-top:12px}.ddtx-list>summary{font-size:12px;color:var(--hp-muted,#a9c0cb);cursor:pointer}.ddtx-list .dd-stop{margin-top:10px}
 .ddtx-expanded{--tx-height:max(330px,calc(100dvh - 264px));position:fixed;inset:12px;z-index:1100;padding:18px;margin:0;border:1px solid var(--hp-line,#294853);border-radius:12px;background:var(--hp-canvas,#071c26);overflow:auto;box-shadow:0 0 0 100vmax #0009}
