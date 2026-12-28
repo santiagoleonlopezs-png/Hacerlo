@@ -47,6 +47,7 @@ jobs:
       - name: Motor de inteligencia comportamental adaptativa
         run: |
           node tests/motor_adaptativo_v1.cjs
+          node tests/aprendizaje_adaptativo_v1.cjs
           node tests/centro_senales_v1.cjs
       - name: Prueba de render ABM V2
         run: node tests/abm_v2_frontend.cjs
