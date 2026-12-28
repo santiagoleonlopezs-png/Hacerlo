@@ -44,6 +44,10 @@ jobs:
           node --check src/modules/encuestas/encuestas.js
       - name: Suite científica y API con autenticación simulada
         run: PYTHONPATH=backend python -m unittest discover -s backend/tests -v
+      - name: Recursos del Centro de Activación
+        run: |
+          node tests/recursos_estabilidad_p1.cjs
+          node tests/recursos_enlace_p2.cjs
       - name: Motor de inteligencia comportamental adaptativa
         run: |
           node tests/motor_adaptativo_v1.cjs
