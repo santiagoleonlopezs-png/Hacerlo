@@ -48,6 +48,11 @@ jobs:
         run: |
           node tests/recursos_estabilidad_p1.cjs
           node tests/recursos_enlace_p2.cjs
+      - name: Motor de inteligencia comportamental adaptativa
+        run: |
+          node tests/motor_adaptativo_v1.cjs
+          node tests/aprendizaje_adaptativo_v1.cjs
+          node tests/centro_senales_v1.cjs
       - name: Prueba de render ABM V2
         run: node tests/abm_v2_frontend.cjs
       - name: Editar acciones de Implementación sin duplicarlas
@@ -92,3 +97,4 @@ jobs:
           assert "a.innerHTML=renderABMExperiencePage(x);return" in app
           assert 'src/modules/analisis/simulacion.js' not in html, 'Archivo antiguo incompleto: no debe cargarse'
           PY
+
