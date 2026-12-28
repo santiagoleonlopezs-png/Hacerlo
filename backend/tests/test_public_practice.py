@@ -56,3 +56,21 @@ class ParticipantStartsTests(unittest.TestCase):
             self.assertEqual(sc['intensity'],8)
             return {'choices':[{'message':{'content':'{"speaker":"character","reply":"Mi pedido no ha llegado."}'}}]}
         self.assertEqual(run_public_practice(TICKET,'publishable',mock),{'reply':'Mi pedido no ha llegado.'})
+
+
+class EvaluationRetryTests(unittest.TestCase):
+    @patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-only'})
+    def test_retries_invalid_evaluation_without_consuming_ticket_again(self):
+        calls=[]
+        def mock(url,payload,*args,**kwargs):
+            calls.append((url,payload))
+            if 'hla_consume_ticket' in url:
+                return {**CONTEXT,'operation':'evaluate','scenario':{**CONTEXT['scenario'],'weights':[60,40]}}
+            self.assertEqual(payload['model'],'openrouter/free')
+            self.assertIn('evaluador formativo',payload['messages'][0]['content'])
+            if len(calls)==2:return {'choices':[{'message':{'content':'{"reply":"Sigo en personaje"}'}}]}
+            return {'choices':[{'message':{'content':json.dumps({'assessments':[{'score':4,'evidence':'Busca el usuario','feedback':'Bien'},{'score':None,'evidence':'','feedback':'Sin evidencia'}],'next_step':'Practica'})}}]}
+        result=run_public_practice(TICKET,'publishable',mock)['evaluation']
+        self.assertEqual(len(calls),3)
+        self.assertEqual(result['assessments'][0]['weight'],60)
+        self.assertEqual(result['score'],100)
