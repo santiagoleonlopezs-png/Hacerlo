@@ -42,7 +42,7 @@ async function practiceSignIn(e){
 }
 function practiceLanding(){
  const d=practiceDefinition,who=d.loginRequired?'<p class="hla-account-label"><strong>Cuenta verificada:</strong> '+safe(d.participant)+'</p>':'<label>'+(d.identityMode==='name'?'Tu nombre completo':'Tu código de participante')+'<input name="participant" maxlength="120" required autocomplete="off"></label>';
- practiceRoot.innerHTML='<section class="panel hla-public-start"><p class="muted">Práctica '+(d.mode==='voice'?'por llamada':'por chat')+'</p><h1>'+safe(d.title)+'</h1><p>'+safe(d.situation)+'</p><form id="practice-start"><p class="muted">Personaje: '+safe(d.role)+'</p>'+who+'<label class="hla-public-consent"><input name="consent" type="checkbox" required><span>Entiendo que el personaje es ficticio. Mis respuestas textuales se enviarán a la IA para responder y generar retroalimentación. HACERLO guardará mis respuestas, identificación y resultados para el responsable de esta práctica. No se guardan grabaciones de audio. No compartiré información confidencial ni datos personales de terceros.</span></label><button class="primary" type="submit">'+(d.mode==='voice'?'Iniciar llamada':'Iniciar práctica')+'</button><p id="practice-status" class="hla-status" role="status"></p></form></section>';
+ practiceRoot.innerHTML='<section class="panel hla-public-start"><p class="muted">Práctica '+(d.mode==='voice'?'por llamada':'por chat')+'</p><h1>'+safe(d.title)+'</h1><p>'+safe(d.situation)+'</p><form id="practice-start"><p class="muted">Personaje IA: '+safe(d.role)+'</p><p class="muted">Tu rol: '+safe(d.participantRole||'Participante')+' · '+(d.starter==='participant'?'Tú inicias':'El personaje inicia')+'</p>'+who+'<label class="hla-public-consent"><input name="consent" type="checkbox" required><span>Entiendo que el personaje es ficticio. Mis respuestas textuales se enviarán a la IA para responder y generar retroalimentación. HACERLO guardará mis respuestas, identificación y resultados para el responsable de esta práctica. No se guardan grabaciones de audio. No compartiré información confidencial ni datos personales de terceros.</span></label><button class="primary" type="submit">'+(d.mode==='voice'?'Iniciar llamada':'Iniciar práctica')+'</button><p id="practice-status" class="hla-status" role="status"></p></form></section>';
  document.getElementById('practice-start').addEventListener('submit',practiceBegin);
 }
 async function practiceBegin(e){
@@ -53,8 +53,8 @@ async function practiceBegin(e){
  try{
   const r=await practiceRequest({action:'start',token:practiceToken,participant:String(fields.get('participant')||''),consent:fields.get('consent')==='on'},practiceDefinition.loginRequired===true);
   practiceSession=r.session;const s=labAdaptiveGet(practiceContext);
-  Object.assign(s,{mode:'practice',publicPractice:true,voice:r.mode==='voice',responseMode:r.mode,scenario:r.scenario,history:[{role:'character',text:r.scenario.opening}],notice:''});render();
-  if(s.voice)labAdaptiveReadLast();
+  Object.assign(s,{mode:'practice',publicPractice:true,voice:r.mode==='voice',responseMode:r.mode,scenario:r.scenario,history:labAdaptiveInitialHistory(r.scenario),notice:''});render();
+  if(s.voice&&s.history.length)labAdaptiveReadLast();
  }catch(err){practiceStatus(err.message);btn.disabled=false;}finally{practiceBusy=false;}
 }
 labAdaptiveRequest=async(_x,s,operation)=>{
@@ -79,3 +79,4 @@ window.addEventListener('pagehide',()=>labAdaptiveStopAudio());
  try{if(!/^[a-f0-9]{64}$/.test(practiceToken))throw Error('El enlace de práctica no es válido.');practiceDefinition=await practiceRequest({action:'info',token:practiceToken});if(practiceDefinition.loginRequired)practiceLogin();else practiceLanding();}
  catch(e){practiceRoot.innerHTML='<section class="panel hla-public-start"><h1>Práctica no disponible</h1><p>'+safe(e.message)+'</p></section>';}
 })();
+

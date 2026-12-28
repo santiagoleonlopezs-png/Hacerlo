@@ -40,3 +40,19 @@ class PublicPracticeTests(unittest.TestCase):
         self.assertEqual(result['assessed'],1)
         self.assertIsNone(result['assessments'][1]['score'])
 if __name__=='__main__':unittest.main()
+
+
+
+class ParticipantStartsTests(unittest.TestCase):
+    @patch.dict(os.environ,{'OPENROUTER_API_KEY':'test-only'})
+    def test_participant_opens_without_fake_character_turn(self):
+        def mock(url, payload, headers, timeout):
+            if 'hla_consume_ticket' in url:
+                return {**CONTEXT,'scenario':{**CONTEXT['scenario'],'starter':'participant','role':'Cliente','participantRole':'Asesor','rolesExplicit':True,'emotion':'Frustrado','intensity':8},
+                        'history':[{'role':'participant','text':'¿En qué puedo ayudarle?'}]}
+            sc=json.loads(payload['messages'][1]['content'])['escenario']
+            self.assertEqual(sc['role'],'Cliente')
+            self.assertEqual(sc['participantRole'],'Asesor')
+            self.assertEqual(sc['intensity'],8)
+            return {'choices':[{'message':{'content':'{"speaker":"character","reply":"Mi pedido no ha llegado."}'}}]}
+        self.assertEqual(run_public_practice(TICKET,'publishable',mock),{'reply':'Mi pedido no ha llegado.'})

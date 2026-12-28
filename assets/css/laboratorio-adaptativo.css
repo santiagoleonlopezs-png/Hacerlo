@@ -37,3 +37,18 @@
 .hla-link-panel{margin-top:18px;border:1px solid var(--hla-line);padding:14px;border-radius:12px}.hla-link-panel>summary{color:var(--hla-accent);font-weight:550}.hla-link-settings{display:grid;grid-template-columns:2fr 1fr;gap:12px}.hla-link-content>button{margin:3px 8px 3px 0}.hla-link-row,.hla-attempt{padding:11px 0;border-top:1px solid var(--hla-line);font-size:13px}.hla-link-row summary{align-items:start!important;flex-wrap:wrap}.hla-link-row small{color:var(--hp-muted,#a9c0cb)}.hla-attempt p{margin:8px 0}
 @media(max-width:600px){.hla-link-settings{grid-template-columns:1fr}}
 .hla-answer-list{padding-left:20px;display:grid;gap:8px}.hla-answer-list li{border-radius:8px;border:1px solid var(--hla-line);padding:9px 12px;overflow-wrap:anywhere}.hla-answer-list li p{white-space:pre-wrap;margin:5px 0}.hla-attempt>summary small{display:block;flex-basis:100%;font-size:12px}.hla-attempt h4{margin:12px 0 6px}
+
+
+/* Role configuration uses the existing HACERLO surfaces and compact spacing. */
+.hla-config{border:1px solid var(--hla-line);border-radius:10px;padding:0 12px;margin:10px 0;background:color-mix(in srgb,var(--hla-surface) 75%,transparent)}
+.hla-config>summary{min-height:43px;font-weight:550;font-size:14px;color:var(--hp-text,#eaf4f6)}
+.hla-config[open]>summary{border-bottom:1px solid var(--hla-line);margin-bottom:6px}
+.hla-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
+.hla .hla-role-card{padding:10px;border:1px solid var(--hla-line);border-radius:8px;margin-bottom:4px;overflow-wrap:anywhere}
+.hla-role-card small,.hla-role-caption{font-size:11px;color:var(--hla-accent);font-weight:500}
+.hla .hla-check{display:flex;flex-direction:row;align-items:center;gap:8px;grid-column:1/-1}
+.hla .hla-check input{width:16px;height:16px;accent-color:var(--hla-accent)}
+.hla-config input[type="range"]{accent-color:var(--hla-accent);padding:0;min-height:26px}
+.hla-config output{font-size:12px;color:var(--hla-accent)}
+.hla [hidden]{display:none!important}
+@media(max-width:600px){.hla-config-grid{grid-template-columns:1fr}}

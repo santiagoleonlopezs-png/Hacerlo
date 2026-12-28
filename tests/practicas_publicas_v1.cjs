@@ -15,3 +15,14 @@ const edge=fs.readFileSync('supabase/functions/hacerlo-practice/index.ts','utf8'
 console.log('Enlaces preparados: gestión aislada, resultados escapados, vista independiente y contratos de acceso/cuotas.');
 
 s.loginRequired=true;assert.match(box.renderAdaptiveLabPanel(x),/Requiere iniciar sesión/);assert.match(box.hlaLinksRender(x,s),/Inicio de sesión requerido/);assert.match(sql,/participant_user_id is distinct from p_user_id/);assert.match(sql,/answers=a.answers/);assert.match(edge,/participantUser/);assert.match(edge,/userId!==rows\[0\].participant_user_id/);
+
+const migration=fs.readFileSync('supabase/migrations/20261228040500_practice_roles_starter.sql','utf8');
+assert.match(migration,/create or replace function public.hla_start/);
+assert.match(migration,/l.scenario->>'starter'='participant' then '\[\]'::jsonb/);
+assert.match(migration,/a.responses=0 and jsonb_array_length\(a.history\)=0/);
+assert.match(migration,/participantRole/);
+assert.match(edge,/adaptiveEmotion/);
+assert.match(edge,/weights/);
+const publicUI=fs.readFileSync('src/modules/implementacion/practica-publica.js','utf8');
+assert.match(publicUI,/labAdaptiveInitialHistory\(r.scenario\)/);
+console.log('Enlaces públicos: contrato de roles, pesos y quién inicia OK.');

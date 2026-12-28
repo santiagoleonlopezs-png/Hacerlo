@@ -59,8 +59,8 @@ begin
  identity_value:=left(trim(coalesce(p_participant,'')),120);
  if identity_value='' then raise exception 'Identificación requerida' using errcode='P0001'; end if;
  update public.hla_links set attempts=attempts+1 where id=l.id;
- insert into public.hla_attempts(link_id,session_hash,participant,participant_user_id,history) values(l.id,p_hash,identity_value,p_user_id,jsonb_build_array(jsonb_build_object('role','character','text',l.scenario->>'opening'))) returning * into a;
- return jsonb_build_object('mode',l.mode,'scenario',jsonb_build_object('title',l.scenario->>'title','role',l.scenario->>'role','situation',l.scenario->>'situation','opening',l.scenario->>'opening'));
+ insert into public.hla_attempts(link_id,session_hash,participant,participant_user_id,history) values(l.id,p_hash,identity_value,p_user_id,case when l.scenario->>'starter'='participant' then '[]'::jsonb else jsonb_build_array(jsonb_build_object('role','character','text',l.scenario->>'opening')) end) returning * into a;
+ return jsonb_build_object('mode',l.mode,'scenario',jsonb_build_object('title',l.scenario->>'title','role',l.scenario->>'role','participantRole',coalesce(l.scenario->>'participantRole','Participante'),'starter',coalesce(l.scenario->>'starter','character'),'situation',l.scenario->>'situation','opening',l.scenario->>'opening'));
 end; $$;
 
 create function public.hla_claim(p_hash text,p_operation text,p_text text,p_count integer,p_request uuid,p_ticket_hash text,p_user_id uuid)
@@ -78,9 +78,9 @@ begin
  if a.requests>=15 then raise exception 'Límite de solicitudes de esta práctica' using errcode='P0001'; end if;
  if p_operation not in ('turn','evaluate') or p_count<1 or p_count>10 then raise exception 'Operación no válida' using errcode='P0001'; end if;
  last_role:=a.history -> (-1) ->> 'role';
- if p_count=a.responses+1 and last_role='character' then
+ if p_count=a.responses+1 and (last_role='character' or (a.responses=0 and jsonb_array_length(a.history)=0 and l.scenario->>'starter'='participant')) then
    if trim(coalesce(p_text,''))='' or length(p_text)>1200 then raise exception 'Respuesta no válida' using errcode='P0001'; end if;
-   a.answers:=a.answers||jsonb_build_array(jsonb_build_object('prompt',a.history -> (-1) ->> 'text','answer',trim(p_text),'at',now()));
+   a.answers:=a.answers||jsonb_build_array(jsonb_build_object('prompt',coalesce(a.history -> (-1) ->> 'text',l.scenario->>'situation'),'answer',trim(p_text),'at',now()));
    a.history:=a.history||jsonb_build_array(jsonb_build_object('role','participant','text',trim(p_text)));a.responses:=a.responses+1;
  elsif p_count<>a.responses then raise exception 'La conversación cambió; reintenta' using errcode='P0001';
  elsif p_operation='turn' and (last_role<>'participant' or a.history -> (-1) ->> 'text'<>trim(coalesce(p_text,''))) then raise exception 'Respuesta pendiente diferente' using errcode='P0001';
@@ -152,3 +152,4 @@ $$;
 revoke all on function public.hla_start(text,text,text,uuid),public.hla_claim(text,text,text,integer,uuid,text,uuid),public.hla_finish(text,text,jsonb),public.hla_close(uuid),public.hla_cleanup() from public,anon,authenticated;
 grant execute on function public.hla_start(text,text,text,uuid),public.hla_claim(text,text,text,integer,uuid,text,uuid),public.hla_finish(text,text,jsonb),public.hla_close(uuid),public.hla_cleanup() to service_role;
 commit;
+

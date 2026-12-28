@@ -4,7 +4,7 @@ import json
 import hashlib
 from urllib.error import HTTPError, URLError
 from fastapi import HTTPException
-from adaptive_lab import scenario as lab_scenario, transcript as lab_transcript, decode as lab_decode, evaluation as lab_evaluation, LAB_PROMPTS
+from adaptive_lab import scenario as lab_scenario, transcript as lab_transcript, decode as lab_decode, evaluation as lab_evaluation, LAB_PROMPTS, validate_history, character_reply
 
 
 def run_public_practice(ticket, apikey, post_json):
@@ -21,9 +21,8 @@ def run_public_practice(ticket, apikey, post_json):
             raise ValueError('Ticket inválido')
         operation = claimed['operation']
         sc = lab_scenario(claimed['scenario'])
-        history = lab_transcript(claimed['history'])
-        if len(history)<2 or (operation=='turn' and len(history)%2):
-            raise ValueError('Historial inválido')
+        history = lab_transcript(claimed['history'], sc['starter'])
+        validate_history(history, operation)
         data = {'escenario':sc,'historial':history,'dificultad':claimed.get('difficulty','media')}
         raw = json.dumps(data, ensure_ascii=False)
         if len(raw)>31000:
@@ -44,14 +43,12 @@ def run_public_practice(ticket, apikey, post_json):
                             'HTTP-Referer':'https://app.hacerlofc.com','X-Title':'HACERLO Public Practice'}, timeout=55)
         obj = lab_decode(result['choices'][0]['message']['content'])
         if operation=='evaluate':
-            return {'evaluation':lab_evaluation(obj,sc['criteria'],history)}
-        reply=obj.get('reply')
-        if not isinstance(reply,str) or not reply.strip():
-            raise ValueError('Respuesta vacía')
-        return {'reply':reply.strip()[:1200]}
+            return {'evaluation':lab_evaluation(obj,sc['criteria'],history,sc['weights'])}
+        return {'reply':character_reply(obj, sc)}
     except HTTPError as exc:
         raise HTTPException(429 if exc.code==429 else 502,'El proveedor gratuito de IA no respondió. Reintenta.')
     except (URLError,TimeoutError):
         raise HTTPException(504,'La IA tardó demasiado. Reintenta.')
     except (ValueError,TypeError,KeyError,IndexError):
         raise HTTPException(502,'La IA no devolvió una respuesta válida. Reintenta.')
+

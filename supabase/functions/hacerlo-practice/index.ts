@@ -39,13 +39,19 @@ async function admin(req:Request,b:any){
  if(!Array.isArray(rows)||rows.length!==1||await json("/rest/v1/rpc/can_edit_org",{p_org:rows[0].organization_id},h)!==true)throw new Fault("No tienes permisos para gestionar estas prácticas.",403);
  return rows[0];
 }
-async function workerReady(){
- try{const r=await fetch(ENGINE+"/api/health",{signal:AbortSignal.timeout(65000)});const h=await r.json();return r.ok&&h.public_practice==="ticket-v1"&&h.ai!=="not-configured"}catch{return false}
+async function workerReady(requireRoles=false){
+ try{const r=await fetch(ENGINE+"/api/health",{signal:AbortSignal.timeout(65000)});const h=await r.json();return r.ok&&h.public_practice==="ticket-v1"&&h.ai!=="not-configured"&&(!requireRoles||h.adaptive_lab==="practice-v4-roles")}catch{return false}
 }
 function scenario(v:any){
  const sc={title:clip(v?.title,120),role:clip(v?.role,120),situation:clip(v?.situation,900),opening:clip(v?.opening,600),criteria:Array.isArray(v?.criteria)?[...new Set(v.criteria.map((c:unknown)=>clip(c,200)).filter(Boolean))].slice(0,5):[],techniques:Array.isArray(v?.techniques)?v.techniques.filter((k:unknown)=>["practice","feedback","demonstration","planning","problem_solving","prompts"].includes(String(k))).slice(0,3):[]};
- if(!sc.title||!sc.role||!sc.situation||!sc.opening||sc.criteria.length<2)throw new Fault("Escenario incompleto.");
- return sc;
+ const participantRole=clip(v?.participantRole,120)||"Participante",starter=v?.starter==="participant"?"participant":"character";
+ const emotion=["Tranquilo","Confundido","Frustrado","Enojado","Desconfiado","Ansioso","Entusiasmado"].includes(v?.emotion)?v.emotion:"Tranquilo";
+ const intensity=Number.isInteger(v?.intensity)&&v.intensity>=1&&v.intensity<=10?v.intensity:5;
+ if(!sc.title||!sc.role||!sc.situation||(starter==="character"&&!sc.opening)||sc.criteria.length<2)throw new Fault("Escenario incompleto.");
+ if(v?.rolesExplicit===true&&sc.role.toLowerCase()===participantRole.toLowerCase())throw new Fault("Los roles deben ser distintos.");
+ const n=sc.criteria.length,weights=v?.weights??Array.from({length:n},(_,i)=>Math.floor(100/n)+(i<100%n?1:0));
+ if(!Array.isArray(weights)||weights.length!==n||weights.some((w:unknown)=>typeof w!=="number"||!Number.isInteger(w)||w<1||w>100)||weights.reduce((a:number,b:number)=>a+b,0)!==100)throw new Fault("Los pesos deben sumar 100%.");
+ return {...sc,participantRole,starter,emotion,intensity,adaptiveEmotion:v?.adaptiveEmotion!==false,rolesExplicit:v?.rolesExplicit===true,brief:clip(v?.brief,1400),intention:clip(v?.intention,600),boundaries:clip(v?.boundaries,1000),weights};
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers});
@@ -58,7 +64,7 @@ Deno.serve(async req=>{
    const initiative=await admin(req,b);
    await rpc("hla_cleanup",{}); // removes abandoned conversation data on use
    if(b.action==="create"){
-    if(!await workerReady())throw new Fault("El motor de prácticas externas aún no está disponible.",503);
+    if(!await workerReady(b.scenario?.rolesExplicit===true||b.scenario?.starter==="participant"))throw new Fault("El motor de prácticas externas aún no está disponible.",503);
     const selection=(values:unknown,rows:any)=>{const ids=Array.isArray(values)?[...new Set(values.map(String))]:[];const available=new Set((Array.isArray(rows)?rows:[]).map((r:any)=>String(r.id)));if(!ids.length||ids.length>500||!(ids.length===1&&ids[0]==="__transversal__")&&ids.some(id=>!available.has(id)))throw new Fault("Revisa las audiencias y comportamientos de la iniciativa.");return ids;};
     const audienceIds=selection(b.audienceIds,initiative.app_state?.audiences),behaviorIds=selection(b.behaviorIds,initiative.app_state?.behaviors);
     const sc=scenario(b.scenario),mode=b.mode==="voice"?"voice":"chat",identity=b.loginRequired===true?"account":(["code","name"].includes(b.identityMode)?b.identityMode:"code");
@@ -88,7 +94,7 @@ Deno.serve(async req=>{
     if(b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true});
     user=await participantUser(req);
    }
-   if(b.action==="info")return out({title:l.scenario.title,role:l.scenario.role,situation:l.scenario.situation,mode:l.mode,identityMode:l.identity_mode,loginRequired,participant:user?.identifier||""});
+   if(b.action==="info")return out({title:l.scenario.title,role:l.scenario.role,participantRole:l.scenario.participantRole||"Participante",starter:l.scenario.starter||"character",situation:l.scenario.situation,mode:l.mode,identityMode:l.identity_mode,loginRequired,participant:user?.identifier||""});
    if(b.consent!==true)throw new Fault("Debes aceptar las condiciones de la práctica.");
    if(!await workerReady())throw new Fault("El motor de IA no está disponible. Intenta más tarde.",503);
    await rpc("hla_cleanup",{});
@@ -118,3 +124,4 @@ Deno.serve(async req=>{
   throw new Fault("Acción no reconocida.");
  }catch(e){return out({detail:e instanceof Fault?e.message:"No se pudo conectar con la práctica. Reintenta."},e instanceof Fault?e.status:503)}
 });
+

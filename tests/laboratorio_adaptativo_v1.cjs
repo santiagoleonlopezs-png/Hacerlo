@@ -129,3 +129,29 @@ voiceBox.labAdaptivePage=()=>true;voiceBox.labAdaptiveRefresh=()=>{};let submitt
 voiceBox.labAdaptiveListen();assert.equal(vs.audioState,'listening');microphone.onresult({results:[{0:{transcript:'Busca el usuario'},isFinal:true}]});microphone.onend();
 assert.equal(submitted,'Busca el usuario');assert.equal(vs.audioState,'idle');
 console.log('Micrófono: respuesta final enviada automáticamente; sin duplicar y sin chat.');
+
+
+// Roles explícitos, perfil emocional, apertura humana y pesos configurables.
+{
+ const x={id:'roles',behaviors:[{id:'b',name:'Servicio'}],audiences:[{id:'a',name:'Asesores'}]};
+ const ctx={safe:box.safe,cloudUserId:'u',current:()=>x,confirm:()=>true,alert:m=>{throw Error(m)}};
+ vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),ctx);
+ const s=ctx.labAdaptiveGet(x);s.behavior='b';s.audienceIds=['a'];s.training='behavior';
+ assert.match(ctx.renderAdaptiveLabPanel(x),/Rol del participante/);
+ ctx.labAdaptiveDraftChange({dataset:{field:'role'},value:'Cliente'});
+ ctx.labAdaptiveDraftChange({dataset:{field:'participantRole'},value:'Asesor'});
+ assert.match(ctx.renderAdaptiveLabPanel(x),/value="Cliente"/);
+ s.scenario={title:'Reclamo',role:'Cliente',participantRole:'Asesor',rolesExplicit:true,starter:'participant',situation:'Pedido atrasado',opening:'',criteria:['Escucha','Acuerdo'],weights:[70,30],techniques:[]};
+ assert.match(ctx.renderAdaptiveLabPanel(x),/Perfil emocional/);
+ assert.match(ctx.renderAdaptiveLabPanel(x),/70, 30/);
+ const fields={title:'Reclamo',role:'Cliente',participantRole:'Asesor',starter:'participant',emotion:'Frustrado',intensity:'8',adaptiveEmotion:{checked:false},brief:'Pedido',intention:'Solución',boundaries:'No resolver por el asesor',situation:'Pedido atrasado',opening:'',criteria:'Escucha\nAcuerdo',weights:'70,30'};
+ ctx.document={getElementById:id=>{const v=fields[id.slice(4)];return typeof v==='object'?v:v!==undefined?{value:v}:null}};
+ assert.equal(ctx.labAdaptiveRead(s),true);
+ assert.equal(s.scenario.intensity,8);assert.equal(s.scenario.adaptiveEmotion,false);
+ assert.equal(s.scenario.weights.join(','),'70,30');
+ ctx.labAdaptiveStart(true);assert.equal(s.history.length,0);assert.equal(ctx.labAdaptiveCanSpeak(s),true);
+ const html=ctx.renderAdaptiveLabPanel(x);assert.match(html,/Tu rol: Asesor/);assert.match(html,/Tú inicias/);assert.doesNotMatch(html,/Volver a escuchar/);
+ ctx.labAdaptiveTurn=()=>{};ctx.labAdaptiveSubmitSpeech(s,'Buenos días');assert.equal(s.history[0].role,'participant');assert.equal(ctx.labAdaptiveCanSpeak(s),false);
+ ctx.labAdaptiveRepeat();assert.equal(s.history.length,0);
+ console.log('Práctica por roles: formulario, pesos, perfil y apertura humana sin turno artificial OK.');
+}
