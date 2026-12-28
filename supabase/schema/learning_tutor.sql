@@ -49,7 +49,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('question',question,'reply',reply) order by created_at,request_id),'[]'::jsonb) into history from public.hlr_tutor_turns where enrollment_id=e.id and step=p_step and status='answered';
  select least(8-(select count(*) from public.hlr_tutor_turns where enrollment_id=e.id and step=p_step),24-(select count(*) from public.hlr_tutor_turns where enrollment_id=e.id)) into n;
  if p_action='claim' then
-  select coalesce(jsonb_agg(v order by ord),'[]'::jsonb) into prior from (select jsonb_build_object('title',value->>'title','answer',left(value->>'answer',400),'correct',value->'correct') v,ord from jsonb_array_elements(e.answers) with ordinality where value->>'kind' in ('quiz','challenge') order by ord desc limit 5) a;
+  select coalesce(jsonb_agg(v order by ord),'[]'::jsonb) into prior from (select jsonb_build_object('title',value->>'title','answer',left(value->>'answer',400),'correct',value->'correct') v,ord from jsonb_array_elements(e.answers) with ordinality as items(value,ord) where value->>'kind' in ('quiz','challenge') order by ord desc limit 5) a;
   select coalesce(jsonb_agg(v order by created_at),'[]'::jsonb) into previous_turns from (select jsonb_build_object('question',left(question,400),'reply',left(reply,600)) v,created_at from public.hlr_tutor_turns where enrollment_id=e.id and step<p_step and status='answered' order by created_at desc limit 3) a;
   return jsonb_build_object('previousTurns',previous_turns,'topic',r.definition->>'topic','goal',s->>'tutorGoal','materials',s->>'body','history',history,'prior',prior,'remaining',greatest(0,n));
  end if;
