@@ -153,7 +153,7 @@ function labAdaptiveCallMarkup(s){
  const hang='<button type="button" class="hla-call-control hla-hang" onclick="labAdaptiveHangup()" '+(s.busy?'disabled':'')+'><span aria-hidden="true">☎</span>Colgar'+(count?' y finalizar':'')+'</button>';
  return '<div class="hla-call"><div class="hla-call-top"><span><span class="hla-live-dot"></span> Llamada de práctica</span><span>'+count+'/10 respuestas</span></div>'+labAdaptiveStage(s,true)+
  '<div class="hla-call-controls">'+replay+mic+hang+'</div>'+retry+
- '<p class="hla-call-help">'+(s.busy?'Espera un momento…':max?'Llegaste al límite de respuestas. Cuelga para ver tu retroalimentación.':waiting?'Tu respuesta está conservada. Reintenta la conexión sin repetirla.':listening?'Habla con naturalidad. Cuando termines, el personaje recibirá tu respuesta.':speaking?'Escucha al personaje.':!s.history.length?'Tú inicias. Pulsa Hablar para comenzar.':'Pulsa Hablar para activar el micrófono.')+'</p><small class="hla-muted">Voz por turnos · No se guarda audio.</small></div>';
+ '<p class="hla-call-help">'+(s.busy?'Preparando la respuesta…':max?'Llegaste al límite de respuestas. Cuelga para ver tu retroalimentación.':waiting?'Tu respuesta está conservada. Reintenta la respuesta del personaje sin volver a hablar.':listening?'Habla con naturalidad. Cuando termines, el personaje recibirá tu respuesta.':speaking?'Escucha al personaje.':!s.history.length?'Tú inicias. Pulsa Hablar para comenzar.':'Pulsa Hablar para activar el micrófono.')+'</p><small class="hla-muted">Voz por turnos · No se guarda audio.</small></div>';
 }
 function labAdaptiveHangup(){
  const s=labAdaptiveGet(current());if(s.busy)return;
@@ -370,5 +370,3 @@ function labAdaptiveListen(){
  rec.onend=()=>{if(labAdaptiveRecognition!==rec||labAdaptiveState!==s)return;labAdaptiveRecognition=null;s.audioState='idle';if(spoken&&!failed&&labAdaptivePage()){labAdaptiveSubmitSpeech(s,spoken);return;}if(!failed)s.notice='No detectamos una respuesta. Pulsa Hablar para intentarlo otra vez.';labAdaptiveRefresh(s);};
  try{s.audioState='listening';labAdaptiveRefresh(s);rec.start()}catch{labAdaptiveRecognition=null;s.audioState='idle';s.notice='Micrófono no disponible. Revisa los permisos.';labAdaptiveRefresh(s)}
 }
-
-
