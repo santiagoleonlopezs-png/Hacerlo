@@ -125,6 +125,7 @@ jobs:
           node --check src/modules/implementacion/rutas-aprendizaje.js
           node --check src/modules/implementacion/ruta-publica.js
           node tests/tutor_personal_v1.cjs
+          node tests/tutor_individual_v1.cjs
           node tests/rutas_aprendizaje_v1.cjs
           node tests/rutas_temas_v1.cjs
           node --check src/modules/implementacion/video-aprendizaje.js

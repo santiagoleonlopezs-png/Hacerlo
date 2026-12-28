@@ -62,7 +62,7 @@ function lrDesignPanel(x){
 function lrTopicFilters(x,s){
  const topics=lrTopicCatalog(x);
  return '<section class="lr-topic-section"><div class="lr-heading"><h3>Temas del diseño de aprendizaje</h3><button class="secondary lr-compact" type="button" onclick="lrReturnDesign()">Volver a las líneas de aprendizaje</button></div>'+
- (topics.length?'<div class="lr-topic-grid"><button type="button" class="lr-topic '+(!s.topicFilter?'is-active':'')+'" aria-pressed="'+!s.topicFilter+'" onclick="lrFilterTopic(-1)"><strong>Todos los temas</strong><small>'+s.routes.length+' rutas</small></button>'+topics.map((t,i)=>'<button type="button" class="lr-topic '+(s.topicFilter===t.key?'is-active':'')+'" aria-pressed="'+(s.topicFilter===t.key)+'" onclick="lrFilterTopic('+i+')"><strong>'+lrEsc(t.label)+'</strong><small>'+t.actionIndexes.length+' acciones · '+s.routes.filter(r=>lrMatches(r.definition,t)).length+' rutas</small></button>').join('')+'</div>':'<p class="lr-muted">Aún no hay temas diseñados. Puedes ir al diseño o crear una ruta independiente.</p>')+'</section>';
+ (topics.length?'<div class="lr-topic-grid"><button type="button" class="lr-topic '+(!s.topicFilter?'is-active':'')+'" aria-pressed="'+!s.topicFilter+'" onclick="lrFilterTopic(-1)"><strong>Todos los temas</strong><small>'+s.routes.filter(r=>!r.definition?.tutorAssignment).length+' rutas</small></button>'+topics.map((t,i)=>'<button type="button" class="lr-topic '+(s.topicFilter===t.key?'is-active':'')+'" aria-pressed="'+(s.topicFilter===t.key)+'" onclick="lrFilterTopic('+i+')"><strong>'+lrEsc(t.label)+'</strong><small>'+t.actionIndexes.length+' acciones · '+s.routes.filter(r=>!r.definition?.tutorAssignment&&lrMatches(r.definition,t)).length+' rutas</small></button>').join('')+'</div>':'<p class="lr-muted">Aún no hay temas diseñados. Puedes ir al diseño o crear una ruta independiente.</p>')+'</section>';
 }
 function lrCloseToStudio(){const x=current(),s=lrGet(x);if(!csGet(x).routesOpen||!lrCanLeave())return;lrResetEditor(s);csGet(x).routesOpen=false;csRefresh();}
 function lrReturnDesign(){
@@ -83,7 +83,7 @@ async function lrRequest(x,b){
  const r=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-learning-routes',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+session.access_token},body:JSON.stringify({initiativeId:x._cloudId,...b})});
  const v=await r.json().catch(()=>null);if(!r.ok||!v)throw Error(v?.detail||(r.status===401?'Inicia sesión de nuevo.':'No se pudo consultar la ruta (HTTP '+r.status+').'));return v;
 }
-async function lrLoad(){const x=current(),s=lrGet(x);if(s.busy)return;s.busy=true;s.notice='Cargando rutas…';lrRefresh(x);try{const r=await lrRequest(x,{action:'list'});s.routes=r.routes||[];s.notice='';}catch(e){s.notice=e.message;}finally{s.busy=false;lrRefresh(x);}}
+async function lrLoad(){const x=current(),s=lrGet(x);if(s.busy)return;s.busy=true;s.notice='Cargando rutas…';lrRefresh(x);try{const r=await lrRequest(x,{action:'list',kind:'route'});s.routes=r.routes||[];s.notice='';}catch(e){s.notice=e.message;}finally{s.busy=false;lrRefresh(x);}}
 function lrEdit(index,duplicate=false){const x=current(),s=lrGet(x);if(s.busy||s.dirty&&!confirm('¿Descartar los cambios sin guardar?'))return;const r=s.routes[index];if(r&&r.status!=='draft'&&!duplicate)return;s.id=r&&!duplicate?r.id:null;s.draft=r?lrHydrate(r.definition):lrDefault();if(!r){const t=lrTopicCatalog(x).find(t=>t.key===s.topicFilter);if(t)lrApplyTopic(x,s.draft,t);}if(duplicate)s.draft.title+=' (copia)';s.quota=r?.max_attempts||50;s.dirty=false;s.notice='';lrRefresh(x);}
 function lrChange(key,value){const s=lrGet(current());if(s.draft&&!s.busy){s.draft[key]=value;if(key==='topic'){s.draft.sourceActionIds=[];s.draft.sourceIdeaRefs=[];}s.dirty=true;}}
 const lrAllAudiences='__transversal__';
@@ -229,6 +229,107 @@ async function lrResults(i){const x=current(),s=lrGet(x),r=s.routes[i];if(!r||s.
 function lrVideoResults(r,a){return r.definition.steps.map((st,i)=>{if(st.kind!=='video')return '';const v=a.video_progress?.[String(i)]||{},p=Math.min(100,Math.floor((v.watchedSeconds||0)*100/st.video.duration));return '<div class="lr-video-result"><div><strong>'+lrEsc(st.title)+'</strong><span>'+p+'% · '+(!v.startedAt?'Sin iniciar':v.completed?'Completado':!v.watchedSeconds?'Abierto · sin reproducción':'En progreso')+'</span></div><progress max="100" value="'+p+'"></progress><small>'+Math.floor(v.watchedSeconds||0)+' s vistos · '+Math.floor(v.position||0)+' s última posición'+(v.ended?' · llegó al final':'')+(v.answer!=null?' · '+(v.correct?'Respuesta correcta':'Respuesta incorrecta')+': '+lrEsc(v.answer):'')+'</small></div>';}).join('');}
 function lrVideoSummary(r,rows){return r.definition.steps.map((st,i)=>{if(st.kind!=='video')return '';const p=rows.map(a=>a.video_progress?.[String(i)]||{}),seen=p.filter(v=>v.watchedSeconds>0).length,completed=p.filter(v=>v.completed).length,answered=p.filter(v=>v.answer!=null).length,correct=p.filter(v=>v.correct===true).length;return '<div class="lr-video-result"><strong>'+lrEsc(st.title)+'</strong><div><span>'+seen+'/'+rows.length+' vieron</span><span>'+completed+' completaron</span>'+(st.video.question?'<span>'+correct+'/'+answered+' respuestas correctas</span>':'')+'</div></div>';}).join('');}
 function lrResultsHTML(r,rows){const total=r.definition.steps.length,finished=rows.filter(a=>a.finished_at).length,cert=rows.filter(a=>a.certificate).length;return '<div class="lr-results"><div class="lr-metrics"><span><b>'+rows.length+'</b> Participantes</span><span><b>'+finished+'</b> Finalizadas</span><span><b>'+cert+'</b> Constancias</span></div>'+lrVideoSummary(r,rows)+(!rows.length?'<p>No hay participantes aún.</p>':rows.map(a=>'<details class="lr-result"><summary><span><strong>'+lrEsc(a.participant)+'</strong><small>'+(a.participant_user_id?'Cuenta verificada':'Identificación declarada')+' · '+a.next_step+'/'+total+' actividades · '+a.points+' puntos'+(typeof a.tutor_turns==='number'?' · '+a.tutor_turns+' consultas respondidas al tutor':'')+(a.finished_at?' · Finalizada':'')+'</small></span></summary><div>'+lrVideoResults(r,a)+lrList(a.answers).map(v=>'<p><strong>'+lrEsc(v.title)+'</strong><br>'+lrEsc(v.answer)+(v.kind==='quiz'?' · '+lrEsc(v.correct?'Correcta':'Incorrecta'):'')+'</p>').join('')+(a.certificate?'<small>Folio de constancia: '+lrEsc(a.certificate)+'</small>':'')+'</div></details>').join(''))+'</div>';}
-function lrRender(x){const s=lrGet(x),t=lrTopicCatalog(x).find(a=>a.key===s.topicFilter),visible=s.routes.map((r,i)=>({r,i})).filter(({r})=>!t||lrMatches(r.definition,t));return '<section class="lr-workspace"><div class="lr-heading"><div><h2>Rutas de aprendizaje</h2><p>Crea recorridos vinculados a los temas de aprendizaje, con seguimiento individual.</p></div><button type="button" class="primary" onclick="lrEdit(-1)" '+(s.busy?'disabled':'')+'>＋ Nueva ruta</button></div><div class="lr-channel"><span><strong>Web:</strong> enlace independiente</span><span>WhatsApp · prueba desde Compartir</span></div>'+lrTopicFilters(x,s)+'<p role="status" class="lr-notice">'+lrEsc(s.notice)+'</p>'+ (s.draft?lrDesigner(x,s):'')+'<section class="lr-card lr-saved"><div class="lr-heading"><h3>'+ (t?'Rutas · '+lrEsc(t.label):'Rutas guardadas')+' <small>('+visible.length+')</small></h3><button class="secondary" onclick="lrLoad()" '+(s.busy?'disabled':'')+'>Actualizar</button></div>'+(!visible.length?'<div class="lr-empty"><p>'+ (t?'Este tema aún no tiene rutas.':'No hay rutas guardadas en la iniciativa.')+'</p><button type="button" class="secondary" onclick="lrEdit(-1)" '+(s.busy?'disabled':'')+'>＋ Crear ruta'+(t?' para este tema':'')+'</button></div>':visible.map(({r,i})=>'<details class="lr-result" '+(s.resultsId===r.id?'open':'')+'><summary><span><strong>'+lrEsc(r.definition.title||'Ruta sin título')+'</strong><small>'+lrEsc(r.definition.topic)+(lrHasSource(r.definition)?(lrTopicCatalog(x).some(t=>lrLinked(r.definition,t))?' · Vinculada al diseño':' · Tema original no disponible'):'')+' · '+r.definition.steps.length+' actividades · '+(r.definition.startsAt?'Apertura: '+lrEsc(new Date(r.definition.startsAt).toLocaleString('es-CO'))+' · ':'')+({draft:'Borrador',published:'Publicada',closed:'Cerrada'}[r.status]||'')+' · '+r.attempts+'/'+r.max_attempts+' participantes</small></span></summary><div class="lr-actions">'+(r.status==='draft'?'<button class="secondary" onclick="lrEdit('+i+')">Editar</button><button class="secondary" onclick="lrPublishOrClose('+i+',\'publish\')">Publicar</button>':r.status==='published'?'<button class="secondary" onclick="lrCopy('+i+')">Copiar enlace</button><button class="secondary" onclick="lrShare('+i+')">Compartir</button><button class="secondary" onclick="lrPublishOrClose('+i+',\'close\')">Cerrar enlace</button>':'')+'<button class="secondary" onclick="lrEdit('+i+',true)">Duplicar</button><button class="secondary" onclick="lrResults('+i+')">Ver resultados</button></div>'+(s.resultsId===r.id&&s.results?lrResultsHTML(r,s.results):'')+'</details>').join(''))+'</section></section>';}
+function lrRender(x){const s=lrGet(x),t=lrTopicCatalog(x).find(a=>a.key===s.topicFilter),visible=s.routes.map((r,i)=>({r,i})).filter(({r})=>!r.definition?.tutorAssignment&&(!t||lrMatches(r.definition,t)));return '<section class="lr-workspace"><div class="lr-heading"><div><h2>Rutas de aprendizaje</h2><p>Crea recorridos vinculados a los temas de aprendizaje, con seguimiento individual.</p></div><button type="button" class="primary" onclick="lrEdit(-1)" '+(s.busy?'disabled':'')+'>＋ Nueva ruta</button></div><div class="lr-channel"><span><strong>Web:</strong> enlace independiente</span><span>WhatsApp · prueba desde Compartir</span></div>'+lrTopicFilters(x,s)+'<p role="status" class="lr-notice">'+lrEsc(s.notice)+'</p>'+ (s.draft?lrDesigner(x,s):'')+'<section class="lr-card lr-saved"><div class="lr-heading"><h3>'+ (t?'Rutas · '+lrEsc(t.label):'Rutas guardadas')+' <small>('+visible.length+')</small></h3><button class="secondary" onclick="lrLoad()" '+(s.busy?'disabled':'')+'>Actualizar</button></div>'+(!visible.length?'<div class="lr-empty"><p>'+ (t?'Este tema aún no tiene rutas.':'No hay rutas guardadas en la iniciativa.')+'</p><button type="button" class="secondary" onclick="lrEdit(-1)" '+(s.busy?'disabled':'')+'>＋ Crear ruta'+(t?' para este tema':'')+'</button></div>':visible.map(({r,i})=>'<details class="lr-result" '+(s.resultsId===r.id?'open':'')+'><summary><span><strong>'+lrEsc(r.definition.title||'Ruta sin título')+'</strong><small>'+lrEsc(r.definition.topic)+(lrHasSource(r.definition)?(lrTopicCatalog(x).some(t=>lrLinked(r.definition,t))?' · Vinculada al diseño':' · Tema original no disponible'):'')+' · '+r.definition.steps.length+' actividades · '+(r.definition.startsAt?'Apertura: '+lrEsc(new Date(r.definition.startsAt).toLocaleString('es-CO'))+' · ':'')+({draft:'Borrador',published:'Publicada',closed:'Cerrada'}[r.status]||'')+' · '+r.attempts+'/'+r.max_attempts+' participantes</small></span></summary><div class="lr-actions">'+(r.status==='draft'?'<button class="secondary" onclick="lrEdit('+i+')">Editar</button><button class="secondary" onclick="lrPublishOrClose('+i+',\'publish\')">Publicar</button>':r.status==='published'?'<button class="secondary" onclick="lrCopy('+i+')">Copiar enlace</button><button class="secondary" onclick="lrShare('+i+')">Compartir</button><button class="secondary" onclick="lrPublishOrClose('+i+',\'close\')">Cerrar enlace</button>':'')+'<button class="secondary" onclick="lrEdit('+i+',true)">Duplicar</button><button class="secondary" onclick="lrResults('+i+')">Ver resultados</button></div>'+(s.resultsId===r.id&&s.results?lrResultsHTML(r,s.results):'')+'</details>').join(''))+'</section></section>';}
 
 
+
+// Individual tutors are a practice, not a route the operator must assemble.
+// The published one-activity route is the existing secure delivery/telemetry mechanism.
+let ltState=null;
+function ltGet(x){
+ const key=csKey(x);
+ if(ltState?.key!==key)ltState={key,routes:[],draft:null,id:null,busy:false,dirty:false,notice:'',resultId:null,results:null};
+ return ltState;
+}
+function ltPeople(x){return lrList(x?.audiencePeople).filter(p=>p?.id!=null&&String(p.id)!==''&&String(p.name||'').trim()).sort((a,b)=>String(a.name).localeCompare(String(b.name),'es'));}
+function ltPerson(x,id){return ltPeople(x).find(p=>String(p.id)===String(id));}
+function ltEmail(p){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(p?.email||p?.correo||'').trim());}
+function ltCanLeave(){
+ const s=ltGet(current());if(s.busy)return false;
+ if(s.dirty&&!confirm('¿Descartar la configuración del tutor sin activar?'))return false;
+ if(s.dirty){s.dirty=false;s.draft=null;s.id=null;}return true;
+}
+function ltRefresh(x){if(csKey(current())===csKey(x)&&csGet(x).tutorOpen)csRefresh();}
+function ltDefaults(x,independent=false){
+ const row=!independent&&typeof csRow==='function'?csRow(x):null,a=row?.action,t=lrTopicCatalog(x).find(t=>t.actionIndexes.includes(row?.index));
+ const d=lrDefault();d.certificate=false;d.passing=0;d.identityMode='name';
+ if(t)lrApplyTopic(x,d,t);else d.topic=String(a?.learningDesign?.topic||a?.name||'').slice(0,400);
+ d.title=(d.topic?'Tutor · '+d.topic:'Tutor personal IA').slice(0,150);d.tutorAssignment={personId:''};
+ const scope=a&&typeof ddSessionScope==='function'?ddSessionScope(x,a):a,behavior=scope&&typeof ddBehaviorIds==='function'&&typeof ddBehavior==='function'?ddBehavior(x,ddBehaviorIds(scope)):null;
+ const goal=String(behavior?.name||a?.learningDesign?.purpose||'').slice(0,700);
+ d.steps=[{...lrStep(),kind:'tutor',title:d.title,tutorGoal:goal,body:''}];
+ const first=lrResources(x,d).find(e=>e.actionIndex===row?.index&&['capsule','guide','capsuleQuiz'].includes(e.resource.kind));
+ if(first){const body=ltReference(first);if(body.length<=2200)d.steps[0].body=body;}
+ return d;
+}
+function ltReference(e){const r=e?.resource?.content||{};return [r.summary,...lrList(r.sections).map(v=>[v.heading,v.body].filter(Boolean).join(': '))].filter(Boolean).join('\n\n');}
+function ltOpen(independent=false){
+ const x=current(),cs=csGet(x),s=ltGet(x);
+ if(cs.busy||s.busy||typeof csCanLeaveInstruction==='function'&&!csCanLeaveInstruction())return;
+ cs.phase=3;cs.tutorOpen=true;cs.inbox=false;cs.simulationOpen=false;cs.routesOpen=false;
+ if(!s.draft)s.draft=ltDefaults(x,independent);
+ ltRefresh(x);void ltLoad();
+}
+function ltBack(){const x=current();if(!ltCanLeave())return;csGet(x).tutorOpen=false;ltRefresh(x);csRefresh();}
+async function ltLoad(){
+ const x=current(),s=ltGet(x);if(s.busy)return;s.busy=true;s.notice='Cargando tutores…';ltRefresh(x);
+ try{s.routes=(await lrRequest(x,{action:'list',kind:'tutor'})).routes.filter(r=>r.definition?.tutorAssignment);s.notice='';}
+ catch(e){s.notice=e.message;}finally{s.busy=false;ltRefresh(x);}
+}
+function ltChange(k,v){
+ const x=current(),s=ltGet(x),d=s.draft;if(!d||s.busy)return;s.dirty=true;
+ if(k==='personId'){d.tutorAssignment={personId:v};if(d.identityMode==='account'&&!ltEmail(ltPerson(x,v)))d.identityMode='name';ltRefresh(x);return;}
+ if(k==='tutorGoal'||k==='body')d.steps[0][k]=v;else{d[k]=v;if(k==='title')d.steps[0].title=v;if(k==='topic'){d.sourceActionIds=[];d.sourceIdeaRefs=[];}}
+}
+function ltAudienceFor(x,p){
+ const raw=typeof audPersonAudienceIds==='function'?audPersonAudienceIds(p):lrList(p?.audienceIds??(p?.audienceId?[p.audienceId]:[]));
+ const valid=new Set(lrList(x.audiences).map(a=>String(a.id))),ids=[...new Set(raw.map(String).filter(id=>valid.has(id)))];return ids.length?ids:['__transversal__'];
+}
+function ltUseReference(){
+ const x=current(),s=ltGet(x),d=s.draft,e=lrResources(x,d)[Number(document.getElementById('lt-resource')?.value)];if(!d||s.busy||!e)return;
+ const v=ltReference(e);if(!v||v.length>2200){s.notice='Selecciona un recurso de texto de hasta 2.200 caracteres.';ltRefresh(x);return;}
+ if(d.steps[0].body&&!confirm('¿Reemplazar los contenidos de referencia?'))return;ltChange('body',v);s.notice='Contenido copiado. Revísalo antes de activar.';ltRefresh(x);
+}
+function ltNew(){const x=current(),s=ltGet(x);if(!ltCanLeave())return;s.id=null;s.draft=ltDefaults(x);s.notice='';ltRefresh(x);}
+function ltEdit(i){const x=current(),s=ltGet(x),r=s.routes[i];if(!r||r.status!=='draft'||!ltCanLeave())return;s.id=r.id;s.draft=lrHydrate(r.definition);s.dirty=false;s.notice='';ltRefresh(x);}
+async function ltActivate(){
+ const x=current(),s=ltGet(x),d=s.draft;if(!d||s.busy)return;
+ const person=ltPerson(x,d.tutorAssignment.personId);
+ if(!person||!d.title.trim()||!d.topic.trim()||!d.steps[0].tutorGoal.trim()||!d.steps[0].body.trim()){s.notice='Completa la persona, el tema, el título, el comportamiento objetivo y los contenidos de referencia.';ltRefresh(x);return;}
+ if(d.identityMode==='account'&&!ltEmail(person)){s.notice='La persona necesita un correo válido para verificar su cuenta.';ltRefresh(x);return;}
+ if(!confirm('¿Activar este tutor para '+person.name+'? Se generará un enlace individual; no se enviará automáticamente.'))return;
+ s.busy=true;s.notice='Activando tutor…';ltRefresh(x);
+ try{
+  d.audienceIds=ltAudienceFor(x,person);
+  const {route}=await lrRequest(x,{action:'save',routeId:s.id,definition:d,maxAttempts:1});
+  s.id=route.id;s.dirty=false;s.routes=[route,...s.routes.filter(r=>r.id!==route.id)];
+  // Refuse to publish if an older Edge implementation silently drops the individual assignment.
+  if(route.definition?.tutorAssignment?.personId!==String(person.id)||route.max_attempts!==1)throw Error('El servidor no confirmó la asignación individual. No se publicó.');
+  const {route:published}=await lrRequest(x,{action:'publish',routeId:route.id,revision:route.definition.revision});
+  s.routes=[published,...s.routes.filter(r=>r.id!==published.id)];s.id=null;s.draft=null;s.notice='Tutor activado. Copia o comparte el enlace privado con la persona seleccionada.';
+ }catch(e){s.notice=(s.id?'Borrador conservado. ':'')+e.message;}finally{s.busy=false;ltRefresh(x);}
+}
+async function ltCopy(i){
+ const x=current(),s=ltGet(x),r=s.routes[i];if(s.busy||r?.status!=='published')return;
+ try{await navigator.clipboard.writeText(r.url);s.notice='Enlace individual copiado.';}catch{s.notice=r.url;}ltRefresh(x);
+}
+function ltShare(i){const r=ltGet(current()).routes[i];if(r?.status==='published')acShareOpen({title:r.definition.title,body:'Te invito a conversar con tu tutor personal de HACERLO: '+r.url,note:'Enlace individual. Compártelo únicamente con la persona asignada.'});}
+async function ltResults(i){
+ const x=current(),s=ltGet(x),r=s.routes[i];if(!r||s.busy)return;s.busy=true;s.resultId=r.id;s.results=null;ltRefresh(x);
+ try{s.results=(await lrRequest(x,{action:'results',routeId:r.id})).enrollments||[];s.notice='';}catch(e){s.notice=e.message;}finally{s.busy=false;ltRefresh(x);}
+}
+async function ltDeactivate(i){
+ const x=current(),s=ltGet(x),r=s.routes[i];if(!r||s.busy||r.status!=='published'||!confirm('¿Cerrar el acceso a este tutor? Se conservarán los resultados.'))return;
+ s.busy=true;ltRefresh(x);try{const {route}=await lrRequest(x,{action:'close',routeId:r.id});s.routes[i]=route;s.notice='Tutor cerrado.';}catch(e){s.notice=e.message;}finally{s.busy=false;ltRefresh(x);}
+}
+function ltRender(x){
+ const s=ltGet(x),d=s.draft,people=ltPeople(x),disabled=s.busy?'disabled':'',p=d&&ltPerson(x,d.tutorAssignment.personId);
+ const input=(label,k,max)=>'<label>'+label+'<input maxlength="'+max+'" value="'+lrEsc(d[k])+'" oninput="ltChange(\''+k+'\',this.value)"></label>';
+ const materials=d?lrResources(x,d).filter(e=>ltReference(e)):[],all=d?lrResources(x,d):[];
+ return '<section class="lr-workspace lt-workspace"><div class="lr-heading"><div><button type="button" class="secondary lr-compact" onclick="ltBack()" '+disabled+'>← Volver a Practicar</button><h2>Tutor personal IA</h2><p>Asigna un acompañamiento individual y sigue su avance.</p></div><button type="button" class="primary" onclick="ltNew()" '+disabled+'>＋ Nuevo tutor</button></div><p class="lr-notice" role="status">'+lrEsc(s.notice)+'</p>'+
+ (d?'<section class="lr-card"><h3>'+((s.id?'Editar':'Configurar')+' tutor individual')+'</h3><fieldset '+disabled+'><div class="lr-two"><label>Persona a acompañar<select onchange="ltChange(\'personId\',this.value)"><option value="">Selecciona una persona de la iniciativa</option>'+people.map(v=>'<option value="'+lrEsc(v.id)+'" '+(String(v.id)===String(d.tutorAssignment.personId)?'selected':'')+'>'+lrEsc(v.name)+(v.email||v.correo?' · '+lrEsc(v.email||v.correo):'')+'</option>').join('')+'</select>'+(!people.length?'<small>Registra personas en Gestión de audiencias para asignar un tutor.</small>':'')+'</label><label>Acceso'+lrSelect([['name','Enlace privado · sin cuenta'],...(ltEmail(p)?[['account','Cuenta HACERLO · correo verificado']]:[])],d.identityMode,'ltChange(\'identityMode\',this.value)')+'<small>Sin cuenta, la persona declara su nombre; el enlace admite una inscripción, no verifica identidad. Con cuenta, solo accede el correo asignado.</small></label></div><div class="lr-two">'+input('Tema de aprendizaje','topic',400)+input('Nombre del tutor','title',150)+'</div><label>Comportamiento objetivo<textarea maxlength="700" rows="2" oninput="ltChange(\'tutorGoal\',this.value)">'+lrEsc(d.steps[0].tutorGoal)+'</textarea></label>'+
+ (materials.length?'<div class="lr-import"><label>Contenido del Estudio<select id="lt-resource">'+materials.map(e=>'<option value="'+all.indexOf(e)+'">'+lrEsc(e.resource.content.title)+'</option>').join('')+'</select></label><button type="button" class="secondary" onclick="ltUseReference()">Copiar referencia</button></div>':'')+
+ '<label>Contenidos de referencia<textarea maxlength="2200" rows="4" oninput="ltChange(\'body\',this.value)" placeholder="Incluye los conocimientos, criterios y ejemplos que el tutor debe utilizar.">'+lrEsc(d.steps[0].body)+'</textarea></label><small>Usa contenidos autorizados, sin datos confidenciales. 8 consultas por tutor; no requiere contratar otro plan.</small><div class="lr-actions"><button type="button" class="primary" onclick="ltActivate()" '+(!people.length?'disabled':'')+'>Activar tutor y generar enlace</button></div></fieldset></section>':'')+
+ '<section class="lr-card lr-saved"><div class="lr-heading"><h3>Tutores asignados <small>('+s.routes.length+')</small></h3><button type="button" class="secondary" onclick="ltLoad()" '+disabled+'>Actualizar</button></div>'+
+ (!s.routes.length?'<p class="lr-muted">Aún no hay tutores individuales asignados.</p>':s.routes.map((r,i)=>'<details class="lr-result" '+(s.resultId===r.id||i===0?'open':'')+'><summary><span><strong>'+lrEsc(r.definition.tutorAssignment.name||ltPerson(x,r.definition.tutorAssignment.personId)?.name||'Persona no disponible')+' · '+lrEsc(r.definition.title)+'</strong><small>'+({draft:'Borrador',published:r.attempts?'Activado · inició':'Activado · sin iniciar',closed:'Cerrado'}[r.status]||'')+' · '+(r.definition.identityMode==='account'?'Cuenta verificada':'Enlace privado')+'</small></span></summary><div class="lr-actions">'+(r.status==='draft'?'<button type="button" class="secondary" onclick="ltEdit('+i+')" '+disabled+'>Editar y activar</button>':r.status==='published'?'<button type="button" class="secondary" onclick="ltCopy('+i+')" '+disabled+'>Copiar enlace</button><button type="button" class="secondary" onclick="ltShare('+i+')" '+disabled+'>Compartir</button><button type="button" class="secondary" onclick="ltDeactivate('+i+')" '+disabled+'>Cerrar acceso</button>':'')+'<button type="button" class="secondary" onclick="ltResults('+i+')" '+disabled+'>Ver avance</button></div>'+(s.resultId===r.id&&s.results?lrResultsHTML(r,s.results):'')+'</details>').join(''))+'</section></section>';
+}
