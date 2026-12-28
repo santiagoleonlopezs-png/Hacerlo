@@ -125,7 +125,7 @@ function csOpen(index){
  if(csPlannedKind(row.action))csPrepare(index);else render();
  document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});return true;
 }
-function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{instructionOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null,sharedExport:null,resourceSyncToken:null,noticeError:false,noticeInline:false,aiAvatarStatus:null,aiAvatarRequest:null,aiVoice:null,aiVoiceOpen:false,aiAvatarOpen:false});}
+function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{instructionOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null,sharedExport:null,resourceLinkInfo:null,resourceLinkNotice:"",resourceSyncToken:null,noticeError:false,noticeInline:false,aiAvatarStatus:null,aiAvatarRequest:null,aiVoice:null,aiVoiceOpen:false,aiAvatarOpen:false});}
 function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  csPrepare(row.index);
@@ -279,7 +279,7 @@ function csProposalHTML(kind,d){
 }
 function csPreviewHTML(kind,d,s){
  if(!d||!s.preview)return '';
- if(kind==='video'&&d.learningVideo)return vlStudioPreview(d);
+ if(kind==='video'&&d.learningVideo)return vlStudioPreview(d)+(typeof csResourceLinkHTML==='function'?csResourceLinkHTML(s)+'<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csDownloadImportedVideo()" '+(s.busy?'disabled':'')+'>Descargar video</button></div>':'');
  let body='';
  if(kind==='quiz'||kind==='capsuleQuiz'){
   const answered=Object.keys(s.answers).length,correct=d.questions.reduce((n,q,i)=>n+(s.answers[i]===q.correctIndex?1:0),0);
@@ -296,7 +296,7 @@ function csPreviewHTML(kind,d,s){
  (kind==='podcast'?'<button type="button" class="secondary cs-small" onclick="csListen()">▷ Escuchar</button><button type="button" class="secondary cs-small" onclick="csStopMedia()">■ Detener</button>':'')+
  (kind==='infographic'?'<button type="button" class="secondary cs-small" onclick="csDownloadPNG()">Descargar PNG</button>':'')+
  (kind==='video'?'<button type="button" class="secondary cs-small" data-cs-export-video onclick="csExportVideo()" '+(csVideoJob?'disabled':'')+'>'+csVideoExportLabel(d)+'</button><button type="button" class="secondary cs-small" data-cs-cancel-video onclick="csCancelVideo()" '+(!csVideoJob?'hidden':'')+'>Cancelar exportación</button>':'')+'</div>';
- return '<div class="cs-preview-head"><h3>'+csEsc(d.title)+'</h3><small>'+csEsc(d.summary)+'</small></div>'+body+tools+(kind==='podcast'?'<p class="cs-note">Lectura con la voz disponible en el navegador. No genera un archivo MP3.</p>':kind==='video'?'<p class="cs-note">La exportación incorpora el avatar y la pista seleccionados. '+(csProduction(d).voice==='avatar'?'Se conserva la voz y la sincronización que trae el clip.':'Una imagen fija tiene animación básica, no mueve los labios. La voz del navegador es solo para escuchar el guion; para exportar con voz, importa un audio o un avatar hablando.')+' El formato depende del navegador.</p>':['quiz','capsuleQuiz'].includes(kind)?'<p class="cs-note">Práctica local. Las respuestas no se guardan como resultados de la iniciativa.</p>':'');
+ return '<div class="cs-preview-head"><h3>'+csEsc(d.title)+'</h3><small>'+csEsc(d.summary)+'</small></div>'+body+(typeof csResourceLinkHTML==='function'?csResourceLinkHTML(s):'')+tools+(kind==='podcast'?'<p class="cs-note">Lectura con la voz disponible en el navegador. No genera un archivo MP3.</p>':kind==='video'?'<p class="cs-note">La exportación incorpora el avatar y la pista seleccionados. '+(csProduction(d).voice==='avatar'?'Se conserva la voz y la sincronización que trae el clip.':'Una imagen fija tiene animación básica, no mueve los labios. La voz del navegador es solo para escuchar el guion; para exportar con voz, importa un audio o un avatar hablando.')+' El formato depende del navegador.</p>':['quiz','capsuleQuiz'].includes(kind)?'<p class="cs-note">Práctica local. Las respuestas no se guardan como resultados de la iniciativa.</p>':'');
 }
 function csTile(kind){const f=CS_FORMATS[kind];return '<button type="button" class="cs-tile" onclick="csNew(\''+kind+'\')"><span class="cs-tile-symbol" aria-hidden="true">'+f.icon+'</span><strong>'+f.label+'</strong><small>'+csEsc(f.desc)+'</small><span class="cs-tile-arrow" aria-hidden="true">↗</span></button>';}
 function csPhasesHTML(s){

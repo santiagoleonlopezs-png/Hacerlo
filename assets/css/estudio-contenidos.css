@@ -161,3 +161,8 @@
 .cs-action-notice{overflow-wrap:anywhere;line-height:1.5}
 .cs-notice-error{color:#f2a2a2}
 .cs-notice[hidden]{display:none!important}
+
+/* Distribución independiente del archivo descargable. */
+.cs-link-panel{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--hp-line,#294853)}
+.cs-link-panel small,.cs-link-panel p{font-size:12px;color:var(--hp-muted,#a9c0cb);margin:0;overflow-wrap:anywhere}
+.cs-link-panel p:empty{display:none}

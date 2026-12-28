@@ -80,6 +80,10 @@ jobs:
           node --check src/modules/implementacion/estudio-media.js
           node --check src/modules/implementacion/estudio-contenidos.js
           node tests/estudio_contenidos_v1.cjs
+          node tests/recursos_estabilidad_p1.cjs
+          node tests/recursos_enlace_p2.cjs
+          node --check src/modules/implementacion/recurso-enlace.js
+          node --check src/modules/implementacion/recurso-publico.js
           node tests/estudio_media_v1.cjs
           python -m py_compile backend/media_providers.py
           PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_media_providers.py -v
@@ -169,6 +173,7 @@ jobs:
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/modulos_conectados_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/comunicacion_integrada_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/estudio_contenidos_dom.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/recursos_enlace_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/explorar_acciones_dom.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/plan_cambio_integrado_dom.cjs
           node --check src/modules/analisis/capacidad-adaptativa.js
@@ -181,7 +186,7 @@ jobs:
         run: |
           set -e
           mkdir -p _site
-          cp index.html responder.html practicar.html ruta.html _site/
+          cp index.html responder.html practicar.html ruta.html recurso.html _site/
           cp -R assets src admin _site/
           touch _site/.nojekyll
           python .github/scripts/pages_release.py prepare
