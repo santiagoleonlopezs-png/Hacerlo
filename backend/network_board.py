@@ -58,6 +58,90 @@ def concrete_name(name):
                              normalized(name)))
 
 
+def is_legacy_network(board):
+    # Before network-v2 the browser sent no version or evidence records.
+    # Only support those known formats; never downgrade an unknown release.
+    return (board.get('kind') == 'graph' and board.get('mode') != 'analyze' and
+            ('networkVersion' not in board or type(board['networkVersion']) is int and board['networkVersion'] == 1))
+
+
+def upgrade_legacy_network(context, board):
+    """Adapt a cached pre-v2 browser to the SAME strict network contract.
+
+    Preserve original c/e refs; the browser maps them back to its records.
+    Use only the detailed examples actually submitted by the old browser.
+    Do not infer interactions from summary counts, and never add factors as
+    nodes. The old UI cannot persist alerts, so report them as text as well.
+    """
+    def obj(v):
+        return v if isinstance(v, dict) else {}
+
+    def examples(section):
+        return [r for r in obj(section).get('examples', []) if isinstance(r, dict)] if isinstance(obj(section).get('examples'), list) else []
+
+    def field(r, *keys):
+        return ' · '.join(r[k].strip() for k in keys if isinstance(r.get(k), str) and r[k].strip())
+
+    initiative = obj(obj(context).get('initiative'))
+    design, diagnosis, implementation = (obj(initiative.get(k)) for k in ('design','diagnosis','implementation'))
+    audience_records = examples(design.get('audiences'))
+    actor_names = {str(r['id']): r.get('name') for r in audience_records if 'id' in r and isinstance(r.get('name'),str)}
+    actors = [r for r in board['catalog'] if r.get('type') in ACTORS]
+    factors, factor_names = [], set()
+
+    def add_factor(name, role):
+        name = str(name or '').strip()[:160]
+        key = normalized(name)
+        if not key or key in factor_names or len(factors)>=60:
+            return
+        factor_names.add(key)
+        factors.append({'ref':'f'+str(len(factors)),'name':name,
+                        'type':role if role in ('Barrera','Facilitador') else 'Factor conductual'})
+
+    for r in board['catalog']:
+        if r.get('type') in ('Barrera','Facilitador','Factor conductual'):
+            add_factor(r['name'],r['type'])
+    for r in examples(diagnosis.get('factors')):
+        if isinstance(r.get('factor'),str):
+            add_factor(r['factor'], r.get('role'))
+
+    evidence, seen = [], set()
+    def add(label, kind, statement, extra=''):
+        statement = statement.strip()[:380]
+        text = ' · '.join(filter(None, (statement,extra)))[:500]
+        if not statement or text in seen or len(evidence)>=36:
+            return
+        seen.add(text)
+        evidence.append({'ref':'r'+str(len(evidence)), 'label':label, 'kind':kind, 'statement':statement,
+                         'text':text,'factors':[f['ref'] for f in factors if mentions(text,f['name'])]})
+
+    def audience_extra(r):
+        ids = r.get('audienceIds', [])
+        ids = ids if isinstance(ids,list) else []
+        if isinstance(r.get('audienceId'),(str,int)):
+            ids = [*ids,r['audienceId']]
+        names = [actor_names[str(key)] for key in ids if str(key) in actor_names]
+        return 'Audiencias vinculadas: '+', '.join(names) if names else ''
+
+    for r in examples(diagnosis.get('findings')):
+        add('Diagnóstico · Hallazgo','finding',field(r,'text','description'))
+    for r in examples(design.get('behaviors')):
+        add('Diseño · Comportamiento objetivo','behavior',field(r,'name','description','adoptionCriteria'),audience_extra(r))
+    for r in examples(implementation.get('actions')):
+        add('Implementación · Acción','action',field(r,'name','title','description','hypothesis'),audience_extra(r))
+    for r in examples(diagnosis.get('possibleCauses')):
+        add('Diagnóstico · Posible causa','cause',field(r,'statement','validationNote'))
+    for r in audience_records:
+        profile = field(r,'changeRole','team','specificImpact','barriers','changeHistory','classificationEvidence')
+        if profile:
+            add('Diseño · Audiencia','audience',field(r,'name')+' · '+profile)
+    for r in examples(diagnosis.get('hypotheses')):
+        add('Diagnóstico · Hipótesis','hypothesis',field(r,'text','statement'))
+    for k,label in [('description','Descripción'),('objective','Objetivo'),('expected','Resultado esperado'),('scope','Alcance')]:
+        add('Iniciativa · '+label,'initiative',field(initiative,k))
+    return {**board,'networkVersion':2,'catalog':actors,'evidence':evidence,'factors':factors,'_legacyClient':True}
+
+
 def validate_network(board):
     if board.get('networkVersion') != 2:
         raise ValueError('Actualiza HACERLO para usar el nuevo generador de redes.')
@@ -261,4 +345,13 @@ def decode_network(result, board):
         analysis = result['analysis'].strip()[:1800] + ' Las relaciones nuevas deben contrastarse.'
     if discarded:
         analysis += f' Se descartaron {discarded} propuestas sin sustento suficiente o que no correspondían a una red de adopción.'
+    if board.get('_legacyClient'):
+        # Cached clients understand nodes and links, but not native alerts.
+        # Give an actionable, non-blocking explanation and report any alerts
+        # in text; do not misrepresent them as applied graph annotations.
+        note = ' Esta pestaña usa una versión anterior. Recarga HACERLO para incorporar las alertas del diagnóstico con su símbolo original.'
+        if out_alerts:
+            details = '; '.join(f"{allowed[a['from']]['name']} → {allowed[a['to']]['name']}: {factors[a['factor']]['name']}" for a in out_alerts[:5])
+            note += ' Alertas por revisar: '+details[:600]+'.'
+        analysis = analysis[:max(0,2150-len(note))]+note
     return {'board_proposal': {'analysis':analysis,'nodes':out_nodes,'edges':out_edges,'alerts':out_alerts}}
