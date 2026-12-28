@@ -125,7 +125,7 @@ function csOpen(index){
  if(csPlannedKind(row.action))csPrepare(index);else render();
  document.querySelector('.cs-studio')?.scrollIntoView?.({block:'nearest',behavior:'smooth'});return true;
 }
-function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{instructionOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null,sharedExport:null,aiAvatarStatus:null,aiAvatarRequest:null,aiVoice:null,aiVoiceOpen:false,aiAvatarOpen:false});}
+function csResetDraft(s){csCloseSimulation(false);csStopMedia();csMediaRelease();Object.assign(s,{instructionOpen:false,kind:null,draft:null,id:null,brief:'',busy:false,proposal:null,notice:'',dirty:false,preview:false,answers:{},slide:0,avatarOpen:false,voiceOpen:false,mediaLibrary:null,recordingBackup:null,sharedExport:null,resourceSyncToken:null,noticeError:false,noticeInline:false,aiAvatarStatus:null,aiAvatarRequest:null,aiVoice:null,aiVoiceOpen:false,aiAvatarOpen:false});}
 function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  csPrepare(row.index);
@@ -139,18 +139,51 @@ function csLoad(id){
  const x=current(),s=csGet(x),row=csRow(x,s),r=csResources(row?.action).find(r=>r.id===id);if(!r||!csCanChange(s))return;
  csResetDraft(s);s.kind=r.kind;s.id=r.id;s.draft=JSON.parse(JSON.stringify(r.content));s.phase=CS_FORMATS[r.kind].phase;s.preview=true;csRefresh();
 }
-function csNotice(message){const s=csGet(current());s.notice=message;const el=document.querySelector('[data-cs-notice]');if(el)el.textContent=message;}
+function csUpdateNotice(s){
+ const top=document.querySelector('[data-cs-notice]'),inline=document.querySelector('[data-cs-action-notice]');
+ if(top){top.textContent=s.notice||'';top.hidden=!!(s.noticeInline&&inline);top.classList?.toggle('cs-notice-error',!!s.noticeError);}
+ if(inline){inline.textContent=s.noticeInline?s.notice||'':'';inline.classList?.toggle('cs-notice-error',!!s.noticeError);}
+}
+function csNotice(message,error=false,inline=false){const s=csGet(current());s.notice=message;s.noticeError=error;s.noticeInline=inline;csUpdateNotice(s);}
+function csResourceActions(s){
+ const disabled=s.busy?'disabled':'';
+ return '<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csPreview()" '+disabled+'>Vista previa</button><button type="button" class="primary cs-small" onclick="csSave()" '+disabled+'>Guardar recurso</button>'+(s.id?'<button type="button" class="secondary cs-small cs-danger" onclick="csDelete()" '+disabled+'>Eliminar</button>':'')+'</div><p class="cs-notice cs-action-notice '+(s.noticeError?'cs-notice-error':'')+'" data-cs-action-notice role="status" aria-live="polite">'+csEsc(s.noticeInline?s.notice:'')+'</p>';
+}
+function csResourceCommit(x,row,resources,kind){
+ const a=row.action,previous=a.contentStudioV1,oldDesign=a.learningDesign;
+ a.contentStudioV1=resources;
+ if(row.open&&kind)a.learningDesign={...a.learningDesign,format:CS_FORMATS[kind].label};
+ try{if(!x.temporary)save();}
+ catch(err){if(previous===undefined)delete a.contentStudioV1;else a.contentStudioV1=previous;if(oldDesign===undefined)delete a.learningDesign;else a.learningDesign=oldDesign;throw Error('No se pudo guardar en el dispositivo. Tus cambios se conservan en esta pantalla. '+err.message);}
+}
+function csResourceConfirm(x,s,message){
+ s.noticeInline=true; if(x.temporary){s.notice=message+' (producción temporal; vincúlala a una iniciativa para conservarla).';s.noticeError=false;return;}
+ if(typeof cloudReady==='undefined'||!cloudReady||typeof confirmCloudSave!=='function'){
+  s.notice=message+' en el dispositivo. Falta confirmar en la nube.';s.noticeError=false;return;
+ }
+ const token={},ref=s.ref,id=s.id,pending=message+' en el dispositivo. Confirmando en la nube…';
+ s.resourceSyncToken=token;s.notice=pending;s.noticeError=false;
+ const visible=()=>csUI===s&&s.ref===ref&&s.id===id&&s.resourceSyncToken===token&&s.notice===pending&&csKey(current())===s.key;
+ // Capture the saved revision now, before a subsequent resource edit.
+ Promise.resolve(confirmCloudSave()).then(result=>{
+  if(!visible())return;
+  s.notice=result?.ok?message+' en la nube.':(result?.message||'No se confirmó el guardado en la nube.')+' Reintenta el guardado antes de salir.';
+  s.noticeError=!result?.ok;csUpdateNotice(s);
+ }).catch(err=>{
+  if(visible()){s.notice='No se confirmó el guardado en la nube. '+err.message;s.noticeError=true;csUpdateNotice(s);}
+ });
+}
 function csInput(el){
  const s=csGet(current());if(!s.draft||s.busy)return;csStopMedia();
  const field=el.dataset.csField,index=el.dataset.csIndex;
  if(index===undefined){if(['title','summary'].includes(field))s.draft[field]=el.value;}
  else {
   const r=(s.kind==='quiz'||['question','options','correctIndex','feedback'].includes(field)?s.draft.questions:s.draft.sections)[Number(index)];if(!r)return;
-  if(field==='options')r.options=el.value.split(/\r?\n/);
+  if(field==='options')r.options=el.value.replace(/(?:\r?\n\s*)+$/,'').split(/\r?\n/);
   else if(field==='correctIndex')r.correctIndex=Number(el.value)-1;
   else if(['heading','body','narration','question','feedback'].includes(field))r[field]=el.value;
  }
- s.dirty=true;s.answers={};s.preview=false;const status=document.querySelector('[data-cs-draft-status]');if(status)status.textContent='Cambios sin guardar';const preview=document.querySelector('[data-cs-preview]');if(preview)preview.innerHTML='';
+ s.dirty=true;s.answers={};s.preview=false;s.notice='';s.noticeError=false;s.noticeInline=false;csUpdateNotice(s);const status=document.querySelector('[data-cs-draft-status]');if(status)status.textContent='Cambios sin guardar';const preview=document.querySelector('[data-cs-preview]');if(preview)preview.innerHTML='';
 }
 function csBrief(el){csGet(current()).brief=el.value.slice(0,800);}
 function csAdd(){
@@ -166,29 +199,37 @@ function csSave(){
  const x=current(),s=csGet(x),row=csRow(x,s);if(!row||s.busy||!s.draft)return;
  try{
   const content=csNormalize(s.kind,s.draft),resources=csList(row.action.contentStudioV1).slice(),at=resources.findIndex(r=>r?.id===s.id);
+  if(s.id&&at<0)throw Error('El recurso ya no está disponible. Regresa a la lista y crea uno nuevo si lo necesitas.');
   if(at<0&&resources.length>=40)throw Error('Esta acción admite hasta 40 recursos. Elimina o reutiliza alguno antes de crear otro.');
-  const now=new Date().toISOString(),resource={id:at>=0?resources[at].id:crypto.randomUUID(),kind:s.kind,content,createdAt:at>=0?resources[at].createdAt:now,updatedAt:now};
+  const now=new Date().toISOString(),resource={...(at>=0?resources[at]:{}),id:at>=0?resources[at].id:crypto.randomUUID(),kind:s.kind,content,createdAt:at>=0?(resources[at].createdAt||now):now,updatedAt:now};
   if(at>=0)resources[at]=resource;else resources.push(resource);
-  row.action.contentStudioV1=resources;if(row.open)row.action.learningDesign.format=CS_FORMATS[s.kind].label;s.id=resource.id;s.draft=JSON.parse(JSON.stringify(content));s.dirty=false;s.preview=true;s.notice=row.open?'Recurso guardado en Producción abierta.':'Recurso guardado en esta acción.';if(!x.temporary)save();csRefresh();
- }catch(err){csNotice(err.message);}
+  csResourceCommit(x,row,resources,s.kind);
+  s.id=resource.id;s.draft=JSON.parse(JSON.stringify(content));s.dirty=false;s.preview=true;
+  csResourceConfirm(x,s,'Recurso guardado');csRefresh();
+ }catch(err){csNotice(err.message,true,true);}
 }
 function csDelete(){
- const x=current(),s=csGet(x),row=csRow(x,s);if(s.busy||!s.id||!row||!confirm('¿Eliminar este recurso de la acción? No se eliminará la acción.'))return;
- row.action.contentStudioV1=csList(row.action.contentStudioV1).filter(r=>r?.id!==s.id);
- csResetDraft(s);s.notice='Recurso eliminado.';if(!x.temporary)save();csRefresh();
+ const x=current(),s=csGet(x),row=csRow(x,s),resource=csResources(row?.action).find(r=>r.id===s.id);
+ if(s.busy||!s.id||!row||!resource)return;
+ if(!confirm('¿Eliminar «'+resource.content.title+'» de esta acción? No se eliminará la acción ni sus demás recursos. Si está vinculado a una ruta, la copia de la ruta y sus resultados se conservarán.'))return;
+ try{
+  csResourceCommit(x,row,csList(row.action.contentStudioV1).filter(r=>r?.id!==s.id));
+  csResetDraft(s);csResourceConfirm(x,s,'Recurso eliminado');csRefresh();
+ }catch(err){csNotice(err.message,true,true);}
 }
 function csReuse(){
  const x=current(),s=csGet(x),row=csRow(x,s),target=csRows(x).find(r=>r.index===Number(document.getElementById('cs-reuse-action')?.value));
- const original=csResources(row?.action).find(r=>r.id===s.id);if(s.busy||!target||target===row||target.ref===row?.ref||target.open!==row?.open||!original)return;
- const list=csList(target.action.contentStudioV1).slice();if(list.length>=40){csNotice('La acción de destino ya tiene 40 recursos.');return;}
+ const original=csResources(row?.action).find(r=>r.id===s.id);if(s.busy||!target||target.ref===row?.ref||target.open!==row?.open||!original)return;
+ const list=csList(target.action.contentStudioV1).slice();if(list.length>=40){csNotice('La acción de destino ya tiene 40 recursos.',true,true);return;}
  const now=new Date().toISOString();list.push({...JSON.parse(JSON.stringify(original)),id:crypto.randomUUID(),createdAt:now,updatedAt:now});
- target.action.contentStudioV1=list;if(!x.temporary)save();csNotice('Copia independiente guardada en «'+target.action.name+'».');
+ try{csResourceCommit(x,target,list);csResourceConfirm(x,s,'Copia independiente guardada en «'+target.action.name+'»');csUpdateNotice(s);}
+ catch(err){csNotice(err.message,true,true);}
 }
 async function csGenerate(){
  const x=current(),s=csGet(x),row=csRow(x,s);if(!row||!s.kind||s.busy)return;
  if(!confirm('La IA utilizará el contexto de la acción y las indicaciones del recurso. No incluyas datos personales ni secretos. ¿Continuar?'))return;
  const kind=s.kind,ref=s.ref;let timer;
- s.busy=true;s.proposal=null;s.notice='Preparando una propuesta con IA gratuita…';csRefresh();
+ s.busy=true;s.proposal=null;s.noticeInline=false;s.noticeError=false;s.notice='Preparando una propuesta con IA gratuita…';csRefresh();
  try{
   if(!cloudReady||!x._cloudId)throw Error('Inicia sesión y sincroniza la iniciativa para generar con IA.');
   save();const synced=await confirmCloudSave();if(!synced?.ok)throw Error(synced?.message||'No se pudo sincronizar la iniciativa.');
@@ -208,7 +249,7 @@ function csUseProposal(){
  s.draft=JSON.parse(JSON.stringify(s.proposal));s.proposal=null;s.id=null;s.dirty=true;s.preview=s.kind!=='capsuleQuiz';s.answers={};s.slide=0;s.notice='Propuesta incorporada como borrador. Revisa y guarda.';csRefresh();
 }
 function csDiscardProposal(){const s=csGet(current());s.proposal=null;s.notice='Propuesta descartada. Tu borrador sigue intacto.';csRefresh();}
-function csPreview(){const s=csGet(current());try{s.draft=csNormalize(s.kind,s.draft);s.preview=true;s.answers={};s.slide=0;s.notice='';csRefresh();}catch(err){csNotice(err.message);}}
+function csPreview(){const s=csGet(current());if(s.busy||!s.draft)return;try{s.draft=csNormalize(s.kind,s.draft);s.preview=true;s.answers={};s.slide=0;s.notice='Vista previa lista.';s.noticeError=false;s.noticeInline=true;csRefresh();}catch(err){csNotice(err.message,true,true);}}
 function csAnswer(i,value){const s=csGet(current());s.answers[i]=Number(value);const preview=document.querySelector('[data-cs-preview]');if(preview)preview.innerHTML=csPreviewHTML(s.kind,s.draft,s);}
 function csSlide(delta){const s=csGet(current());if(s.kind!=='video')return;s.slide=Math.max(0,Math.min(s.draft.sections.length-1,s.slide+delta));const el=document.querySelector('[data-cs-preview]');if(el){csMediaStop();el.innerHTML=csPreviewHTML(s.kind,s.draft,s);csMediaMount();}}
 function csField(label,field,value,index,rows=0,max=150,disabled=''){
@@ -216,8 +257,8 @@ function csField(label,field,value,index,rows=0,max=150,disabled=''){
  return '<label>'+csEsc(label)+(rows?'<textarea '+key+' rows="'+rows+'" maxlength="'+max+'">'+csEsc(value)+'</textarea>':'<input '+key+' maxlength="'+max+'" value="'+csEsc(value)+'">')+'</label>';
 }
 function csEditor(s){
- const d=s.draft;if(!d)return '';
- if(s.kind==='video'&&d.learningVideo)return '<section class="cs-editor"><div class="cs-editor-head"><h3>Video de aprendizaje</h3><small data-cs-draft-status>'+(s.dirty?'Cambios sin guardar':s.id?'Guardado':'Borrador')+'</small></div>'+csField('Título','title',d.title,null,0,150,s.busy?'disabled':'')+csField('Objetivo o descripción','summary',d.summary,null,2,450,s.busy?'disabled':'')+vlEditor(s)+'<div class="cs-buttons"><button class="secondary cs-small" onclick="csPreview()" '+(s.busy?'disabled':'')+'>Vista previa</button><button class="primary cs-small" onclick="csSave()" '+(s.busy?'disabled':'')+'>Guardar recurso</button>'+(s.id?'<button class="secondary cs-small" onclick="csDelete()" '+(s.busy?'disabled':'')+'>Eliminar</button>':'')+'</div>'+(s.id&&!s.dirty&&typeof lrOpenFromStudio==='function'?'<button class="secondary cs-small" onclick="lrOpenFromStudio('+csRow(current(),s).index+')">Usar en ruta de aprendizaje ↗</button>':'')+'</section>';
+ const d=s.draft;if(!d)return '';if(s.kind==='capsuleQuiz'&&!d.questions?.length)d.questions=csBlank('capsuleQuiz').questions;
+ if(s.kind==='video'&&d.learningVideo)return '<section class="cs-editor"><div class="cs-editor-head"><h3>Video de aprendizaje</h3><small data-cs-draft-status>'+(s.dirty?'Cambios sin guardar':s.id?'Guardado':'Borrador')+'</small></div>'+csField('Título','title',d.title,null,0,150,s.busy?'disabled':'')+csField('Objetivo o descripción','summary',d.summary,null,2,450,s.busy?'disabled':'')+vlEditor(s)+csResourceActions(s)+(s.id&&!s.dirty&&typeof lrOpenFromStudio==='function'?'<button class="secondary cs-small" onclick="lrOpenFromStudio('+csRow(current(),s).index+')">Usar en ruta de aprendizaje ↗</button>':'')+'</section>';
  const disabled=s.busy?'disabled':'',quiz=s.kind==='quiz',combined=s.kind==='capsuleQuiz',blocks=quiz?d.questions:d.sections;
  const list=blocks.map((r,i)=>'<details class="cs-block" '+(blocks.length===1?'open':'')+'><summary><span>'+csEsc(quiz?r.question||'Pregunta '+(i+1):r.heading||'Bloque '+(i+1))+'</span><small>'+String(i+1)+'</small></summary><div class="cs-block-fields">'+
   (quiz?csField('Pregunta','question',r.question,i,2,350,disabled)+csField('Opciones (una por línea)','options',csList(r.options).join('\n'),i,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(r.correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="'+i+'" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',r.feedback,i,2,350,disabled):
@@ -229,7 +270,7 @@ function csEditor(s){
  (s.proposal?'<div class="cs-proposal"><strong>Propuesta de IA</strong>'+csProposalHTML(s.kind,s.proposal)+'<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csUseProposal()">Usar como borrador</button><button type="button" class="secondary cs-small" onclick="csDiscardProposal()">Descartar</button></div></div>':'')+
  csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+(s.kind==='video'?(typeof vlEditor==='function'?vlEditor(s):'')+csMediaEditor(s):'')+
  '<div class="cs-editor-head"><strong>'+(quiz?'Preguntas':'Contenido')+'</strong><button type="button" class="secondary cs-small" onclick="csAdd()" '+(blocks.length>=8?'disabled':disabled)+'>＋ '+(quiz?'Pregunta':'Bloque')+'</button></div>'+list+(combined?'<div class="cs-combined-question"><strong>Pregunta de comprobación</strong>'+csField('Pregunta','question',d.questions[0].question,0,2,350,disabled)+csField('Opciones (una por línea)','options',csList(d.questions[0].options).join('\n'),0,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(d.questions[0].correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="0" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',d.questions[0].feedback,0,2,350,disabled)+'</div>':'')+
- '<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csPreview()" '+disabled+'>Vista previa</button><button type="button" class="primary cs-small" onclick="csSave()" '+disabled+'>Guardar recurso</button>'+(s.id?'<button type="button" class="secondary cs-small cs-danger" onclick="csDelete()" '+disabled+'>Eliminar</button>':'')+'</div>'+
+ csResourceActions(s)+
  (s.id&&!s.dirty&&row&&!row.open&&typeof lrOpenFromStudio==='function'?'<div class="cs-route-link"><span>Recurso listo para activar</span><button type="button" class="secondary cs-small" onclick="lrOpenFromStudio('+row.index+')">Usar en ruta de aprendizaje ↗</button></div>':'')+
  (s.id&&dest.length?'<details class="cs-reuse"><summary>Reutilizar recurso guardado</summary><label>Acción de destino<select id="cs-reuse-action">'+dest.map(r=>'<option value="'+r.index+'">'+csEsc(r.action.name)+'</option>').join('')+'</select></label><button type="button" class="secondary cs-small" onclick="csReuse()" '+disabled+'>Guardar copia</button></details>':'')+'</section>';
 }
@@ -302,8 +343,8 @@ function csStudio(x){
  '<div class="cs-context">'+(a.learningDesign?.format?'<span>'+csEsc(a.learningDesign.format)+'</span>':'')+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+(summary?'<small class="cs-note">'+csEsc(summary)+'</small>':'')+csOpenScope(x,row)+csInstructionEditor(x,row,s)+csPhasesHTML(s);
  if(s.simulationOpen)return header+csSimulationPanel(x)+'</section>';
  return header+(s.phase!==3?csInstructionPanel(x,a,row.index,s.phase):'')+'<div class="cs-tiles">'+tiles+'</div>'+limitations+
- '<details class="cs-library" '+(resources.length&&s.phase!==3?'open':'')+'><summary>Recursos de la acción <small>'+resources.length+'</small></summary>'+(resources.length?'<div class="cs-library-list">'+resources.map(r=>'<button type="button" class="secondary cs-resource '+(r.id===s.id?'is-active':'')+'" data-cs-id="'+csEsc(r.id)+'" onclick="csLoad(this.dataset.csId)" '+(s.busy?'disabled':'')+'><span>'+CS_FORMATS[r.kind].icon+'</span><div><strong>'+csEsc(r.content.title)+'</strong><small>'+CS_FORMATS[r.kind].label+'</small></div><span>›</span></button>').join('')+'</div>':'<p class="cs-note">No hay recursos guardados.</p>')+'</details>'+
- '<p data-cs-notice class="cs-notice" role="status">'+csEsc(s.notice)+'</p>'+
+ '<details class="cs-library" '+(resources.length&&s.phase!==3?'open':'')+'><summary>Recursos de la acción <small>'+resources.length+'</small></summary>'+(resources.length?'<div class="cs-library-list">'+resources.map(r=>'<button type="button" class="secondary cs-resource '+(r.id===s.id?'is-active':'')+'" aria-pressed="'+(r.id===s.id)+'" data-cs-id="'+csEsc(r.id)+'" onclick="csLoad(this.dataset.csId)" '+(s.busy?'disabled':'')+'><span>'+CS_FORMATS[r.kind].icon+'</span><div><strong>'+csEsc(r.content.title)+'</strong><small>'+CS_FORMATS[r.kind].label+'</small></div><span>›</span></button>').join('')+'</div>':'<p class="cs-note">No hay recursos guardados.</p>')+'</details>'+
+ '<p data-cs-notice class="cs-notice '+(s.noticeError?'cs-notice-error':'')+'" '+(s.noticeInline&&s.draft&&CS_FORMATS[s.kind]?.phase===s.phase?'hidden':'')+' role="status">'+csEsc(s.notice)+'</p>'+
  (s.draft&&CS_FORMATS[s.kind]?.phase===s.phase?'<div class="cs-workspace">'+csEditor(s)+'<section class="cs-preview" data-cs-preview>'+(s.preview?csPreviewHTML(s.kind,s.draft,s):'<div class="cs-preview-empty"><span aria-hidden="true">◇</span><p>Completa el recurso y abre la vista previa.</p></div>')+'</section></div>':'')+'</section>';
 }
 function csSimulation(){
