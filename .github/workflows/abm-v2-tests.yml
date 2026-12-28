@@ -2,6 +2,7 @@ name: HACERLO V2 - Motor científico ABM
 on:
   push:
     branches:
+      - feature/centro-activacion-p3-preguntas
       - feature/v2-motor-agentes-cientifico
       - feature/v2-laboratorio-visual
       - feature/v2-audiencias-sistema-visual
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches:
       - hacerlo-v2-modular
+      - feature/centro-activacion-p2-enlaces
 
 jobs:
   verificar-v2:
