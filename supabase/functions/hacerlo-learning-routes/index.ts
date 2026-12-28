@@ -47,7 +47,7 @@ async function auth(req:Request){
  if(!Authorization.startsWith("Bearer ")||!apikey)throw new Fault("Inicia sesión con tu cuenta HACERLO.",401);
  const h={Authorization,apikey,"Content-Type":"application/json"},u=await api("/auth/v1/user",undefined,h);
  if(!uuid.test(u?.id||"")||u.is_anonymous===true)throw new Fault("Cuenta no válida.",401);
- return {id:u.id,identifier:clip(u.email||u.phone||u.id,120),h};
+ return {id:u.id,identifier:clip(u.email||u.phone||u.id,120),verifiedEmail:u.email_confirmed_at?clip(u.email,254).toLowerCase():"",h};
 }
 async function admin(req:Request,id:string){
  if(!uuid.test(id||""))throw new Fault("Iniciativa no válida.");
@@ -99,6 +99,9 @@ function definition(v:any,draft=false){
   }
   return {kind,day,title,body};
  });
+ const assignment=v?.tutorAssignment;
+ const tutorAssignment=assignment?{personId:clip(assignment.personId,100)}:null;
+ if(tutorAssignment&&(!tutorAssignment.personId||!["name","account"].includes(identityMode)||steps.length!==1||steps[0].format!=="tutor"||steps[0].day!==1))throw new Fault("El tutor individual requiere una persona, una actividad de tutor y acceso individual.");
  const passing=Number(v?.passing??70),certificate=v?.certificate===true;
  if(!draft){
   if(!title)throw new Fault("Escribe el nombre de la ruta.");
@@ -108,7 +111,17 @@ function definition(v:any,draft=false){
   if(!Number.isInteger(passing)||passing<0||passing>100)throw new Fault("Revisa el porcentaje de aprobación.");
   if(steps[0].day!==1||steps.some((s:any,i:number)=>i&&s.day<steps[i-1].day))throw new Fault("Ordena las actividades por día, empezando en el día 1.");
  }
- return {title,topic,description,identityMode,audienceIds,sourceActionIds,sourceIdeaRefs,steps,resourceLinks,startsAt:startsAt?new Date(startsAt).toISOString():'',certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+ return {title,topic,description,identityMode,...(tutorAssignment?{tutorAssignment}:{}),audienceIds,sourceActionIds,sourceIdeaRefs,steps,resourceLinks,startsAt:startsAt?new Date(startsAt).toISOString():'',certificate,passing,channel:"web",plannedChannel:v?.plannedChannel==="whatsapp"?"whatsapp":"web"};
+}
+function attachTutorAssignment(i:any,d:any){
+ if(!d.tutorAssignment)return d;
+ const person=(Array.isArray(i.app_state?.audiencePeople)?i.app_state.audiencePeople:[]).find((p:any)=>String(p.id)===d.tutorAssignment.personId);
+ if(!person)throw new Fault("La persona seleccionada ya no pertenece a esta iniciativa.");
+ const name=clip(person.name,120),email=clip(person.email||person.correo,254).toLowerCase();
+ if(!name)throw new Fault("La persona necesita un nombre registrado.");
+ if(d.identityMode==="account"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Fault("Registra un correo válido para usar acceso con cuenta.");
+ d.tutorAssignment={personId:d.tutorAssignment.personId,name,...(d.identityMode==="account"?{accountEmail:email}:{})};
+ return d;
 }
 function checkSize(d:any){
  const json=JSON.stringify(d);
@@ -132,6 +145,7 @@ async function validatePublication(i:any,stored:any){
      await videoUrls(st.video,60);
     }}
 
+ attachTutorAssignment(i,d);
  checkSize(d);
  return d;
 }
@@ -161,12 +175,15 @@ Deno.serve(async req=>{
   const b=JSON.parse(raw);if(!b||typeof b!=="object")throw new Fault("Solicitud no válida.");
   if(["list","save","publish","close","results"].includes(b.action)){
    const i=await admin(req,b.initiativeId);const scope="initiative_id=eq."+i.id;
-   if(b.action==="list")return out({routes:(await api("/rest/v1/hlr_routes?"+scope+"&select="+routeFields+"&order=created_at.desc&limit=100")).map(view)});
+   if(b.action==="list"){
+    const kind=b.kind==="tutor"?"&definition->tutorAssignment=not.is.null":b.kind==="route"?"&definition->tutorAssignment=is.null":"";
+    return out({routes:(await api("/rest/v1/hlr_routes?"+scope+kind+"&select="+routeFields+"&order=created_at.desc&limit=100")).map(view)});
+   }
    if(b.action==="save"){
-    const d={...definition(b.definition,true),revision:random()};
+    const d=attachTutorAssignment(i,{...definition(b.definition,true),revision:random()});
     for(const st of d.steps)if(st.video&&!st.video.path.startsWith(i.id+"/"))throw new Fault("El video pertenece a otra iniciativa.",403);
     checkSize(d);
-    const quota=Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
+    const quota=d.tutorAssignment?1:Number(b.maxAttempts??50);if(!Number.isInteger(quota)||quota<1||quota>100)throw new Fault("Límite entre 1 y 100 participantes.");
     const data={definition:d,max_attempts:quota};
     if(b.routeId){
      if(!uuid.test(b.routeId))throw new Fault("Ruta no válida.");
@@ -174,7 +191,8 @@ Deno.serve(async req=>{
      if(rows.length!==1)throw new Fault("Solo se puede modificar un borrador.",409);
      return out({route:view(rows[0])});
     }
-    const existing=await api("/rest/v1/hlr_routes?"+scope+"&status=neq.closed&select=id&limit=25");if(existing.length>=25)throw new Fault("Máximo 25 rutas abiertas o en borrador.",409);
+    const limit=d.tutorAssignment?100:25,kind=d.tutorAssignment?"&definition->tutorAssignment=not.is.null":"&definition->tutorAssignment=is.null";
+    const existing=await api("/rest/v1/hlr_routes?"+scope+kind+"&status=neq.closed&select=id&limit="+limit);if(existing.length>=limit)throw new Fault(d.tutorAssignment?"Máximo 100 tutores abiertos o en borrador.":"Máximo 25 rutas abiertas o en borrador.",409);
     const rows=await api("/rest/v1/hlr_routes",{...data,initiative_id:i.id,token:random()},{...service,Prefer:"return=representation"});
     return out({route:view(rows[0])});
    }
@@ -207,9 +225,10 @@ Deno.serve(async req=>{
    const rows=await api("/rest/v1/hlr_routes?token=eq."+b.token+"&status=eq.published&select="+routeFields);
    if(rows.length!==1)throw new Fault("La ruta no está disponible.",404);
    const r=rows[0],d=r.definition,account=d.identityMode==="account";
-   if(account&&b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true});
+   if(account&&b.action==="info"&&!req.headers.get("authorization"))return out({loginRequired:true,isTutorAssignment:!!d.tutorAssignment});
    const u=account?await auth(req):null;
-   if(b.action==="info")return out({title:d.title,description:d.description,topic:d.topic,identityMode:d.identityMode,loginRequired:account,participant:u?.identifier||"",total:d.steps.length,startsAt:d.startsAt||''});
+   if(account&&d.tutorAssignment&&(!u?.verifiedEmail||u.verifiedEmail!==d.tutorAssignment.accountEmail))throw new Fault("Esta invitación pertenece a otra cuenta verificada.",403);
+   if(b.action==="info")return out({title:d.title,description:d.description,topic:d.topic,identityMode:d.identityMode,loginRequired:account,isTutorAssignment:!!d.tutorAssignment,participant:u?.identifier||"",total:d.steps.length,startsAt:d.startsAt||''});
    if(d.startsAt&&Date.parse(d.startsAt)>Date.now())throw new Fault('La ruta todavía no está habilitada.',409);
    if(b.consent!==true)throw new Fault("Debes aceptar el registro de la actividad.");
    const session=random(),state=await rpc("hlr_enroll",{p_token:b.token,p_hash:await hash(session),p_user:u?.id||null,p_participant:u?.identifier||clip(b.participant,120)});

@@ -100,13 +100,13 @@ function csResumeSimulation(x){
  if(typeof labAdaptiveGet==='function')labAdaptiveGet(x).freeOnly=true;
  return true;
 }
-function csLeave(){if(csUI){csUI.sharedExport=null;csUI.routesOpen=false;}if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;if(typeof cacMessagesOpen!=='undefined')cacMessagesOpen=false;}
+function csLeave(){if(csUI){csUI.sharedExport=null;csUI.routesOpen=false;csUI.tutorOpen=false;}if(csUI?.simulationOpen)csCloseSimulation(false);csStopMedia();csMediaRelease();csActive=false;if(typeof cacMessagesOpen!=='undefined')cacMessagesOpen=false;}
 function csClear(){csLeave();csUI=null;}
 function csCanChange(s){return !s.busy&&csCanLeaveInstruction()&&(!s.dirty||confirm('Tienes cambios sin guardar en el recurso. ¿Descartarlos?'));}
 function csNavHTML(){
  if(!csActive)return '';
- const back=csUI?.inbox||csUI?.simulationOpen?'':'<button class="secondary cs-small" onclick="csBackToInbox()">← Acciones de aprendizaje</button>';
- const routes=typeof lrOpen==='function'&&!current()?.temporary&&!csUI?.simulationOpen?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje ↗</button>':'';
+ const back=csUI?.inbox||csUI?.simulationOpen||csUI?.tutorOpen?'':'<button class="secondary cs-small" onclick="csBackToInbox()">← Acciones de aprendizaje</button>';
+ const routes=typeof lrOpen==='function'&&!current()?.temporary&&!csUI?.simulationOpen&&!csUI?.tutorOpen?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje ↗</button>':'';
  return '<nav class="cs-nav cs-learning-nav" aria-label="Estudio de contenidos">'+back+'<button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button>'+routes+'</nav>';
 }
 
@@ -130,7 +130,7 @@ function csSelectAction(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));if(!row||row.ref===s.ref)return;
  csPrepare(row.index);
 }
-function csPhase(n){const s=csGet(current());if(s.busy)return;csCloseSimulation(false);csStopMedia();s.phase=Number(n);csRefresh();}
+function csPhase(n){const s=csGet(current());if(s.busy||s.tutorOpen&&typeof ltCanLeave==='function'&&!ltCanLeave())return;s.tutorOpen=false;csCloseSimulation(false);csStopMedia();s.phase=Number(n);csRefresh();}
 function csNew(kind){
  const x=current(),s=csGet(x),row=csRow(x,s);if(!row||!CS_FORMATS[kind]||!csCanChange(s))return;
  csResetDraft(s);s.inbox=false;s.kind=kind;s.draft=csBlank(kind,csClip(row.action.learningDesign?.topic||row.action.name,150));s.phase=CS_FORMATS[kind].phase;csRefresh();return true;
@@ -364,8 +364,12 @@ function csPreviewHTML(kind,d,s){
 }
 function csTile(kind){const f=CS_FORMATS[kind];return '<button type="button" class="cs-tile" onclick="csNew(\''+kind+'\')"><span class="cs-tile-symbol" aria-hidden="true">'+f.icon+'</span><strong>'+f.label+'</strong><small>'+csEsc(f.desc)+'</small><span class="cs-tile-arrow" aria-hidden="true">↗</span></button>';}
 function csPhasesHTML(s){
- const phases=[['✎','Crear','Lecturas, guías y evaluaciones'],['▷','Producir','Audio, video e infografía'],['◎','Practicar','Simulaciones con IA']];
+ const phases=[['✎','Crear','Lecturas, guías y evaluaciones'],['▷','Producir','Audio, video e infografía'],['◎','Practicar','Simulaciones y tutores con IA']];
  return '<div class="cs-phases" role="group" aria-label="Fases del estudio">'+phases.map((p,i)=>'<button type="button" class="'+(s.phase===i+1?'is-active':'')+'" aria-pressed="'+(s.phase===i+1)+'" onclick="csPhase('+(i+1)+')" '+(s.busy?'disabled':'')+'><span class="cs-phase-title"><span class="cs-phase-icon" aria-hidden="true">'+p[0]+'</span><strong>'+p[1]+'</strong></span><small>'+p[2]+'</small></button>').join('')+'</div>';
+}
+function csPracticeTiles(){
+ return '<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>'+
+ (typeof ltOpen==='function'?'<button type="button" class="cs-tile" onclick="ltOpen()"><span class="cs-tile-symbol">◎</span><strong>Tutor personal IA</strong><small>Configura, asigna y acompaña el aprendizaje individual</small><span class="cs-tile-arrow">›</span></button>':'')+'</div>';
 }
 function csSimulationPanel(x){
  return '<section class="cs-simulation"><div class="cs-simulation-heading"><button type="button" class="secondary cs-small" onclick="csCloseSimulation()">← Volver a Practicar</button><strong>Simulación con IA</strong></div>'+
@@ -394,9 +398,10 @@ function csFromInstruction(index,kind){
 function csStudio(x){
  const s=csGet(x),rows=csLearningRows(x),row=csRow(x,s);
  if(s.inbox)return csInbox(x,s);
+ if(s.tutorOpen&&typeof ltRender==='function')return '<section class="cs-studio"><header class="cs-header"><h2>Estudio de contenidos</h2></header>'+csPhasesHTML(s)+ltRender(x)+'</section>';
  if(s.routesOpen&&typeof lrRender==='function')return lrRender(x);
  if(s.preview&&s.kind==='video'&&typeof queueMicrotask==='function'){queueMicrotask(csMediaMount);if(typeof vlPreviewMount==='function')queueMicrotask(vlPreviewMount);}
- if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csTopicMenu(x,s,rows)+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?'<div class="cs-tiles"><button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Configura una práctica de conocimiento o comportamiento</small><span class="cs-tile-arrow">↗</span></button></div><p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
+ if(!row)return '<section class="panel cs-studio"><h2>Estudio de contenidos</h2>'+csTopicMenu(x,s,rows)+csPhasesHTML(s)+(s.simulationOpen?csSimulationPanel(x):s.phase===3?csPracticeTiles()+'<p class="cs-note">Crea una acción para vincular evaluaciones y recursos.</p>':'<p>Crea una acción en el plan de cambio para vincular tus recursos.</p><button class="secondary" onclick="go(\'Intervenciones\')">Ver plan de cambio</button>')+'</section>';
  const a=row.action,resources=csResources(a),aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',topic=a.learningDesign?.topic||a.communicationDesign?.topic||'',beh=typeof ddBehavior==='function'&&typeof ddBehaviorIds==='function'?ddBehavior(x,ddBehaviorIds(a))?.name:'';
  const tiles=s.phase!==3?Object.keys(CS_FORMATS).filter(k=>CS_FORMATS[k].phase===s.phase).map(k=>csTile(k)).join(''):
   '<button type="button" class="cs-tile" onclick="csSimulation()"><span class="cs-tile-symbol">◌</span><strong>Simulación con IA</strong><small>Practica conocimientos y comportamientos</small><span class="cs-tile-arrow">›</span></button>';
@@ -406,7 +411,7 @@ function csStudio(x){
  (typeof faRowLinks==='function'?faRowLinks(x,row,'learning'):'')+
  '<div class="cs-context">'+(a.learningDesign?.format?'<span>'+csEsc(a.learningDesign.format)+'</span>':'')+(aud?'<span>'+csEsc(aud)+'</span>':'')+(topic?'<span>'+csEsc(topic)+'</span>':'')+(beh?'<span>'+csEsc(beh)+'</span>':'')+'<span>'+resources.length+' '+(resources.length===1?'recurso':'recursos')+'</span></div>'+(summary?'<small class="cs-note">'+csEsc(summary)+'</small>':'')+csOpenScope(x,row)+csInstructionEditor(x,row,s)+csPhasesHTML(s);
  if(s.simulationOpen)return header+csSimulationPanel(x)+'</section>';
- return header+(s.phase!==3?csInstructionPanel(x,a,row.index,s.phase):'')+'<div class="cs-tiles">'+tiles+'</div>'+limitations+
+ return header+(s.phase!==3?csInstructionPanel(x,a,row.index,s.phase):'')+(s.phase===3?csPracticeTiles():'<div class="cs-tiles">'+tiles+'</div>')+limitations+
  '<details class="cs-library" '+(resources.length&&s.phase!==3?'open':'')+'><summary>Recursos de la acción <small>'+resources.length+'</small></summary>'+(resources.length?'<div class="cs-library-list">'+resources.map(r=>'<button type="button" class="secondary cs-resource '+(r.id===s.id?'is-active':'')+'" aria-pressed="'+(r.id===s.id)+'" data-cs-id="'+csEsc(r.id)+'" onclick="csLoad(this.dataset.csId)" '+(s.busy?'disabled':'')+'><span>'+CS_FORMATS[r.kind].icon+'</span><div><strong>'+csEsc(r.content.title)+'</strong><small>'+CS_FORMATS[r.kind].label+'</small></div><span>›</span></button>').join('')+'</div>':'<p class="cs-note">No hay recursos guardados.</p>')+'</details>'+
  '<p data-cs-notice class="cs-notice '+(s.noticeError?'cs-notice-error':'')+'" '+(s.noticeInline&&s.draft&&CS_FORMATS[s.kind]?.phase===s.phase?'hidden':'')+' role="status">'+csEsc(s.notice)+'</p>'+
  (s.draft&&CS_FORMATS[s.kind]?.phase===s.phase?'<div class="cs-workspace">'+csEditor(s)+'<section class="cs-preview" data-cs-preview>'+(s.preview?csPreviewHTML(s.kind,s.draft,s):'<div class="cs-preview-empty"><span aria-hidden="true">◇</span><p>Completa el recurso y abre la vista previa.</p></div>')+'</section></div>':'')+'</section>';
@@ -518,13 +523,13 @@ function csInbox(x,s){
   return {phase,html:'<button type="button" data-fa-index="'+index+'" class="cac-direct-item ca-job" onclick="csPrepare('+index+')"><span><strong>'+csEsc(a.name)+'</strong><small>'+csEsc(context.join(' · '))+'</small></span><span>'+statuses[phase]+' ↗</span></button>'};
  }).sort((a,b)=>a.phase-b.phase);
  const visible=jobs.filter(j=>!s.filter||statuses[j.phase]===s.filter);
- return '<section class="cs-studio cac-launch"><header class="cs-header"><h2>Estudio de contenidos</h2><label>Estado<select onchange="csGet(current()).filter=this.value;csRefresh()"><option value="">Todos</option>'+statuses.map(label=>'<option '+(s.filter===label?'selected':'')+'>'+label+'</option>').join('')+'</select></label></header>'+
+ return '<section class="cs-studio cac-launch"><header class="cs-header"><h2>Estudio de contenidos</h2>'+ (typeof ltOpen==='function'?'<button type="button" class="secondary" onclick="ltOpen(true)">Tutor personal IA ↗</button>':'')+'<label>Estado<select onchange="csGet(current()).filter=this.value;csRefresh()"><option value="">Todos</option>'+statuses.map(label=>'<option '+(s.filter===label?'selected':'')+'>'+label+'</option>').join('')+'</select></label></header>'+
  '<div class="cac-direct-list">'+(visible.map(j=>j.html).join('')||'<p>No hay acciones para esta selección.</p>')+'</div>'+
  (typeof faControls==='function'?faControls(x,'learning'):'')+'</section>';
 }
 function csBackToInbox(){
  const s=csGet(current());if(s.busy||!csCanLeaveInstruction())return;
- csCloseSimulation(false);csStopMedia();s.inbox=true;s.filter='';csRefresh();
+ csCloseSimulation(false);csStopMedia();s.tutorOpen=false;s.inbox=true;s.filter='';csRefresh();
 }
 function csPrepare(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));
@@ -533,7 +538,7 @@ function csPrepare(index){
   if(!csCanChange(s))return;
   csResetDraft(s);s.ref=row.ref;
  }
- s.inbox=false;
+ s.inbox=false;s.tutorOpen=false;
  const a=row.action,kind=csPlannedKind(a);
  if(s.draft&&s.dirty){s.phase=CS_FORMATS[s.kind].phase;return csRefresh();}
  csResetDraft(s);s.phase=CS_FORMATS[kind]?.phase||1;
@@ -552,6 +557,7 @@ function csKeepInstruction(){
  return !f||typeof hcxFormChanged!=='function'||!hcxFormChanged(f)||csSaveInstruction({target:f,preventDefault(){}});
 }
 function csCanLeaveInstruction(){
+ if(csUI?.tutorOpen&&typeof ltCanLeave==='function'&&!ltCanLeave())return false;
  const f=typeof document!=='undefined'&&document.querySelector?.('#cs-instruction-form');
  if(!f||typeof hcxFormChanged!=='function'||!hcxFormChanged(f))return true;
  if(!confirm('¿Descartar los cambios sin guardar del diseño instruccional?'))return false;
