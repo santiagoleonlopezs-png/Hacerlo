@@ -4,7 +4,7 @@ import re
 import time
 from urllib.error import HTTPError, URLError
 from interpretation import INTERPRETATION_MODELS, provider_error_details
-from network_board import validate_network, decode_network, network_schema, RELATIONS, RESOURCES
+from network_board import validate_network, decode_network, network_schema, RELATIONS, RESOURCES, is_legacy_network, upgrade_legacy_network
 
 GRAPH_TYPES = ('Barrera', 'Facilitador', 'Intervención', 'Tecnología', 'Plataforma',
                'Base de datos', 'Repositorio', 'Documento', 'Herramienta',
@@ -25,7 +25,7 @@ def validate_board(board):
             raise ValueError('Referencias del tablero no válidas.')
         if len({r['ref'] for r in rows}) != len(rows):
             raise ValueError('Referencias duplicadas.')
-    if board['kind'] == 'graph' and board['mode'] != 'analyze':
+    if board['kind'] == 'graph' and board['mode'] != 'analyze' and not is_legacy_network(board):
         validate_network(board)
     return board
 
@@ -117,6 +117,9 @@ def decode_board(data, board):
 
 def request_board(context, board, headers, post, deadline):
     validate_board(board)
+    if is_legacy_network(board):
+        board = upgrade_legacy_network(context, board)
+        validate_network(board)
     def obj(fields):
         return {'type': 'object', 'properties': {k: {'type': 'string'} for k in fields},
                 'required': list(fields), 'additionalProperties': False}

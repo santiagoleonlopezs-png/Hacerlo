@@ -17,6 +17,8 @@ CRITICAL = [
     "assets/css/disenos-activacion.css",
     "src/core/personas-audiencias.js",
     "src/core/app.js",
+    "src/modules/analisis/tableros-ia.js",
+    "src/modules/analisis/grafos.js",
     "src/modules/medicion/dashboard.js",
     "src/modules/medicion/dashboard.css",
     "src/modules/medicion/integrada.js",
@@ -110,3 +112,4 @@ if __name__ == "__main__":
         prepare(args.site, os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_NUMBER"])
     else:
         verify(args.site, args.base, args.attempts)
+

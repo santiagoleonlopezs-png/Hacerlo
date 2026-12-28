@@ -55,7 +55,7 @@ def health():
         'ai': 'openrouter-configured' if os.getenv('OPENROUTER_API_KEY') else 'not-configured',
         'abm': 'experimental-v1.2',
         'adaptive_lab': 'practice-v3-conversation',
-        'board_ai': 'network-v2',
+        'board_ai': 'network-v2-compat',
         'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
         'learning_design': 'instructional-v3',

@@ -1,7 +1,7 @@
 import json
 import time
 import unittest
-from board_ai import decode_board, request_board
+from board_ai import decode_board, request_board, validate_board
 
 def answer(nodes=None, edges=None, finish='stop', alerts=None):
     return {'choices':[{'finish_reason':finish,'message':{'content':json.dumps({
@@ -85,6 +85,48 @@ class BoardAI(unittest.TestCase):
         self.assertIn('alerts',schema['required'])
         self.assertIn('basis',schema['properties']['edges']['items']['required'])
         self.assertEqual(len(output['edges']),1)
+
+    def test_legacy_tab_does_not_get_422_or_old_artificial_hub(self):
+        board=self.graph()
+        for key in ('networkVersion','factors','evidence'):
+            board.pop(key)
+        board['catalog'] += [{'ref':'c1','name':'Proporcionar los insumos','type':'Comportamiento'},
+                             {'ref':'c2','name':'Demora en la carga','type':'Barrera'}]
+        context={'initiative':{'diagnosis':{'findings':{'examples':[{'text':'Equipo registrado utiliza Portal; Demora en la carga.'}]}},
+                              'design':{'audiences':{'examples':[{'id':'team','name':'Equipo registrado'}]}}}}
+        original=json.dumps(board)
+        self.assertEqual(validate_board(board),board)
+        calls=[]
+        def post(url,body,headers,timeout):
+            calls.append(body)
+            request=json.loads(body['messages'][1]['content'])['board']
+            self.assertEqual(request['networkVersion'],2)
+            self.assertEqual([r['ref'] for r in request['catalog']],['c0'])
+            self.assertEqual(request['factors'][0]['name'],'Demora en la carga')
+            r=request['evidence'][0]['ref']
+            alert={'from':'p1','to':'e0','relation':'Utiliza','factor':'f0','basis':r,'reason':'Demora observada'}
+            return answer([node(source='c0'),node('p2',source='c1'),node('p3',source='c2')],
+                          [edge('p1','e0',relation='Utiliza',basis=r),edge('p2','p1',relation='Influye en',basis=r)],alerts=[alert])
+        output=request_board(context,board,{},post,time.monotonic()+55)['board_proposal']
+        self.assertEqual(len(calls),1)
+        self.assertEqual(json.dumps(board),original)
+        self.assertEqual([n['name'] for n in output['nodes']],['Equipo registrado'])
+        self.assertEqual(len(output['edges']),1)
+        self.assertEqual(len(output['alerts']),1)
+        self.assertIn('Recarga HACERLO',output['analysis'])
+        self.assertIn('Demora en la carga',output['analysis'])
+
+    def test_legacy_no_evidence_and_unknown_version(self):
+        board=self.graph()
+        for k in ('networkVersion','evidence','factors'):
+            board.pop(k)
+        def post(url,body,headers,timeout):
+            return answer([node(source='c0')],[edge('p1','e0',relation='Utiliza',basis='r0')])
+        result=request_board({},board,{},post,time.monotonic()+55)['board_proposal']
+        self.assertEqual(result['edges'],[])
+        self.assertIn('No se encontraron relaciones',result['analysis'])
+        with self.assertRaises(ValueError):
+            validate_board(dict(board,networkVersion=99))
 
     def test_alert_only_on_existing_link(self):
         board=self.graph()
