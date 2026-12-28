@@ -39,7 +39,7 @@ export function snapshotOf(r,initiativeId,artifact){
  const kind=r?.kind,d=r?.content,title=clip(d?.title,150),summary=clip(d?.summary,450);
  if(!kinds.includes(kind)||!title)throw new Fault('El recurso no está completo.');
  const s={kind,title,summary};
- if(kind==='video')s.video=video(d.learningVideo||artifact,initiativeId);
+ if(kind==='video')s.video=video(d.learningVideo||{...artifact,question:d.videoQuestion||null},initiativeId);
  if(kind!=='quiz'&&!(kind==='video'&&d.learningVideo)){
   s.sections=list(d.sections).map(b=>({heading:clip(b?.heading,120),body:clip(b?.body,1500)}));
   if(!s.sections.length||s.sections.length>8||s.sections.some(b=>!b.heading||!b.body))throw new Fault('Completa los bloques de contenido.');

@@ -2,6 +2,7 @@ name: HACERLO V2 - Motor científico ABM
 on:
   push:
     branches:
+      - feature/centro-activacion-p3-preguntas
       - feature/v2-motor-agentes-cientifico
       - feature/v2-laboratorio-visual
       - feature/v2-audiencias-sistema-visual
@@ -11,6 +12,7 @@ on:
   pull_request:
     branches:
       - hacerlo-v2-modular
+      - feature/centro-activacion-p2-enlaces
 
 jobs:
   verificar-v2:
@@ -48,6 +50,7 @@ jobs:
         run: |
           node tests/recursos_estabilidad_p1.cjs
           node tests/recursos_enlace_p2.cjs
+          node tests/preguntas_ia_p3.cjs
       - name: Motor de inteligencia comportamental adaptativa
         run: |
           node tests/motor_adaptativo_v1.cjs

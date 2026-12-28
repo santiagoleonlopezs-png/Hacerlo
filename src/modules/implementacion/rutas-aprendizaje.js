@@ -144,6 +144,7 @@ function lrResourceSteps(entry,day){
  const text=[d.summary,...lrList(d.sections).map(q=>[q.heading,q.body].filter(Boolean).join(': '))].filter(Boolean).join('\n\n');
  const quiz=(q,i)=>({...lrStep(),kind:'quiz',day,title:d.title,body:q.question,options:[...q.options],correctIndex:q.correctIndex,feedback:q.feedback,resourceRef:ref(i)});
  if(r.kind==='video'&&d.learningVideo)return [{...lrStep(),kind:'video',day,title:d.title,body:d.summary||'Reproduce el video de aprendizaje.',video:JSON.parse(JSON.stringify(d.learningVideo)),resourceRef:ref()}];
+ if(r.kind==='video'&&d.videoQuestion)throw Error('Para medir el video con pregunta en una ruta, expórtalo y cárgalo como video terminado en el Estudio. Se conservará la pregunta.');
  if(r.kind==='quiz')return lrList(d.questions).map(quiz);
  if(r.kind==='capsuleQuiz'){
   const q=lrList(d.questions)[0];if(!q||!text||text.length>1800)throw Error('Revisa el contenido y la pregunta de la cápsula en el Estudio.');

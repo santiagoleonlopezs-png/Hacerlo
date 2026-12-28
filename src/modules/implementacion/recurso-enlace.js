@@ -31,7 +31,9 @@ async function csLinkArtifact(x,s,d,stillCurrent){
  const file=new File([last.blob],last.name,{type:mime});
  if(file.size>VL_LIMIT)throw Error('El video supera 1 GB.');
  csLinkNotice(s,'Cargando el video en la nube…');
- const duration=await vlDuration(file),[path,...parts]=await vlUploadParts(file,x,mime,ext,s);
+ const duration=await vlDuration(file);
+ if(d.videoQuestion?.at!=='end'&&d.videoQuestion&&d.videoQuestion.at>=duration)throw Error('La pregunta está configurada después de finalizar el video. Corrige el segundo y vuelve a guardar.');
+ const [path,...parts]=await vlUploadParts(file,x,mime,ext,s);
  if(!stillCurrent())throw Error('El recurso cambió mientras se cargaba.');
  return {path,parts,mime,duration,threshold:90};
 }

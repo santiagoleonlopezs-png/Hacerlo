@@ -651,6 +651,7 @@ class CommunicationDesignRequest(BaseModel):
     studio_action_id: str = Field(default="", max_length=100)
     studio_action_name: str = Field(default="", max_length=600)
     studio_brief: str = Field(default="", max_length=800)
+    studio_question_source: str = Field(default="", max_length=12000)
     bias: Optional[str] = Field(default=None, min_length=1, max_length=50)
     biases: Optional[List[str]] = Field(default=None, min_length=1, max_length=30)
 
@@ -687,7 +688,8 @@ def ai_communication_design(payload: CommunicationDesignRequest, authorization: 
         if payload.studio_kind:
             state, index = production_scope(state, payload.studio_action_index, payload.open_production_id, "learning")
             context = studio_context(state, index, payload.studio_action_id,
-                                     payload.studio_action_name, payload.studio_kind, payload.studio_brief)
+                                     payload.studio_action_name, payload.studio_kind, payload.studio_brief,
+                                     payload.studio_question_source)
         elif payload.open_production_id and payload.learning and payload.instructional_design:
             from communication_design import open_instruction_context
             state, _ = production_scope(state, None, payload.open_production_id, "learning")
