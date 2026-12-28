@@ -155,3 +155,38 @@ console.log('Micrófono: respuesta final enviada automáticamente; sin duplicar 
  ctx.labAdaptiveRepeat();assert.equal(s.history.length,0);
  console.log('Práctica por roles: formulario, pesos, perfil y apertura humana sin turno artificial OK.');
 }
+
+
+// El botón principal permanece visible y usable: la validación muestra y enfoca
+// los requisitos pendientes. Un guion base sirve como tema sin volver a escribirlo.
+{
+ const x={id:'generate-fix',behaviors:[{id:'b',name:'Orientar al cliente'}],audiences:[{id:'a',name:'Asesores'}]};
+ const feedback={textContent:''};
+ const details={tagName:'DETAILS',open:false,querySelector:()=>({focus:()=>{focused='behavior'}})};
+ let focused='',calls=0;
+ const doc={getElementById:id=>id==='hla-generate-feedback'?feedback:id==='hla-behavior-picker'?details:id==='hla-audience-picker'?{tagName:'DETAILS',querySelector:()=>({focus:()=>{focused='audience'}})}:id==='hla-participantRole'?{focus:()=>{focused='role'}}:null};
+ const ctx={safe:box.safe,cloudUserId:'u',current:()=>x,document:doc,confirm:()=>true};
+ vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/modules/implementacion/laboratorio-adaptativo.js','utf8'),ctx);
+ const s=ctx.labAdaptiveGet(x);
+ const getButton=()=>ctx.renderAdaptiveLabPanel(x).match(/<button id="hla-generate"[^>]*>/)[0];
+ assert.match(getButton(),/class="primary cs-small"/);assert.doesNotMatch(getButton(),/\bdisabled\b/);
+ assert.match(ctx.renderAdaptiveLabPanel(x),/seleccionar un comportamiento objetivo.*seleccionar una audiencia.*seleccionar un tema o escribir el guion base/);
+ ctx.labAdaptiveRun=(op,apply)=>{calls++;assert.equal(op,'generate');apply({scenario:{title:'Atender al cliente',role:'Cliente',participantRole:'Asesor',criteria:['Escuchar','Orientar'],techniques:[]}},s)};
+ ctx.labAdaptiveGenerate();assert.equal(calls,0);assert.equal(details.open,true);assert.equal(focused,'behavior');
+ s.behavior='b';ctx.labAdaptiveGenerate();assert.equal(calls,0);assert.equal(focused,'audience');
+ s.audienceIds=['a'];
+ ctx.labAdaptiveDraftChange({dataset:{field:'brief'},value:'Un cliente nuevo no sabe qué producto pedir y el asesor debe guiarlo.'});
+ assert.equal(ctx.labAdaptiveCanGenerate(x,s),true);
+ assert.match(feedback.textContent,/guion base se utilizará/);
+ ctx.labAdaptiveDraftChange({dataset:{field:'role'},value:'Cliente'});
+ ctx.labAdaptiveDraftChange({dataset:{field:'participantRole'},value:'cliente'});
+ ctx.labAdaptiveGenerate();assert.equal(calls,0);assert.equal(focused,'role');assert.match(feedback.textContent,/distintos/);
+ ctx.labAdaptiveDraftChange({dataset:{field:'participantRole'},value:'Asesor'});
+ s.busy=true;assert.match(getButton(),/\bdisabled\b/);ctx.labAdaptiveGenerate();assert.equal(calls,0);s.busy=false;
+ ctx.labAdaptiveGenerate();assert.equal(calls,1);assert.equal(s.topic,'Un cliente nuevo no sabe qué producto pedir y el asesor debe guiarlo.');
+ assert.equal(s.scenario.rolesExplicit,true);
+ assert.equal(ctx.labAdaptiveEffectiveTopic({...s,topic:'Tema elegido'}),'Tema elegido');
+ assert.equal(ctx.labAdaptiveEffectiveTopic({...s,topic:'',scenario:{brief:'Guion guardado'}}),'Guion guardado');
+ assert.equal(ctx.labAdaptiveCanGenerate({id:'empty',audiences:[],behaviors:[]},{behavior:'__transversal__',audienceIds:['__transversal__'],training:'learning',topic:'Tema'}),false);
+ console.log('Generación de prácticas: botón homologado, foco de validación, guion como tema y protección contra doble envío OK.');
+}
