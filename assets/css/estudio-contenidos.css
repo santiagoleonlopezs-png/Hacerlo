@@ -156,3 +156,8 @@
 .cs-message-types label{display:grid;gap:5px;flex:1 1 190px;font-weight:500}
 .cs-launch-card.cs-comm[aria-expanded=true]{border-color:#45cfba!important}
 .cs-comm[aria-expanded=true] .cs-launch-arrow{transform:rotate(180deg)}
+
+/* Estado visible junto a los controles de guardado y vista previa. */
+.cs-action-notice{overflow-wrap:anywhere;line-height:1.5}
+.cs-notice-error{color:#f2a2a2}
+.cs-notice[hidden]{display:none!important}

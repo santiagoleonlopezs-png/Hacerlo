@@ -302,3 +302,10 @@
 
 #aud-audience-list{display:block;max-height:none;overflow:visible}
 #aud-audience-list .aud-danger:not(:disabled){color:#ffb8b8;border-color:#a65b67}
+
+/* Subnavegación de Distribución: misma escala y estados de la navegación superior. */
+.ah-map-content>.ah-distribution-tabs{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;width:auto;margin:0 0 12px}
+.ah-map-content>.ah-distribution-tabs button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:auto;max-width:100%;min-width:0;min-height:40px;margin:0;padding:8px 12px;font-size:12px;font-weight:550;line-height:1.25;border-radius:9px;text-align:center;white-space:normal;text-wrap:balance;overflow-wrap:anywhere}
+.ah-map-content>.ah-distribution-tabs button:not(.is-active){border:1px solid var(--hp-line-active,#376680);background:rgba(var(--hp-raised-rgb,26,66,89),.44);color:#d3edf7}
+.ah-map-content>.ah-distribution-tabs button:not(.is-active):hover{border-color:#62c4bd;background:#17415a}
+@media(max-width:510px){.ah-map-content>.ah-distribution-tabs button{flex:1 1 110px;padding:8px 7px}}
