@@ -72,7 +72,7 @@ function csNormalize(kind,raw){
  const sections=csList(raw?.sections).slice(0,8).map(r=>({heading:csClip(r.heading,120),body:csClip(r.body,['video','infographic'].includes(kind)?220:1500),narration:kind==='video'?csClip(r.narration,650):''}));
  if(!sections.length||sections.some(r=>!r.heading||!r.body))throw Error('Completa el encabezado y contenido de cada bloque.');
  if(['capsule','capsuleQuiz'].includes(kind)&&[summary,...sections.map(v=>v.heading+': '+v.body)].filter(Boolean).join('\n\n').length>(kind==='capsuleQuiz'?1800:2200))throw Error('La cápsula debe ser breve: reduce el texto para que pueda incluirse completa en una ruta.');
- return {title,summary,sections,...(kind==='capsuleQuiz'?{questions}:{}),...(kind==='video'&&raw?.production?{production:csProductionNormalize(raw.production)}:{})};
+ return {title,summary,sections,...(kind==='capsuleQuiz'?{questions}:{}),...(kind==='video'&&raw?.production?{production:csProductionNormalize(raw.production)}:{}),...(kind==='video'&&raw?.videoQuestion?{videoQuestion:csVideoQuestionNormalize(raw.videoQuestion)}:{})};
 }
 function csRefresh(){
  if(!csActive||typeof page==='undefined'||page!=='Centro de activación')return;
@@ -243,6 +243,70 @@ async function csGenerate(){
  }catch(err){if(csUI===s)s.notice=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Puedes editar el recurso manualmente; tus cambios se conservan.';}
  finally{clearTimeout(timer);if(csUI===s){s.busy=false;csRefresh();}}
 }
+// The question assistant sends only the current learning content, never the audience roster.
+const csQuestionState=new WeakMap();
+function csQuestionData(s){let v=csQuestionState.get(s.draft);if(!v){v={notes:'',proposal:null,source:'',notice:''};csQuestionState.set(s.draft,v);}return v;}
+function csQuestionSource(s){
+ const d=s.draft;if(!d)return '';
+ if(s.kind==='video'&&d.learningVideo)return csQuestionData(s).notes.trim();
+ return [d.summary,...csList(d.sections).flatMap(r=>[r.heading,r.body,s.kind==='video'?r.narration:''])].filter(Boolean).join('\n').trim();
+}
+function csQuestionNotes(el){const s=csGet(current());if(!s.busy&&s.draft)csQuestionData(s).notes=el.value;}
+function csQuestionHTML(s){
+ const v=csQuestionData(s),disabled=s.busy?'disabled':'',imported=s.kind==='video'&&!!s.draft.learningVideo,p=v.proposal;
+ return '<div class="cs-question-ai"><strong>✦ Asistente IA para la pregunta</strong>'+(imported?'<label>Transcripción o notas del video<textarea rows="3" maxlength="12000" oninput="csQuestionNotes(this)" '+disabled+' placeholder="Pega aquí el contenido que explica el video.">'+csEsc(v.notes)+'</textarea></label><small>La IA utiliza estas notas, no analiza el archivo de video.</small>':'<small>Genera una pregunta a partir del contenido actual del recurso.</small>')+
+ '<button type="button" class="secondary cs-small" onclick="csGenerateQuestion()" '+disabled+'>Generar pregunta con IA</button>'+
+ (p?'<div class="cs-proposal"><strong>'+csEsc(p.question)+'</strong><ol>'+p.options.map((o,i)=>'<li>'+csEsc(o)+(i===p.correctIndex?' <strong>· Correcta</strong>':'')+'</li>').join('')+'</ol><p>'+csEsc(p.feedback)+'</p><div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csUseQuestion()" '+disabled+'>Usar esta pregunta</button><button type="button" class="secondary cs-small" onclick="csDiscardQuestion()" '+disabled+'>Descartar</button></div></div>':'')+'<small role="status" aria-live="polite">'+csEsc(v.notice)+'</small></div>';
+}
+async function csGenerateQuestion(){
+ const x=current(),s=csGet(x),row=csRow(x,s),d=s.draft;
+ if(!row||!d||s.busy||!['capsuleQuiz','video'].includes(s.kind))return;
+ const v=csQuestionData(s),source=csQuestionSource(s),ref=s.ref,kind=s.kind;
+ if(source.length<40||source.length>12000){v.notice=source.length<40?'Agrega al menos 40 caracteres de contenido para generar la pregunta.':'Reduce el contenido a 12.000 caracteres para generar la pregunta.';csRefresh();return;}
+ if(!confirm('La IA recibirá el contenido actual del recurso. No incluyas datos personales ni secretos. ¿Generar una pregunta?'))return;
+ const active=()=>csUI===s&&csKey(current())===s.key&&s.ref===ref&&s.kind===kind&&s.draft===d;
+ s.busy=true;v.notice='Generando pregunta…';v.proposal=null;csRefresh();let timer;
+ try{
+  if(!cloudReady||!x._cloudId)throw Error('Inicia sesión y sincroniza la iniciativa para generar con IA.');
+  save();const synced=await confirmCloudSave();if(!synced?.ok)throw Error(synced?.message||'No se pudo sincronizar la iniciativa.');
+  const {data:{session}}=await sb.auth.getSession();if(!session?.access_token)throw Error('Tu sesión ha expirado.');
+  const controller=new AbortController();timer=setTimeout(()=>controller.abort(),143000);
+  const result=await fetch(SUPABASE_URL+'/functions/v1/hacerlo-ai-gateway',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'communication_design',payload:{initiative_id:x._cloudId,behavior_id:'__studio__',studio_kind:'question',studio_action_index:row.open?undefined:row.index,...(row.open?{open_production_id:row.action.id}:{}),studio_action_id:String(row.action.id||''),studio_action_name:String(row.action.name||'').slice(0,600),studio_question_source:source}}),signal:controller.signal});
+  const data=await result.json().catch(()=>({}));if(!result.ok)throw Error(typeof data.detail==='string'?data.detail:'No se pudo generar la pregunta (HTTP '+result.status+').');
+  const q=data.studioResource?.questions;if(!Array.isArray(q)||q.length!==1)throw Error('La IA no devolvió una pregunta válida.');
+  const proposal=csVideoQuestionNormalize({...q[0],at:'end'});
+  if(active()){v.proposal=proposal;v.source=source;v.notice='Revisa la respuesta y la retroalimentación antes de incorporar la pregunta.';}
+ }catch(err){if(active())v.notice=(err.name==='AbortError'?'La IA tardó demasiado.':err.message)+' Tu pregunta anterior no ha cambiado.';}
+ finally{clearTimeout(timer);if(active()){s.busy=false;csRefresh();}}
+}
+function csUseQuestion(){
+ const s=csGet(current());if(!s.draft||s.busy)return;const v=csQuestionData(s),p=v.proposal;if(!p)return;
+ if(v.source!==csQuestionSource(s)){v.proposal=null;v.notice='El contenido cambió. Genera una nueva pregunta.';csRefresh();return;}
+ const {at,...q}=p;
+ if(s.kind==='capsuleQuiz')s.draft.questions=[q];
+ else if(s.kind==='video'&&s.draft.learningVideo)s.draft.learningVideo.question={...q,at:s.draft.learningVideo.question?.at??'end'};
+ else if(s.kind==='video')s.draft.videoQuestion={...q,at:s.draft.videoQuestion?.at??'end'};
+ else return;
+ v.proposal=null;v.notice='Pregunta incorporada al borrador. Revisa, ajusta y guarda el recurso.';s.dirty=true;s.preview=false;s.answers={};csRefresh();
+}
+function csDiscardQuestion(){const s=csGet(current());if(!s.draft||s.busy)return;const v=csQuestionData(s);v.proposal=null;v.notice='Propuesta descartada.';csRefresh();}
+function csVideoQuestionNormalize(q){
+ const at=q.at==='end'?'end':Number(q.at),question=csClip(q.question,350),options=csList(q.options).map(v=>csClip(v,200)),correctIndex=Number(q.correctIndex),feedback=csClip(q.feedback,350);
+ if(at!=='end'&&(!Number.isInteger(at)||at<1||at>=3600))throw Error('Indica un segundo válido del video.');
+ if(!question||!feedback||options.length<2||options.length>5||!options.every(Boolean)||new Set(options.map(v=>v.toLowerCase())).size!==options.length||!Number.isInteger(correctIndex)||correctIndex<0||correctIndex>=options.length)throw Error('Completa la pregunta, 2 a 5 opciones distintas, respuesta correcta y retroalimentación.');
+ return {at,question,options,correctIndex,feedback};
+}
+function csGeneratedQuestionInput(k,value){
+ const s=csGet(current());if(s.busy||s.kind!=='video'||s.draft?.learningVideo||!s.draft)return;
+ if(k==='enabled'){s.draft.videoQuestion=value?{at:'end',question:'',options:['','',''],correctIndex:0,feedback:''}:null;}
+ else if(s.draft.videoQuestion){const q=s.draft.videoQuestion;if(k==='moment')q.at=value==='end'?'end':1;else if(k==='at')q.at=Number(value);else if(k==='options')q.options=value.split(/\r?\n/);else if(k==='correctIndex')q.correctIndex=Number(value)-1;else if(['question','feedback'].includes(k))q[k]=value;}
+ s.dirty=true;s.preview=false;s.answers={};
+ if(k==='enabled'||k==='moment')csRefresh();else {const status=document.querySelector('[data-cs-draft-status]');if(status)status.textContent='Cambios sin guardar';}
+}
+function csGeneratedQuestionHTML(s){
+ const q=s.draft.videoQuestion,disabled=s.busy?'disabled':'',field=(label,key,value)=>'<label>'+label+'<textarea rows="2" oninput="csGeneratedQuestionInput(\''+key+'\',this.value)" '+disabled+'>'+csEsc(value)+'</textarea></label>';
+ return '<div class="cs-combined-question"><strong>Pregunta de comprobación del video</strong><label class="vl-check"><input type="checkbox" '+(q?'checked':'')+' onchange="csGeneratedQuestionInput(\'enabled\',this.checked)" '+disabled+'> Agregar pregunta</label>'+csQuestionHTML(s)+(q?'<label>Momento<select onchange="csGeneratedQuestionInput(\'moment\',this.value)" '+disabled+'><option value="end" '+(q.at==='end'?'selected':'')+'>Al completar el video</option><option value="during" '+(q.at!=='end'?'selected':'')+'>Durante el video</option></select></label>'+(q.at!=='end'?'<label>Segundo del video<input type="number" min="1" max="3599" value="'+csEsc(q.at)+'" oninput="csGeneratedQuestionInput(\'at\',this.value)" '+disabled+'></label><small>Se valida el segundo contra la duración real al publicar.</small>':'')+field('Pregunta','question',q.question)+field('Opciones (una por línea)','options',csList(q.options).join('\n'))+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(q.correctIndex+1)+'" oninput="csGeneratedQuestionInput(\'correctIndex\',this.value)" '+disabled+'></label>'+field('Retroalimentación','feedback',q.feedback)+'<small>La pregunta aparece en el enlace interactivo, no dentro del archivo MP4/WebM. Para usarla en una ruta, exporta el video y cárgalo como video terminado; se conservará la pregunta.</small>':'')+'</div>';
+}
 function csUseProposal(){
  const s=csGet(current());if(!s.proposal||s.busy)return;
  if((s.dirty||s.id)&&!confirm('¿Usar la propuesta como un nuevo borrador independiente? El recurso guardado no se modificará.'))return;
@@ -269,8 +333,8 @@ function csEditor(s){
  '<details class="cs-ai" '+(!s.id&&!s.dirty?'open':'')+'><summary>✦ '+(combined?'Generar base de la cápsula con IA':'Generar borrador con IA')+'</summary><div class="cs-ai-body"><label>Indicaciones adicionales (opcional)<textarea rows="2" maxlength="800" oninput="csBrief(this)" '+disabled+' placeholder="Ej. tono cercano, un ejemplo del trabajo diario">'+csEsc(s.brief)+'</textarea></label><button type="button" class="secondary cs-small" onclick="csGenerate()" '+disabled+'>'+(s.busy?'Generando…':'Generar propuesta')+'</button></div></details>'+
  (s.proposal?'<div class="cs-proposal"><strong>Propuesta de IA</strong>'+csProposalHTML(s.kind,s.proposal)+'<div class="cs-buttons"><button type="button" class="secondary cs-small" onclick="csUseProposal()">Usar como borrador</button><button type="button" class="secondary cs-small" onclick="csDiscardProposal()">Descartar</button></div></div>':'')+
  csField('Título','title',d.title,null,0,150,disabled)+csField('Objetivo o descripción','summary',d.summary,null,2,450,disabled)+(s.kind==='video'?(typeof vlEditor==='function'?vlEditor(s):'')+csMediaEditor(s):'')+
- '<div class="cs-editor-head"><strong>'+(quiz?'Preguntas':'Contenido')+'</strong><button type="button" class="secondary cs-small" onclick="csAdd()" '+(blocks.length>=8?'disabled':disabled)+'>＋ '+(quiz?'Pregunta':'Bloque')+'</button></div>'+list+(combined?'<div class="cs-combined-question"><strong>Pregunta de comprobación</strong>'+csField('Pregunta','question',d.questions[0].question,0,2,350,disabled)+csField('Opciones (una por línea)','options',csList(d.questions[0].options).join('\n'),0,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(d.questions[0].correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="0" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',d.questions[0].feedback,0,2,350,disabled)+'</div>':'')+
- csResourceActions(s)+
+ '<div class="cs-editor-head"><strong>'+(quiz?'Preguntas':'Contenido')+'</strong><button type="button" class="secondary cs-small" onclick="csAdd()" '+(blocks.length>=8?'disabled':disabled)+'>＋ '+(quiz?'Pregunta':'Bloque')+'</button></div>'+list+(combined?'<div class="cs-combined-question"><strong>Pregunta de comprobación</strong>'+csQuestionHTML(s)+csField('Pregunta','question',d.questions[0].question,0,2,350,disabled)+csField('Opciones (una por línea)','options',csList(d.questions[0].options).join('\n'),0,3,1010,disabled)+'<label>Opción correcta (número)<input type="number" min="1" max="5" value="'+(Number(d.questions[0].correctIndex)+1)+'" data-cs-field="correctIndex" data-cs-index="0" oninput="csInput(this)" '+disabled+'></label>'+csField('Retroalimentación','feedback',d.questions[0].feedback,0,2,350,disabled)+'</div>':'')+
+ (s.kind==='video'?csGeneratedQuestionHTML(s):'')+csResourceActions(s)+
  (s.id&&!s.dirty&&row&&!row.open&&typeof lrOpenFromStudio==='function'?'<div class="cs-route-link"><span>Recurso listo para activar</span><button type="button" class="secondary cs-small" onclick="lrOpenFromStudio('+row.index+')">Usar en ruta de aprendizaje ↗</button></div>':'')+
  (s.id&&dest.length?'<details class="cs-reuse"><summary>Reutilizar recurso guardado</summary><label>Acción de destino<select id="cs-reuse-action">'+dest.map(r=>'<option value="'+r.index+'">'+csEsc(r.action.name)+'</option>').join('')+'</select></label><button type="button" class="secondary cs-small" onclick="csReuse()" '+disabled+'>Guardar copia</button></details>':'')+'</section>';
 }
@@ -286,7 +350,7 @@ function csPreviewHTML(kind,d,s){
   body=(kind==='capsuleQuiz'?d.sections.map(r=>'<article class="cs-reading"><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></article>').join('')+'<h4>Comprueba lo aprendido</h4>':'')+'<div class="cs-quiz-score">'+answered+'/'+d.questions.length+' respondidas'+(answered===d.questions.length?' · '+correct+'/'+d.questions.length+' correctas':'')+'</div>'+d.questions.map((q,i)=>'<article class="cs-question"><strong>'+csEsc(q.question)+'</strong>'+q.options.map((v,j)=>'<button type="button" class="secondary cs-answer '+(s.answers[i]===j?(j===q.correctIndex?'cs-correct':'cs-wrong'):'')+'" aria-pressed="'+(s.answers[i]===j)+'" onclick="csAnswer('+i+','+j+')">'+csEsc(v)+'</button>').join('')+(s.answers[i]!==undefined?'<p>'+csEsc(q.feedback)+'</p>':'')+'</article>').join('');
  }else if(kind==='video'){
   const i=Math.min(s.slide,d.sections.length-1),r=d.sections[i];
-  body='<div class="cs-slide'+(csProduction(d).avatar?' cs-slide-avatar':'')+'"><div class="cs-slide-copy"><small>'+csEsc(d.title)+'</small><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></div>'+csMediaPreview(d)+'<span class="cs-slide-brand">✣ HACERLO</span></div><div class="cs-slide-nav"><button type="button" class="secondary cs-small" onclick="csSlide(-1)" '+(!i?'disabled':'')+'>‹</button><small>'+String(i+1)+' / '+d.sections.length+'</small><button type="button" class="secondary cs-small" onclick="csSlide(1)" '+(i===d.sections.length-1?'disabled':'')+'>›</button></div>'+(r.narration?'<p class="cs-note">Locución: '+csEsc(r.narration)+'</p>':'')+csMediaAudioPreview(d);
+  body='<div class="cs-slide'+(csProduction(d).avatar?' cs-slide-avatar':'')+'"><div class="cs-slide-copy"><small>'+csEsc(d.title)+'</small><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></div>'+csMediaPreview(d)+'<span class="cs-slide-brand">✣ HACERLO</span></div><div class="cs-slide-nav"><button type="button" class="secondary cs-small" onclick="csSlide(-1)" '+(!i?'disabled':'')+'>‹</button><small>'+String(i+1)+' / '+d.sections.length+'</small><button type="button" class="secondary cs-small" onclick="csSlide(1)" '+(i===d.sections.length-1?'disabled':'')+'>›</button></div>'+(r.narration?'<p class="cs-note">Locución: '+csEsc(r.narration)+'</p>':'')+csMediaAudioPreview(d)+(d.videoQuestion?'<div class="cs-question"><strong>'+csEsc(d.videoQuestion.question)+'</strong><small> · '+(d.videoQuestion.at==='end'?'Al completar':'Segundo '+d.videoQuestion.at)+'</small>'+d.videoQuestion.options.map((o,i)=>'<button type="button" class="secondary cs-answer '+(s.answers[0]===i?(i===d.videoQuestion.correctIndex?'cs-correct':'cs-wrong'):'')+'" onclick="csAnswer(0,'+i+')">'+csEsc(o)+'</button>').join('')+(s.answers[0]!==undefined?'<p>'+csEsc(d.videoQuestion.feedback)+'</p>':'')+'</div>':'');
  }else if(kind==='infographic'){
   body='<div class="cs-infographic"><h3>'+csEsc(d.title)+'</h3><p>'+csEsc(d.summary)+'</p>'+d.sections.map(r=>'<article><strong>'+csEsc(r.heading)+'</strong><p>'+csEsc(r.body)+'</p></article>').join('')+'</div>';
  }else{
@@ -364,8 +428,10 @@ function csOpenSimulationForAction(index){
 function csFilename(d,ext){return (d.title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,70)||'recurso-hacerlo')+'.'+ext;}
 function csDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 function csHTML(kind,d){
+ const videoQ=kind==='video'?(d.learningVideo?.question||d.videoQuestion):null;
+ const questionHTML=q=>'<section><h2>'+csEsc(q.question)+'</h2><ul>'+q.options.map(o=>'<li>'+csEsc(o)+'</li>').join('')+'</ul><details><summary>Ver respuesta y explicación</summary><p><b>'+csEsc(q.options[q.correctIndex])+'</b></p><p>'+csEsc(q.feedback)+'</p></details></section>';
  const body=(kind==='capsuleQuiz'?d.sections.map(r=>'<section><h2>'+csEsc(r.heading)+'</h2><p>'+csEsc(r.body)+'</p></section>').join(''):'')+(['quiz','capsuleQuiz'].includes(kind)?d.questions.map(q=>'<section><h2>'+csEsc(q.question)+'</h2><ul>'+q.options.map(o=>'<li>'+csEsc(o)+'</li>').join('')+'</ul><details><summary>Ver respuesta y explicación</summary><p><b>'+csEsc(q.options[q.correctIndex])+'</b></p><p>'+csEsc(q.feedback)+'</p></details></section>').join(''):d.sections.map(r=>'<section><h2>'+csEsc(r.heading)+'</h2><p>'+csEsc(r.body)+'</p>'+(r.narration?'<p><i>Locución sugerida:</i> '+csEsc(r.narration)+'</p>':'')+'</section>').join(''));
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+csEsc(d.title)+'</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:860px;margin:auto;padding:32px;color:#18343c;background:#f2f7f7}h1{font-size:2rem;line-height:1.2}section{border-left:4px solid #168f88;background:#fff;padding:18px 24px;border-radius:10px;margin:14px 0}h2{font-size:1.2rem;margin:0 0 10px}p{white-space:pre-wrap}summary{cursor:pointer;color:#137a73}footer{margin-top:26px;font-size:12px;color:#48666d}@media print{body{background:#fff}section{break-inside:avoid}}</style></head><body><h1>'+csEsc(d.title)+'</h1><p>'+csEsc(d.summary)+'</p>'+body+'<footer>HACERLO · Recurso de '+csEsc(CS_FORMATS[kind].label)+'</footer></body></html>';
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+csEsc(d.title)+'</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:860px;margin:auto;padding:32px;color:#18343c;background:#f2f7f7}h1{font-size:2rem;line-height:1.2}section{border-left:4px solid #168f88;background:#fff;padding:18px 24px;border-radius:10px;margin:14px 0}h2{font-size:1.2rem;margin:0 0 10px}p{white-space:pre-wrap}summary{cursor:pointer;color:#137a73}footer{margin-top:26px;font-size:12px;color:#48666d}@media print{body{background:#fff}section{break-inside:avoid}}</style></head><body><h1>'+csEsc(d.title)+'</h1><p>'+csEsc(d.summary)+'</p>'+body+(videoQ?questionHTML(videoQ):'')+'<footer>HACERLO · Recurso de '+csEsc(CS_FORMATS[kind].label)+'</footer></body></html>';
 }
 function csCurrentContent(){const s=csGet(current());return {s,d:csNormalize(s.kind,s.draft)};}
 function csRememberExport(s,d,blob,name){
