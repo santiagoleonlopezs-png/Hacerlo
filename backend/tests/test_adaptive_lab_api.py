@@ -28,8 +28,8 @@ class AdaptiveLabApiTests(unittest.TestCase):
         import json
         scenario={"title":"Escucha","role":"Colaborador","situation":"Una conversación","opening":"Tengo dudas","criteria":["Pregunta por dudas","Acuerdo concreto"],"techniques":["practice"]}
         history=[{"role":"character","text":"Tengo dudas"},{"role":"participant","text":"¿Qué dudas tienes?"}]
-        for operation,reply in [('turn',{"reply":"Me preocupa la carga"}),('evaluate',{"assessments":[{"score":4,"evidence":"¿Qué dudas tienes?","feedback":"Pregunta"},{"score":4,"evidence":"No lo dijo","feedback":"Sin evidencia"}],"next_step":"Acuerda"})]:
-            with patch('app.get_json',side_effect=[{"id":"user"},[{"organization_id":"org","app_state":self.state}]]),patch('app.post_json',return_value={"choices":[{"message":{"content":json.dumps(reply)}}]}),patch('app.request_structured',create=True,side_effect=lambda body,headers,parse,deadline:parse(json.dumps(reply))),patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
+        for operation,reply in [('turn',{"speaker":"character","role":"Colaborador","reply":"Me preocupa la carga"}),('evaluate',{"assessments":[{"score":4,"evidence":"¿Qué dudas tienes?","feedback":"Pregunta"},{"score":4,"evidence":"No lo dijo","feedback":"Sin evidencia"}],"next_step":"Acuerda"})]:
+            with patch('app.get_json',side_effect=[{"id":"user"},[{"organization_id":"org","app_state":self.state}]]),patch('app.post_json',side_effect=[{"choices":[{"message":{"content":json.dumps(v)}}]} for v in ([reply,{"valid":True}] if operation=='turn' else [reply])]),patch('app.request_structured',create=True,side_effect=lambda body,headers,parse,deadline:parse(json.dumps(reply))),patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
                 result=self.client.post('/api/ai/adaptive-lab',json={**self.data,"operation":operation,"scenario":scenario,"history":history},headers=self.headers)
                 self.assertEqual(result.status_code,200,result.text)
                 if operation=='evaluate': self.assertIsNone(result.json()["evaluation"]["assessments"][1]["score"])
@@ -42,14 +42,14 @@ class AdaptiveLabApiTests(unittest.TestCase):
         response={"title":"Reclamo","role":"Otro","participantRole":"Otro","situation":"Pedido tardío","opening":"","intention":"Recibir solución","criteria":["Escucha","Acuerdo"]}
         def completion(result):
             return {"choices":[{"message":{"content":json.dumps(result)}}]}
-        for operation,result in [("generate",response),("turn",{"speaker":"character","reply":"No llegó mi pedido"})]:
+        for operation,result in [("generate",response),("turn",{"speaker":"character","role":"Cliente","reply":"No llegó mi pedido"})]:
             sc={**response,**config,"rolesExplicit":True,"weights":[70,30]}
             history=[] if operation=="generate" else [{"role":"participant","text":"¿En qué puedo ayudarle?"}]
             calls=[]
             def structured(body,headers,parse,deadline):
                 calls.append(json.loads(body["messages"][1]["content"]))
                 return parse(json.dumps(result))
-            with patch('app.get_json',side_effect=[{"id":"user"},[{"organization_id":"org","app_state":self.state}]]),patch('app.post_json',side_effect=[True,completion(result)] if operation=="generate" else [completion(result)]),patch('app.request_structured',create=True,side_effect=structured),patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
+            with patch('app.get_json',side_effect=[{"id":"user"},[{"organization_id":"org","app_state":self.state}]]),patch('app.post_json',side_effect=[True,completion(result)] if operation=="generate" else [completion(result),completion({"valid":True})]),patch('app.request_structured',create=True,side_effect=structured),patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
                 r=self.client.post('/api/ai/adaptive-lab',json={**self.data,"operation":operation,"scenario":sc,"history":history},headers=self.headers)
                 self.assertEqual(r.status_code,200,r.text)
                 if operation=="generate":

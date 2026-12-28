@@ -55,6 +55,7 @@ def health():
         'ai': 'openrouter-configured' if os.getenv('OPENROUTER_API_KEY') else 'not-configured',
         'abm': 'experimental-v1.2',
         'adaptive_lab': 'practice-v4-roles',
+        'practice_guard': 'verified-turn-v1',
         'board_ai': 'network-v2-compat',
         'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
@@ -502,7 +503,7 @@ def ai_activation_message(
 
 # Laboratorio adaptativo: generación, conversación y evaluación formativa.
 from adaptive_lab import (context_for, decode as lab_decode, scenario as lab_scenario, transcript as lab_transcript,
-                          evaluation as lab_evaluation, refine_scenario as lab_refine, LAB_PROMPTS, practice_config, generated_scenario, validate_history, character_reply)
+                          evaluation as lab_evaluation, refine_scenario as lab_refine, LAB_PROMPTS, practice_config, generated_scenario, validate_history, character_reply, guarded_turn)
 
 class AdaptiveLabRequest(BaseModel):
     initiative_id: UUID
@@ -591,9 +592,14 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
             return {'scenario': lab_refine(sc, obj)}
         if payload.operation == 'evaluate':
             return {'evaluation': lab_evaluation(obj, sc['criteria'], history, sc['weights'])}
-        return {'reply': character_reply(obj, sc)}
+        raise ValueError('Operación de práctica inválida.')
 
     try:
+        if payload.operation == 'turn':
+            return guarded_turn(sc, history, payload.difficulty, post_json,
+                                {'Authorization':'Bearer ' + key, 'Content-Type':'application/json',
+                                 'HTTP-Referer':'https://app.hacerlofc.com', 'X-Title':'HACERLO Adaptive Lab'},
+                                deadline, 'openrouter/free' if payload.free_only else (os.getenv('HACERLO_LAB_MODEL') or 'openrouter/free'))
         return request_structured(
                            {'model': ('openrouter/free' if payload.free_only else (os.getenv('HACERLO_LAB_MODEL') or 'openrouter/free')),
                             'messages': [{'role':'system','content':prefix + LAB_PROMPTS[payload.operation]},
@@ -608,7 +614,7 @@ def ai_adaptive_lab(payload: AdaptiveLabRequest, authorization: Optional[str] = 
     except (URLError, TimeoutError):
         raise HTTPException(504, 'La IA tardó demasiado. Tu conversación se conserva en esta pantalla.')
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
-        raise HTTPException(502, 'La IA no devolvió una respuesta válida. Puedes reintentar.')
+        raise HTTPException(502, 'El motor no pudo validar la respuesta del personaje. Tu intervención se conserva; puedes reintentar.')
 
 
 # Diseño comunicacional: crear mensajes sin crear intervenciones ni activar envíos.
@@ -920,4 +926,3 @@ class PublicPracticeRequest(BaseModel):
 @app.post('/api/ai/public-practice')
 def ai_public_practice(payload: PublicPracticeRequest, x_supabase_apikey: Optional[str] = Header(None)):
     return run_public_practice(payload.ticket, x_supabase_apikey, post_json)
-
