@@ -39,6 +39,7 @@ jobs:
           node --check src/modules/analisis/sistemico.js
           node --check src/modules/analisis/sistemico-experiencia.js
           node --check src/core/experiencia-ui.js
+          node --check src/modules/inteligencia/orientacion.js
           node --check src/modules/inteligencia/integrada.js
           node --check src/modules/inteligencia/ia.js
           node --check src/modules/resultados/diagnostico.js
@@ -76,6 +77,7 @@ jobs:
           npm ci --prefix tests/ui-dependencies --ignore-scripts --no-audit --no-fund
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/audiencias_campos_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/distribucion_destinatarios_p4.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/inteligencia_orientativa_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_integrada_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_periodos_v1.cjs
       - name: Experiencia visual de pensamiento sistémico
@@ -104,4 +106,5 @@ jobs:
           assert "a.innerHTML=renderABMExperiencePage(x);return" in app
           assert 'src/modules/analisis/simulacion.js' not in html, 'Archivo antiguo incompleto: no debe cargarse'
           PY
+
 

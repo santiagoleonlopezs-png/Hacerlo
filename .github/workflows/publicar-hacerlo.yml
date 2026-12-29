@@ -120,6 +120,7 @@ jobs:
           node --check src/modules/inteligencia/ia.js
           node tests/informe_ia_v1.cjs
           node tests/ia_sistemico_contexto_v1.cjs
+          node --check src/modules/inteligencia/orientacion.js
           node --check src/modules/inteligencia/integrada.js
           node --check src/modules/implementacion/laboratorio-adaptativo.js
           node --check src/modules/implementacion/practica-enlaces.js
@@ -174,6 +175,7 @@ jobs:
           node --check src/modules/diseno/audiencias.js
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/audiencias_campos_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/distribucion_destinatarios_p4.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/inteligencia_orientativa_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_integrada_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_periodos_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/sistemico_lienzo_dom.cjs
@@ -247,6 +249,7 @@ jobs:
 
       - name: Verificar version publicada en el dominio
         run: python .github/scripts/pages_release.py verify
+
 
 
 
