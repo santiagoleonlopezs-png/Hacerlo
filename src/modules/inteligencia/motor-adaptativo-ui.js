@@ -10,7 +10,7 @@ function biaDiagnosisFilters(x,decisions){
 }
 const biaLabel={target:'Meta alcanzada',progress:'Avance parcial',regression:'Retroceso', 'no-change':'Sin avance'};
 function biaFold(key,title,sub,body){
- return '<details class="hcx-fold" '+(biaOpen===key?'open':'')+' ontoggle="if(this.open)biaOpen=\''+key+'\'"><summary><span class="hcx-fold-glyph">◇</span><span class="hcx-fold-titles"><strong>'+title+'</strong><small>'+sub+'</small></span><span class="hcx-fold-chevron">⌄</span></summary><div class="hcx-fold-content">'+body+'</div></details>';
+ return '<details class="hcx-fold" data-bia-section="'+safe(key)+'" '+(biaOpen===key?'open':'')+' ontoggle="if(this.open)biaOpen=\''+key+'\'"><summary><span class="hcx-fold-glyph">◇</span><span class="hcx-fold-titles"><strong>'+title+'</strong><small>'+sub+'</small></span><span class="hcx-fold-chevron">⌄</span></summary><div class="hcx-fold-content">'+body+'</div></details>';
 }
 function biaTable(headers,rows,empty='Sin registros todavía.'){
  return rows.length?'<div style="overflow:auto"><table><thead><tr>'+headers.map(v=>'<th>'+safe(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+safe(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="muted">'+safe(empty)+'</p>';
@@ -83,9 +83,9 @@ function biaComparison(x,evidence){
  }
  return biaTable(['Experimento A','Experimento B','Periodo A','Periodo B','Cambio A','Cambio B'],rows,'Aún no hay dos contrastes con el mismo comportamiento, audiencia, indicador, método, dirección y duración.');
 }
-function biaMotorPanel(x){
+function biaMotorPanel(x,summary){
  if(!x||x.temporary)return '';
- const c=BIA.catalog(x),m=BIA.memory(x),decisions=BIA.decisions(x),ex=BIA.arr(x.experiments).filter(e=>e.version==='bia1'),ev=BIA.evidence(x),adapt=BIA.adaptations(x);
+ const {c,m,decisions,ex,ev,adapt}=summary||{c:BIA.catalog(x),m:BIA.memory(x),decisions:BIA.decisions(x),ex:BIA.arr(x.experiments).filter(e=>e.version==='bia1'),ev:BIA.evidence(x),adapt:BIA.adaptations(x)};
  const legacy=BIA.arr(x.experiments).map((e,index)=>({e,index})).filter(({e})=>e.version!=='bia1');
  const oldObs=BIA.arr(x.observations).filter(o=>o.version!=='bia1');
  const recordNames=(kind,ids)=>ids.map(v=>BIA.name(BIA.find(c[kind],v))).join(', ')||'Sin vínculo';
@@ -119,3 +119,4 @@ function biaHomePanel(x){
  const counts=BIA.memory(x),decisions=BIA.decisions(x),contrasts=BIA.evidence(x);
  return '<section class="ci-panel"><div class="ci-panel-head"><div><h3>Inteligencia comportamental adaptativa</h3><p class="muted">'+safe(x.name)+'</p></div><button type="button" class="secondary" onclick="go(\'Inteligencia integrada\')">Abrir inteligencia integrada ↗</button></div><p>'+counts.rows.length+' comportamientos · '+decisions.length+' señales y decisiones · '+contrasts.length+' contrastes válidos</p></section>';
 }
+
