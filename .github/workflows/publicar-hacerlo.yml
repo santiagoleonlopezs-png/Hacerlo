@@ -108,6 +108,7 @@ jobs:
           node tests/plan_ejecutivo_v1.cjs
           node --check src/modules/implementacion/plan-narrativa.js
           node tests/plan_narrativa_v1.cjs
+          PYTHONPATH=backend python -m unittest discover -s backend/tests -p test_narrative_design.py -v
           node tests/movilizacion_estudio_v2.cjs
           node tests/implementacion_mecanismos_v1.cjs
           node --check src/modules/implementacion/laboratorio.js
@@ -242,6 +243,7 @@ jobs:
 
       - name: Verificar version publicada en el dominio
         run: python .github/scripts/pages_release.py verify
+
 
 
 

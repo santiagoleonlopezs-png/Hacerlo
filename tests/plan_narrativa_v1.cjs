@@ -1,7 +1,7 @@
 /* HACERLO: narrativa visual y orden del plan con datos existentes */
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=p=>fs.readFileSync(p,'utf8'),html=read('index.html');
-assert.match(html,/plan-narrativa\.js\?v=1\.3\.0/);
+assert.match(html,/plan-narrativa\.js\?v=1\.3\.1/);
 assert.ok(html.indexOf('plan-ejecutivo.js')<html.indexOf('plan-narrativa.js'));
 const ctx={console,Date,Number,Math,hcxHero:()=>'<header>HACERLO</header>'};
 vm.createContext(ctx);
@@ -82,3 +82,4 @@ assert.equal(JSON.stringify(x),before,'La vista narrativa no muta el estado');
 assert.equal(x.actions.length,1,'No se crean acciones ni datos duplicados');
 assert.equal(x.indicators.length,1);
 console.log('Plan Narrativo v1 OK: metáfora, imagen segura, temas, orden, visibilidad, preservación RDAIM.');
+
