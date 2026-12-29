@@ -50,7 +50,7 @@ const draftFields={subject:'Una acción',message:'Ponla en práctica',cta:'Haz u
 const display={innerHTML:''},formPreview={elements:{namedItem:n=>({value:draftFields[n]||''})},querySelector:sel=>sel.includes('pulseFeedback')?{checked:true}:null};
 ctx.document.getElementById=id=>id==='cac-preview'?display:id==='cac-form'?formPreview:null;
 ctx.cacPreview();assert.ok(display.innerHTML.startsWith('<h3>'));assert.ok(display.innerHTML.indexOf('cac-preview-brand')>display.innerHTML.indexOf('Tu opinión cuenta'));assert.equal((display.innerHTML.match(/✣ HACERLO/g)||[]).length,1);
-let manual;ctx.acShareOpen=v=>manual=v;ctx.cacShareDraft();assert.equal(manual.body,'Ponla en práctica\n\nHaz un paso\n\n✣ HACERLO');ctx.document.getElementById=()=>null;
+let manual;ctx.acShareOpen=v=>manual=v;ctx.cacShareDraft();assert.equal(manual.body,'Ponla en práctica\n\nHaz un paso\n\n✣ HACERLO');assert.equal(manual.recipientScope.audienceIds.length,0);formPreview.querySelectorAll=sel=>[{value:sel.includes('audience_ids')?'audience-test':'person-test'}];ctx.cacShareDraft();assert.equal(manual.recipientScope.audienceIds[0],'audience-test');assert.equal(manual.recipientScope.contactIds[0],'person-test');ctx.document.getElementById=()=>null;
 const emailCode=read('supabase/functions/hacerlo-activation-email/index.ts');
 const mailTemplate=emailCode.slice(emailCode.indexOf(' const contentFor='),emailCode.indexOf(' let accepted=')).replace('(name:string)','(name)');
 const sent=vm.runInNewContext(mailTemplate+'\ncontentFor("Andrea")',{subject:'Asunto',message:'Cuerpo <seguro>',cta:'Actuar',pulseUrl:'https://example.invalid/valoracion',personalize:v=>v,escapeHtml:ctx.safe});
