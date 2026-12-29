@@ -48,6 +48,7 @@ const BIA=(()=>{
    actions:c.action.filter(a=>find(c.action,a.id)&&behaviorRefs(x,a).includes(id(b.id))).map(a=>id(a.id)),
    indicators:c.indicator.filter(k=>find(c.indicator,k.id)&&behaviorRefs(x,k,true).includes(id(b.id))).map(k=>id(k.id)),
    findings:arr(x.diagnosisFindings).filter(f=>refs(c.behavior,arr(f.behaviorIds)).includes(id(b.id))).map(f=>id(f.id)).filter(Boolean),
+   scopedFactors:typeof diagScopeFactorRows==='function'?diagScopeFactorRows(x).filter(r=>r.role!=='Por explorar'&&diagScopeUsable(x,r.scopeV1,r.behaviorIds)&&r.behaviorIds.some(v=>v==='__transversal__'||v===id(b.id))).map(r=>({key:r.key,id:r.id,role:r.role,scopeV1:r.scopeV1})):[],
    runs:arr(x.modelRuns).filter(r=>id(r.behaviorId)===id(b.id)).length,
    historyCount:c.indicator.filter(k=>behaviorRefs(x,k,true).includes(id(b.id))).reduce((n,k)=>n+arr(k.history).filter(h=>num(h.value)!==null).length,0),
    measurements:arr(x.measurements).filter(r=>id(r.behaviorId)===id(b.id)||c.indicator.some(k=>id(k.id)&&id(k.id)===id(r.indicatorId)&&behaviorRefs(x,k,true).includes(id(b.id)))).length
@@ -155,7 +156,8 @@ const BIA=(()=>{
     }
    }
   }
-  for(const f of arr(x.diagnosisFindings))if(text(f.role)==='Barrera'&&id(f.id))push({key:'finding:'+id(f.id),source:'Diagnóstico',rank:2,title:'Revisar barrera registrada',detail:text(f.text).slice(0,500)||'Barrera por revisar.',target:'Diagnóstico'});
+  if(typeof diagScopeDecisionSignals==='function')for(const signal of diagScopeDecisionSignals(x))push(signal);
+  else for(const f of arr(x.diagnosisFindings))if(text(f.role)==='Barrera'&&id(f.id))push({key:'finding:'+id(f.id),source:'Diagnóstico',rank:2,title:'Revisar barrera registrada',detail:text(f.text).slice(0,500)||'Barrera por revisar.',target:'Diagnóstico'});
   for(const p of arr(x.actionExplorationsV1))if(text(p.name))push({key:'exploration:'+id(p.id||p.name),source:p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico',rank:3,title:text(p.name),detail:text(p.expected||p.measurement)||'Propuesta por contrastar.',target:p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico'});
   for(const p of (typeof labRecommendedExperiences==='function'?labRecommendedExperiences(x):[]))push({key:'lab:'+p.id,source:'Laboratorio conductual',rank:3,title:p.title,detail:p.focus+' · Sugerencia orientativa.',target:'Laboratorio'});
   const ai=x.integratedAIAnalysis;

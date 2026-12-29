@@ -163,6 +163,7 @@ jobs:
           node tests/priority_instrument_v2.cjs
           node tests/priority_ui_v2.cjs
           node tests/diagnostico_nav_v2.cjs
+          node tests/diagnostico_alcance_v1.cjs
           node --check src/modules/analisis/sistemico-lienzo.js
           node tests/sistemico_lienzo_v1.cjs
           npm ci --prefix tests/ui-dependencies --ignore-scripts --no-audit --no-fund

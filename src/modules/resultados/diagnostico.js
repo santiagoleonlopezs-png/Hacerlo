@@ -75,6 +75,10 @@ function diagInit(x){
  for(const [oldKey,newKey] of Object.entries(DIAG_FACTOR_RENAMES)){
   if(!x.behaviorDiagnosis[oldKey])continue;
   if(!x.behaviorDiagnosis[newKey])x.behaviorDiagnosis[newKey]={...x.behaviorDiagnosis[oldKey],factor:newKey.split('::')[1]};
+  else if(x.behaviorDiagnosis[oldKey].scopeAssessmentsV1?.length){
+   const target=x.behaviorDiagnosis[newKey],existing=Array.isArray(target.scopeAssessmentsV1)?target.scopeAssessmentsV1:[],known=new Set(existing.map(r=>String(r.id)));
+   target.scopeAssessmentsV1=[...existing,...x.behaviorDiagnosis[oldKey].scopeAssessmentsV1.filter(r=>r?.id&&!known.has(String(r.id)))];
+  }
   delete x.behaviorDiagnosis[oldKey];
   for(const finding of x.diagnosisFindings){if(Array.isArray(finding.factors))finding.factors=[...new Set(finding.factors.map(k=>k===oldKey?newKey:k))]}
  }
@@ -82,7 +86,7 @@ function diagInit(x){
 function diagSwitch(t){diagTab=t;if(page==='Encuestas y experiencias')go('Diagnóstico');else render()}
 function diagSetDim(d){diagDim=d;render()}
 function diagFactorKey(d,n){return d+'::'+n}
-function diagToggle(d,n){let x=current();diagInit(x);let k=diagFactorKey(d,n);if(x.behaviorDiagnosis[k])delete x.behaviorDiagnosis[k];else x.behaviorDiagnosis[k]={dimension:d,factor:n,role:'Por explorar'};save();render()}
+function diagToggle(d,n){let x=current();diagInit(x);let k=diagFactorKey(d,n);if(x.behaviorDiagnosis[k]){if(x.behaviorDiagnosis[k].scopeAssessmentsV1?.length&&!confirm('Este factor tiene interpretaciones segmentadas. ¿Eliminar el factor y sus interpretaciones?'))return;delete x.behaviorDiagnosis[k];}else x.behaviorDiagnosis[k]={dimension:d,factor:n,role:'Por explorar'};save();render()}
 function diagRole(d,n,v){let x=current(),k=diagFactorKey(d,n);if(x.behaviorDiagnosis[k]){x.behaviorDiagnosis[k].role=v;save();render()}}
 function diagRemoveFinding(id){if(!confirm('¿Eliminar este hallazgo?'))return;let x=current();x.diagnosisFindings=x.diagnosisFindings.filter(z=>z.id!==id);save();render()}
 function diagRemoveHypothesis(id){if(!confirm('¿Eliminar esta hipótesis?'))return;let x=current();x.diagnosisHypotheses=x.diagnosisHypotheses.filter(z=>z.id!==id);save();render()}
@@ -237,6 +241,7 @@ function diagTriadSelect(ev){const svg=ev.currentTarget,point=svg.createSVGPoint
 }
 function diagSaveFinding(e){e.preventDefault();let x=current();diagInit(x);let f=e.target,z=Object.fromEntries(new FormData(f));let categories=Array.from(f.querySelectorAll('[name="category"]:checked')).map(q=>q.value),behaviors=Array.from(f.querySelectorAll('[name="behavior"]:checked')).map(q=>q.value),factors=Array.from(f.querySelectorAll('[name="factorLink"]:checked')).map(q=>q.value);let old=x.diagnosisFindings.find(v=>v.id===diagEditId);
  let record={id:old?.id||diagId(),text:z.text.trim(),evidenceType:z.evidenceType,role:z.role,source:z.source.trim(),indicator:z.indicator.trim(),categories,behaviors,factors,triad:diagTriad,triadStatus:diagPositionReviewed?"reviewed":"pending",processedAt:categories.length||factors.length||['Barrera','Facilitador','Observación'].includes(z.role)?new Date().toISOString():null,updatedAt:new Date().toISOString()};if(!record.text)return;
+ try{if(f.elements?.diagScopeMode)record.scopeV1=diagScopeValidate(x,diagScopeRead(f),[]);}catch(error){alert(error.message);return;}
  // Conservar las referencias históricas por índice y agregar IDs estables al confirmar esta selección.
  if(typeof ensureBehaviorIds==='function'){ensureBehaviorIds(x);record.behaviorIds=behaviors.includes('__transversal__')?['__transversal__']:behaviors.map(v=>x.behaviors[Number(v)]?.id).filter(v=>v!=null).map(String);}
  if(old)Object.assign(old,record);else x.diagnosisFindings.push(record);save();diagReturnToFindings()}
@@ -248,29 +253,20 @@ function diagBehaviorOptions(x,selected=[]){return x.behaviors.length?`<div clas
 function diagFactorOptions(x,selected=[]){let list=Object.entries(x.behaviorDiagnosis).filter(([k,v])=>v);return list.length?`<div class="diag-linklist">${list.map(([k,v])=>`<label><input type="checkbox" name="factorLink" value="${diagEsc(k)}" ${selected.includes(k)?'checked':''}>${diagEsc(v.factor)}</label>`).join('')}</div>`:'<p class="diag-hint">Puedes registrar hallazgos sin seleccionar factores conductuales.</p>'}
 function diagConductual(x){
  if(diagFactorCatalogInitiative!==String(x.id)){diagFactorCatalogInitiative=String(x.id);diagFactorCatalogExpanded=null;diagSelectedFactorsExpanded=false}
- const active=Object.entries(x.behaviorDiagnosis).filter(([k,v])=>v);
- const items=DIAG_FACTORS[diagDim];
- const dimensions=['Capacidad','Motivación','Entorno'];
- const valued=active.filter(([k,v])=>v.role&&v.role!=='Por explorar').length;
- const options=['Por explorar','Barrera','Facilitador','Ambivalente'];
+ const active=Object.entries(x.behaviorDiagnosis).filter(([k,v])=>v),allRows=diagScopeFactorRows(x),filter=diagScopeUI(x),rows=allRows.filter(r=>diagScopeMatches(x,r,filter));
+ const visibleKeys=new Set(rows.map(r=>r.key)),items=DIAG_FACTORS[diagDim],dimensions=['Capacidad','Motivación','Entorno'];
+ const valued=allRows.filter(v=>v.role&&v.role!=='Por explorar').length;
  const groups=dimensions.map(d=>{
-  const factors=active.filter(([k,v])=>v.dimension===d);
-  const color=DIAG_TONES[d];
-  return `<div class="diag-matrix-column" style="--diag-column-accent:${color}">
-   <div class="diag-matrix-heading"><span class="diag-matrix-heading-title">${diagEsc(d)}</span><span class="diag-matrix-count">${factors.length}</span></div>
-   <div class="diag-matrix-factors">${factors.length?factors.map(([k,v])=>`<div class="diag-matrix-factor" data-role="${diagEsc(v.role||'Por explorar')}">
-      <div class="diag-matrix-factor-title"><b title="${diagEsc(v.factor)}">${diagEsc(v.factor)}</b><span class="diag-matrix-state ${v.role&&v.role!=='Por explorar'?'is-valued':''}" title="${v.role&&v.role!=='Por explorar'?'Con interpretación':'Por explorar'}" aria-hidden="true"></span></div>
-      <select aria-label="Interpretación de ${diagEsc(v.factor)}" onchange="diagRole('${d}','${diagEsc(v.factor)}',this.value)">${options.map(role=>`<option value="${role}" ${v.role===role?'selected':''}>${role}</option>`).join('')}</select>
-     </div>`).join(''):'<p class="diag-matrix-empty">Aún no hay factores seleccionados.</p>'}</div>
-  </div>`;
+  const factors=active.filter(([k,v])=>v.dimension===d&&(visibleKeys.has(k)||diagScopeEditor?.key===k));
+  return `<div class="diag-matrix-column" style="--diag-column-accent:${DIAG_TONES[d]}"><div class="diag-matrix-heading"><span class="diag-matrix-heading-title">${diagEsc(d)}</span><span class="diag-matrix-count">${factors.length}</span></div><div class="diag-matrix-factors">${factors.length?factors.map(([k,v])=>diagScopeFactorHTML(x,k,v,rows)).join(''):'<p class="diag-matrix-empty">Sin factores para este filtro.</p>'}</div></div>`;
  }).join('');
  return `<section class="panel diag-step-panel"><div class="diag-step-label">01 · ¿QUÉ INFLUYE?</div><h2>Factores conductuales</h2><p class="muted">Selecciona los factores relevantes y clasifica cómo podrían influir.</p><details class="diag-factor-catalog" ${(diagFactorCatalogExpanded===null?true:diagFactorCatalogExpanded)?'open':''}><summary onclick="diagFactorCatalogExpanded=!this.parentElement.open">${active.length?'Modificar selección de factores':'Elegir factores conductuales'}</summary><div class="diag-factor-catalog-body"><div class="diag-tabs">${Object.keys(DIAG_FACTORS).map(d=>`<button class="secondary ${diagDim===d?'active':''}" style="--diag-accent:${DIAG_TONES[d]}" aria-pressed="${diagDim===d}" onclick="diagSetDim('${d}')">${d}</button>`).join('')}</div><div class="diag-cards">${items.map(([icon,n,desc])=>{let v=x.behaviorDiagnosis[diagFactorKey(diagDim,n)];return `<button type="button" aria-pressed="${!!v}" class="diag-card ${v?'selected':''}" style="--diag-accent:${DIAG_TONES[diagDim]}" onclick="diagToggle('${diagDim}','${n}')"><span class="diag-icon">${diagGlyph(icon)}</span><b>${diagEsc(n)} ${v?'✓':''}</b><small>${diagEsc(desc)}</small></button>`}).join('')}</div></div></details></section>
- <section class="panel diag-matrix-panel"><details class="diag-selected-factor-details" ${diagSelectedFactorsExpanded?'open':''}><summary onclick="diagSelectedFactorsExpanded=!this.parentElement.open"><div class="diag-matrix-overview"><div><h2>Factores seleccionados <span class="diag-matrix-total">(${active.length})</span></h2><p class="muted">Clasifica cada factor según la evidencia disponible.</p></div>${active.length?`<span class="diag-matrix-progress" title="Factores interpretados, no validez del diagnóstico">${valued} de ${active.length} interpretados</span>`:''}</div><span class="diag-selected-factor-chevron" aria-hidden="true"></span></summary><div class="diag-selected-factor-content">
- ${active.length?`<div class="diag-matrix-columns">${groups}</div>`:'<div class="empty">Selecciona uno o varios factores en la sección superior para interpretarlos.</div>'}</div></details></section>
+ <section class="panel diag-matrix-panel"><details class="diag-selected-factor-details" ${diagSelectedFactorsExpanded?'open':''}><summary onclick="diagSelectedFactorsExpanded=!this.parentElement.open"><div class="diag-matrix-overview"><div><h2>Factores seleccionados <span class="diag-matrix-total">(${active.length})</span></h2><p class="muted">Clasifica cada factor por comportamiento, audiencia o grupo.</p></div>${active.length?`<span class="diag-matrix-progress" title="Factores interpretados, no validez del diagnóstico">${valued} interpretaciones registradas</span>`:''}</div><span class="diag-selected-factor-chevron" aria-hidden="true"></span></summary><div class="diag-selected-factor-content">
+ ${active.length?diagScopeFiltersHTML(x)+`<p class="diag-mini">${rows.length} interpretaciones visibles · ${allRows.length} totales</p><div class="diag-matrix-columns">${groups}</div>`:'<div class="empty">Selecciona uno o varios factores en la sección superior para interpretarlos.</div>'}</div></details></section>
  ${diagCausesPanel(x)}`;
 }
 function diagTriadHTML(v){let t=v||null,xx=t?180*t.capacidad/100+32*t.motivacion/100+328*t.entorno/100:180,yy=t?25*t.capacidad/100+290*(t.motivacion+t.entorno)/100:205;return `<div class="diag-triad"><svg viewBox="0 0 360 320" onclick="diagTriadSelect(event)" role="img" aria-label="Tríada opcional: capacidad, motivación y entorno"><polygon points="180,25 32,290 328,290" fill="#0c4053" stroke="#4ac9d1" stroke-width="2"/><text x="180" y="17" text-anchor="middle">Capacidad</text><text x="32" y="309" text-anchor="start">Motivación</text><text x="328" y="309" text-anchor="end">Entorno</text><circle visibility="${t?'visible':'hidden'}" id="diag-triad-dot" cx="${xx}" cy="${yy}" r="8" fill="#f4c776" stroke="#fff" stroke-width="2"/></svg><div class="diag-hint" id="diag-triad-values">${t?`Capacidad ${t.capacidad}% · Motivación ${t.motivacion}% · Entorno ${t.entorno}%`:'Haz clic dentro del triángulo para interpretar la experiencia (opcional).'}</div></div>`}
-function diagHallazgos(x){let edit=x.diagnosisFindings.find(z=>z.id===diagEditId)||null;diagTriad=edit?diagPosition(edit):null;diagPositionReviewed=!!edit?.triad&&edit.triadStatus!=='pending';return `<details class="panel diag-disclosure" name="diag-findings" ${edit?'open':''}><summary>${edit?'Editar hallazgo':'Registrar hallazgo o micronarrativa'}</summary><form id="diag-finding-form" onsubmit="diagSaveFinding(event)"><label>Descripción / Micronarrativa<textarea name="text" oninput="diagRefreshPreview()" required placeholder="Describe una situación, experiencia, observación o hallazgo relevante para la iniciativa.">${diagEsc(edit?.text)}</textarea></label><div class="grid"><label>Tipo de evidencia<select name="evidenceType" onchange="diagRefreshPreview()">${['Cualitativa','Cuantitativa','Mixta'].map(t=>`<option ${edit?.evidenceType===t?'selected':''}>${t}</option>`).join('')}</select></label><label>Interpretación<select name="role">${['Sin determinar','Barrera','Facilitador','Observación'].map(t=>`<option ${edit?.role===t?'selected':''}>${t}</option>`).join('')}</select></label><label>Fuente<input name="source" placeholder="Encuesta, entrevista, observación, indicador…" value="${diagEsc(edit?.source)}"></label><label>Indicador / dato de soporte (opcional)<input name="indicator" placeholder="Ej. 65 % de respuestas; índice 3,8/5" value="${diagEsc(edit?.indicator)}"></label></div><details><summary class="dash-link">Categorías del hallazgo (opcional)</summary><div class="diag-linklist">${DIAG_CATEGORIES.map(c=>`<label><input type="checkbox" name="category" value="${diagEsc(c)}" ${edit?.categories?.includes(c)?'checked':''}>${diagEsc(c)}</label>`).join('')}</div></details><details><summary class="dash-link" style="margin:14px 0">Relacionar con comportamientos y factores (opcional)</summary><h3>Comportamientos de Diseño</h3>${diagBehaviorOptions(x,edit?.behaviors||[])}<h3>Factores conductuales</h3>${diagFactorOptions(x,edit?.factors||[])}</details><details><summary class="dash-link" style="margin:14px 0">Ubicación en la tríada · <span id="diag-position-status">${edit?diagPositionStatus(edit):'Por revisar · Sin ubicación'}</span></summary><p class="diag-hint">La sugerencia se ubica según las expresiones del relato. Toca el triángulo para ajustar el punto o confirma la ubicación.</p><div data-triad-preview>${diagTriadHTML(diagTriad)}</div><button type="button" class="secondary" onclick="diagConfirmPosition()">Confirmar ubicación</button></details><div class="flex"><button class="primary">${edit?'Guardar cambios':'+ Guardar hallazgo'}</button>${edit?'<button type="button" class="secondary" onclick="diagReturnToFindings()">Cancelar</button>':''}</div></form></details>${diagRegisteredFindings(x)}${diagMapPanel(x)}` }
+function diagHallazgos(x){let edit=x.diagnosisFindings.find(z=>z.id===diagEditId)||null;diagTriad=edit?diagPosition(edit):null;diagPositionReviewed=!!edit?.triad&&edit.triadStatus!=='pending';return `<details class="panel diag-disclosure" name="diag-findings" ${edit?'open':''}><summary>${edit?'Editar hallazgo':'Registrar hallazgo o micronarrativa'}</summary><form id="diag-finding-form" onsubmit="diagSaveFinding(event)"><label>Descripción / Micronarrativa<textarea name="text" oninput="diagRefreshPreview()" required placeholder="Describe una situación, experiencia, observación o hallazgo relevante para la iniciativa.">${diagEsc(edit?.text)}</textarea></label><div class="grid"><label>Tipo de evidencia<select name="evidenceType" onchange="diagRefreshPreview()">${['Cualitativa','Cuantitativa','Mixta'].map(t=>`<option ${edit?.evidenceType===t?'selected':''}>${t}</option>`).join('')}</select></label><label>Interpretación<select name="role">${['Sin determinar','Barrera','Facilitador','Observación'].map(t=>`<option ${edit?.role===t?'selected':''}>${t}</option>`).join('')}</select></label><label>Fuente<input name="source" placeholder="Encuesta, entrevista, observación, indicador…" value="${diagEsc(edit?.source)}"></label><label>Indicador / dato de soporte (opcional)<input name="indicator" placeholder="Ej. 65 % de respuestas; índice 3,8/5" value="${diagEsc(edit?.indicator)}"></label></div><details><summary class="dash-link">Categorías del hallazgo (opcional)</summary><div class="diag-linklist">${DIAG_CATEGORIES.map(c=>`<label><input type="checkbox" name="category" value="${diagEsc(c)}" ${edit?.categories?.includes(c)?'checked':''}>${diagEsc(c)}</label>`).join('')}</div></details><details><summary class="dash-link" style="margin:14px 0">Relacionar con comportamientos y factores (opcional)</summary><h3>Alcance de audiencia</h3>${diagScopeFields(x,edit?.scopeV1)}<h3>Comportamientos de Diseño</h3>${diagBehaviorOptions(x,edit?.behaviors||[])}<h3>Factores conductuales</h3>${diagFactorOptions(x,edit?.factors||[])}</details><details><summary class="dash-link" style="margin:14px 0">Ubicación en la tríada · <span id="diag-position-status">${edit?diagPositionStatus(edit):'Por revisar · Sin ubicación'}</span></summary><p class="diag-hint">La sugerencia se ubica según las expresiones del relato. Toca el triángulo para ajustar el punto o confirma la ubicación.</p><div data-triad-preview>${diagTriadHTML(diagTriad)}</div><button type="button" class="secondary" onclick="diagConfirmPosition()">Confirmar ubicación</button></details><div class="flex"><button class="primary">${edit?'Guardar cambios':'+ Guardar hallazgo'}</button>${edit?'<button type="button" class="secondary" onclick="diagReturnToFindings()">Cancelar</button>':''}</div></form></details>${diagRegisteredFindings(x)}${diagMapPanel(x)}` }
 function diagHallazgosRadar(categories){
  const registered=categories.filter(([,count])=>Number(count)>0);
  if(!registered.length)return '<div class="diag-radar-empty" role="status">Aún no hay hallazgos categorizados.</div>';
@@ -308,9 +304,9 @@ function diagFactoresApilados(factors){
  const roles=[['Barrera','#e58a74'],['Facilitador','#59d6b2'],['Ambivalente','#f1c270'],['Por explorar','#769bb2']];
  const total=factors.length,rows=roles.map(([name,color])=>({name,color,quantity:factors.filter(f=>(f.role||'Por explorar')===name).length}));
  const pct=n=>((n/total)*100).toLocaleString('es-CO',{maximumFractionDigits:1});
- return `<div class="diag-stacked-layout"><div class="diag-role-stack" role="img" aria-label="Composición de las interpretaciones de los ${total} factores seleccionados">
+ return `<div class="diag-stacked-layout"><div class="diag-role-stack" role="img" aria-label="Composición de las ${total} interpretaciones visibles">
  ${rows.filter(row=>row.quantity>0).map(row=>`<span class="diag-role-segment" style="width:${(row.quantity/total*100).toFixed(5)}%;background:${row.color}" title="${row.name}: ${row.quantity} (${pct(row.quantity)} %)"></span>`).join('')}</div>
- <div class="diag-role-legend">${rows.map(row=>`<div class="diag-role-legend-item ${row.quantity?'':'is-empty'}"><span class="diag-legend-dot" style="background:${row.color}"></span><span>${row.name}</span><strong>${row.quantity} <small>· ${pct(row.quantity)} %</small></strong></div>`).join('')}</div></div><p class="diag-chart-caption">Distribución de los factores seleccionados según su interpretación.</p>`;
+ <div class="diag-role-legend">${rows.map(row=>`<div class="diag-role-legend-item ${row.quantity?'':'is-empty'}"><span class="diag-legend-dot" style="background:${row.color}"></span><span>${row.name}</span><strong>${row.quantity} <small>· ${pct(row.quantity)} %</small></strong></div>`).join('')}</div></div><p class="diag-chart-caption">Distribución de interpretaciones registradas, no de personas ni de intensidad.</p>`;
 }
 function diagEvidenciasDonut(findings){
  if(!findings.length)return '<div class="diag-chart-empty">Todavía no hay registros de evidencia.</div>';
@@ -444,18 +440,18 @@ function diagBuilderPanel(x){
  return html+'</section>';
 }
 function diagVisual(x){
- const factors=Object.values(x.behaviorDiagnosis).filter(Boolean),findings=x.diagnosisFindings,beh=x.behaviors;
+ const filter=diagScopeUI(x),rows=diagScopeFactorRows(x).filter(r=>diagScopeMatches(x,r,filter)),keys=new Set(rows.map(r=>r.key)),factors=Object.entries(x.behaviorDiagnosis).filter(([key,v])=>v&&keys.has(key)).map(([,v])=>v),findings=x.diagnosisFindings.filter(f=>diagScopeMatches(x,f,{...filter,dimension:''})&&(!filter.dimension||(f.factors||[]).some(k=>x.behaviorDiagnosis[k]?.dimension===filter.dimension))),beh=x.behaviors;
  const categories=DIAG_CATEGORIES.map(c=>[c,findings.filter(f=>(f.categories||[]).includes(c)).length]).filter(z=>z[1]).sort((a,b)=>b[1]-a[1]);
- return `<div class="triple"><section class="panel"><p class="muted">Factores explorados</p><div class="metric">${factors.length}/21</div></section><section class="panel"><p class="muted">Hallazgos</p><div class="metric">${findings.length}</div></section><section class="panel"><p class="muted">Comportamientos de Diseño</p><div class="metric">${beh.length}</div></section></div>
+ return `<section class="panel"><h2>Filtrar barreras y facilitadores</h2>${diagScopeFiltersHTML(x,filter)}<p class="diag-mini">${rows.length} interpretaciones visibles · ${findings.length} hallazgos</p></section><div class="triple"><section class="panel"><p class="muted">Factores explorados</p><div class="metric">${factors.length}/21</div></section><section class="panel"><p class="muted">Hallazgos</p><div class="metric">${findings.length}</div></section><section class="panel"><p class="muted">Comportamientos de Diseño</p><div class="metric">${beh.length}</div></section></div>
  <div class="diag-analytics-grid">
  <section class="panel diag-analytics-card"><h2>Mapa conductual</h2>${diagBarComparativo(factors)}</section>
- <section class="panel diag-analytics-card"><h2>Interpretación de factores</h2>${diagFactoresApilados(factors)}</section>
+ <section class="panel diag-analytics-card"><h2>Interpretación de factores</h2>${diagFactoresApilados(rows)}</section>
  <section class="panel diag-analytics-card diag-analytics-card--radar"><h2>Mapa de hallazgos</h2>${diagHallazgosRadar(categories)}</section>
  <section class="panel diag-analytics-card diag-analytics-card--evidence"><h2>Tipo de evidencia</h2>${diagEvidenciasDonut(findings)}</section>
  </div>${diagRelationsCompact(x)}<p class="notice">La cantidad de hallazgos no mide por sí misma la magnitud del efecto. Las asociaciones registradas no demuestran causalidad.</p>`}
 function diagnosisPage(x){diagInit(x);return hcxHero('Diagnóstico',x,'Explora barreras, facilitadores y experiencias para comprender el comportamiento.','RDAIM · RESULTADOS','◈')+diagModuleMenu(diagTab)+(diagTab==='conductual'?diagConductual(x):diagTab==='hallazgos'?diagHallazgos(x):diagVisual(x))}
 
-function diagFindingItem(z){return `<div class="diag-item"><div class="flex">${diagIsNarrative(z)?'<span class="diag-pill">'+diagPositionStatus(z)+'</span>':''}<span class="diag-pill">${diagEsc(z.evidenceType)}</span><span class="diag-pill">${diagEsc(z.role)}</span>${(z.categories||[]).map(c=>`<span class="diag-pill">${diagEsc(c)}</span>`).join('')}</div><p>${diagEsc(z.text)}</p><div class="diag-mini">${diagEsc(z.source)}${z.indicator?' · '+diagEsc(z.indicator):''}</div><div class="flex"><button class="secondary" onclick="diagEditFinding('${diagEsc(z.id)}')">Editar</button><button class="secondary" onclick="diagRemoveFinding('${diagEsc(z.id)}')">Eliminar</button></div></div>`;}
+function diagFindingItem(z){return `<div class="diag-item"><div class="flex">${diagIsNarrative(z)?'<span class="diag-pill">'+diagPositionStatus(z)+'</span>':''}<span class="diag-pill">${diagEsc(z.evidenceType)}</span><span class="diag-pill">${diagEsc(z.role)}</span><span class="diag-pill">${diagEsc(diagScopeNames(current(),z.scopeV1))}</span>${(z.categories||[]).map(c=>`<span class="diag-pill">${diagEsc(c)}</span>`).join('')}</div><p>${diagEsc(z.text)}</p><div class="diag-mini">${diagEsc(z.source)}${z.indicator?' · '+diagEsc(z.indicator):''}</div><div class="flex"><button class="secondary" onclick="diagEditFinding('${diagEsc(z.id)}')">Editar</button><button class="secondary" onclick="diagRemoveFinding('${diagEsc(z.id)}')">Eliminar</button></div></div>`;}
 function diagIsSurveyFinding(z){return !!z.surveyId&&String(z.sourceKey||'').startsWith('ee:'+z.surveyId+':');}
 function diagSurveyFindingGroups(x,surveyId,questionId){const s=(x.surveys||[]).find(s=>s.id===surveyId);if(!s)return null;const q=s.questions.find(q=>q.id===questionId);if(!q)return null;const labels=new Set([q.label,...(s.questionTextHistory||[]).flatMap(h=>(h.changes||[]).filter(c=>c.questionId===q.id).flatMap(c=>[c.previous,c.current]))]),groups=new Map(),answered=new Set();for(const f of (x.diagnosisFindings||[]).filter(f=>f.surveyId===s.id&&String(f.sourceKey||'').startsWith('ee:'+s.id+':text:'))){const prefix='ee:'+s.id+':text:',r=s.responses.find(r=>String(f.sourceKey).startsWith(prefix+r.id+':'));if(!r)continue;const label=String(f.sourceKey).slice((prefix+r.id+':').length);if(f.questionId?f.questionId!==q.id:!labels.has(label))continue;const text=String(f.text||'').trim();if(!text)continue;answered.add(r.id);const normalized=text.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('es');if(!groups.has(normalized))groups.set(normalized,{text,responses:new Set(),findings:[]});const g=groups.get(normalized);g.responses.add(r.id);g.findings.push(f);}return {survey:s,question:q,total:s.responses.length,answered:answered.size,groups:[...groups.values()].map(g=>({text:g.text,count:g.responses.size,percent:s.responses.length?100*g.responses.size/s.responses.length:0,findings:g.findings})).sort((a,b)=>b.count-a.count||a.text.localeCompare(b.text,'es'))};}
 function diagRegisteredFindings(x){const imported=(x.diagnosisFindings||[]).filter(diagIsSurveyFinding),manual=(x.diagnosisFindings||[]).filter(z=>!diagIsSurveyFinding(z)),surveys=(x.surveys||[]).filter(s=>imported.some(z=>z.surveyId===s.id));return `<details class="panel diag-disclosure" name="diag-findings" id="diag-registered-findings"><summary>Hallazgos registrados <small>${x.diagnosisFindings.length}</small></summary><details><summary>Hallazgos de encuestas · ${imported.length} registros</summary><label>Instrumento<select id="diag-survey-select" onchange="diagChooseSurvey(this.value)"><option value="">Selecciona una encuesta</option>${surveys.map(s=>`<option value="${diagEsc(s.id)}">${diagEsc(s.title)}</option>`).join('')}</select></label><div id="diag-survey-question"></div><div id="diag-survey-groups"></div></details><details><summary>Otros hallazgos y micronarrativas · ${manual.length}</summary><div class="diag-list">${manual.map(diagFindingItem).join('')||'<p class="muted">Sin otros hallazgos.</p>'}</div></details></details>`;}
@@ -463,3 +459,170 @@ function diagChooseSurvey(id){const x=current(),s=(x.surveys||[]).find(s=>s.id==
 function diagSurveyGroupsHTML(x,surveyId,questionId,page=0){const s=(x.surveys||[]).find(s=>s.id===surveyId);if(!s)return '';if(questionId==='__metrics__'){const ff=(x.diagnosisFindings||[]).filter(f=>diagIsSurveyFinding(f)&&f.surveyId===s.id&&!String(f.sourceKey).startsWith('ee:'+s.id+':text:'));return `<small class="muted">${diagEsc(s.title)}</small><div class="diag-list">${ff.map(diagFindingItem).join('')||'<p>Sin hallazgos numéricos.</p>'}</div>`;}const data=diagSurveyFindingGroups(x,surveyId,questionId);if(!data)return '';const pages=Math.max(1,Math.ceil(data.groups.length/8)),p=Math.max(0,Math.min(pages-1,Number(page)||0)),fmt=n=>Number(n).toLocaleString('es-CO',{maximumFractionDigits:1});return `<h4>${diagEsc(data.question.label)}</h4><small class="muted">${diagEsc(s.title)} · ${data.answered} respuestas en esta pregunta · ${data.total} en el instrumento</small><p class="diag-mini">Porcentaje sobre el total del instrumento. Se agrupan respuestas iguales, ignorando mayúsculas y espacios. Incluye todos los momentos.</p><div class="diag-list">${data.groups.slice(p*8,p*8+8).map(g=>`<article class="diag-item"><b>${g.count} de ${data.total} respuestas · ${fmt(g.percent)} %</b><p>${diagEsc(g.text)}</p><small class="muted">${diagEsc(s.title)} · ${diagEsc(data.question.label)}</small><details><summary>Ver registros de este grupo</summary><label>Registro<select onchange="if(this.value)diagEditFinding(this.value)"><option value="">Selecciona un registro para editar</option>${g.findings.map((f,i)=>`<option value="${diagEsc(f.id)}">Registro ${i+1} · ${diagPositionStatus(f)}${f.wave?' · '+diagEsc(f.wave):''}</option>`).join('')}</select></label></details></article>`).join('')||'<p>Sin comentarios registrados.</p>'}</div>${pages>1?`<div class="flex"><button class="secondary" ${p===0?'disabled':''} onclick="diagShowSurveyGroups(${p-1})">Anterior</button><small>${p+1} de ${pages}</small><button class="secondary" ${p===pages-1?'disabled':''} onclick="diagShowSurveyGroups(${p+1})">Siguiente</button></div>`:''}`;}
 function diagShowSurveyGroups(page=0){const surveyId=document.getElementById('diag-survey-select').value,questionId=document.getElementById('diag-question-select').value;document.getElementById('diag-survey-groups').innerHTML=diagSurveyGroupsHTML(current(),surveyId,questionId,page);}
 
+
+// Alcance explícito de una interpretación; los registros históricos no se vuelven transversales.
+const DIAG_SCOPE_MODES=[['unassigned','Sin audiencia asignada'],['transversal','Audiencias transversales'],['audiences','Audiencias específicas'],['groups','Grupos específicos']];
+const DIAG_SCOPE_ROLES=['Por explorar','Barrera','Facilitador','Ambivalente'];
+const diagScopeIds=v=>[...new Set((Array.isArray(v)?v:[]).filter(v=>v!=null&&String(v)!=='').map(String))];
+function diagScopeCatalog(x){
+ return {audiences:(x.audiences||[]).filter(a=>a?.id!=null),groups:(x.audienceGroupsV1||[]).filter(g=>g?.id!=null),behaviors:(x.behaviors||[]).filter(b=>b?.id!=null)};
+}
+function diagScopeNormalize(v){
+ const mode=DIAG_SCOPE_MODES.some(r=>r[0]===v?.mode)?v.mode:'unassigned';
+ return {mode,audienceIds:mode==='audiences'?diagScopeIds(v?.audienceIds):[],audienceGroupIds:mode==='groups'?diagScopeIds(v?.audienceGroupIds):[]};
+}
+function diagScopeNames(x,raw){
+ const d=diagScopeNormalize(raw),c=diagScopeCatalog(x);
+ const labels=(ids,rows)=>ids.map(id=>rows.find(r=>String(r.id)===id)?.name||'No disponible');
+ if(d.mode==='transversal')return 'Audiencias transversales';
+ if(d.mode==='audiences')return 'Audiencias: '+(labels(d.audienceIds,c.audiences).join(', ')||'Sin selección');
+ if(d.mode==='groups')return 'Grupos: '+(labels(d.audienceGroupIds,c.groups).join(', ')||'Sin selección');
+ return 'Sin audiencia asignada';
+}
+function diagScopeBehaviorNames(x,ids){
+ ids=diagScopeIds(ids);
+ if(ids.includes('__transversal__'))return 'Comportamientos transversales';
+ return ids.length?ids.map(id=>diagScopeCatalog(x).behaviors.find(b=>String(b.id)===id)?.name||'Comportamiento no disponible').join(', '):'Sin comportamiento asignado';
+}
+function diagScopeGroupAudiences(x,ids){
+ if(typeof audGroupScope==='function')return audGroupScope(x,ids);
+ const c=diagScopeCatalog(x),valid=new Set(c.audiences.map(a=>String(a.id)));
+ return diagScopeIds(c.groups.filter(g=>ids.includes(String(g.id))).flatMap(g=>g.audienceId?[g.audienceId]:(x.audiencePeople||[]).filter(p=>(g.personIds||[]).map(String).includes(String(p.id))).flatMap(p=>[p.audienceId,...(p.additionalAudienceIds||[])]))).filter(id=>valid.has(id));
+}
+function diagScopeMatches(x,row,filter={}){
+ const d=diagScopeNormalize(row.scopeV1),b=diagScopeIds(row.behaviorIds),c=diagScopeCatalog(x);
+ if(filter.role&&row.role!==filter.role)return false;
+ if(filter.dimension&&row.dimension!==filter.dimension)return false;
+ if(filter.behaviorId==='__unassigned__'&&b.length)return false;
+ if(filter.behaviorId&&filter.behaviorId!=='__unassigned__'&&!b.includes('__transversal__')&&!b.includes(filter.behaviorId))return false;
+ if(filter.mode&&d.mode!==filter.mode)return false;
+ const selectedBehavior=c.behaviors.find(b=>String(b.id)===String(filter.behaviorId));
+ if(selectedBehavior?.scope==='specific'){
+  const allowed=diagScopeIds(selectedBehavior.audienceIds);
+  if(filter.audienceId&&!allowed.includes(String(filter.audienceId)))return false;
+  if(filter.groupId&&!diagScopeGroupAudiences(x,[String(filter.groupId)]).some(id=>allowed.includes(id)))return false;
+ }
+ // Unclassified evidence never participates in a targeted filter.
+ if(filter.audienceId){
+  const id=String(filter.audienceId);
+  if(!c.audiences.some(a=>String(a.id)===id))return false;
+  if(d.mode!=='transversal'&&!(d.mode==='audiences'&&d.audienceIds.includes(id))&&!(d.mode==='groups'&&diagScopeGroupAudiences(x,d.audienceGroupIds).includes(id)))return false;
+ }
+ if(filter.groupId){
+  const id=String(filter.groupId);
+  if(!c.groups.some(g=>String(g.id)===id))return false;
+  // Group-specific interpretations remain distinct. Audience-level context is shown in audience filters, not asserted for an interaudience group.
+  if(d.mode!=='transversal'&&!(d.mode==='groups'&&d.audienceGroupIds.includes(id)))return false;
+  if(filter.audienceId&&!diagScopeGroupAudiences(x,[id]).includes(String(filter.audienceId)))return false;
+ }
+ return true;
+}
+function diagScopeFactorRows(x){
+ const rows=[];
+ for(const [key,f] of Object.entries(x.behaviorDiagnosis||{})){
+  if(!f)continue;
+  const base={key,factor:f.factor,dimension:f.dimension};
+  const assessments=(Array.isArray(f.scopeAssessmentsV1)?f.scopeAssessmentsV1:[]).filter(r=>r?.id);
+  if(!assessments.length||f.role&&f.role!=='Por explorar')rows.push({...base,id:'legacy',role:f.role||'Por explorar',scopeV1:diagScopeNormalize(null),behaviorIds:[]});
+  for(const a of assessments)rows.push({...base,id:String(a.id),role:DIAG_SCOPE_ROLES.includes(a.role)?a.role:'Por explorar',scopeV1:diagScopeNormalize(a.scopeV1),behaviorIds:diagScopeIds(a.behaviorIds),updatedAt:a.updatedAt});
+ }
+ return rows;
+}
+function diagScopeUsable(x,scope,behaviorIds){
+ const d=diagScopeNormalize(scope),ids=diagScopeIds(behaviorIds),c=diagScopeCatalog(x);
+ if(d.mode==='unassigned'||!ids.length)return false;
+ try{diagScopeValidate(x,d,ids);}catch{return false;}
+ const audienceIds=d.mode==='audiences'?d.audienceIds:d.mode==='groups'?diagScopeGroupAudiences(x,d.audienceGroupIds):c.audiences.map(a=>String(a.id));
+ if(!audienceIds.length)return false;
+ const bs=ids.includes('__transversal__')?c.behaviors:c.behaviors.filter(b=>ids.includes(String(b.id)));
+ return bs.length>0&&bs.every(b=>b.scope!=='specific'||diagScopeIds(b.audienceIds).some(id=>audienceIds.includes(id)));
+}
+function diagScopeDecisionSignals(x){
+ const output=[];
+ for(const r of diagScopeFactorRows(x)){
+  if(!['Barrera','Facilitador','Ambivalente'].includes(r.role))continue;
+  const target=diagScopeNames(x,r.scopeV1),behavior=diagScopeBehaviorNames(x,r.behaviorIds),known=diagScopeUsable(x,r.scopeV1,r.behaviorIds);
+  const suggestion=r.role==='Barrera'?'Revisar la barrera y contrastar qué intervención puede reducirla.':r.role==='Facilitador'?'Considerar aprovechar este facilitador y validar su contribución.':'Contrastar cómo cambia la interpretación según el contexto.';
+  output.push({key:'factor:'+JSON.stringify([r.key,r.id]),source:'Diagnóstico',rank:r.role==='Barrera'?2:3,title:(r.role==='Barrera'?'Revisar barrera: ':r.role==='Facilitador'?'Aprovechar facilitador: ':'Contrastar factor: ')+r.factor,detail:r.dimension+' · '+target+' · '+behavior+'. '+(known?suggestion:'Completar el alcance antes de recomendar una intervención segmentada.'),target:'Diagnóstico',scopeV1:r.scopeV1,behaviorIds:r.behaviorIds,role:r.role,dimension:r.dimension});
+ }
+ for(const f of x.diagnosisFindings||[]){
+  if(!f?.id||!['Barrera','Facilitador'].includes(f.role))continue;
+  const scope=diagScopeNormalize(f.scopeV1),ids=diagScopeIds(f.behaviorIds),known=diagScopeUsable(x,scope,ids);
+  output.push({key:'finding:'+String(f.id),source:'Diagnóstico',rank:f.role==='Barrera'?2:3,title:f.role==='Barrera'?'Revisar barrera registrada':'Revisar facilitador registrado',detail:(String(f.text||'').slice(0,500)||'Hallazgo por revisar.')+' · '+diagScopeNames(x,scope)+' · '+diagScopeBehaviorNames(x,ids)+'. '+(known?'Contrastar en ese alcance; la evidencia no demuestra causalidad.':'Completar el alcance antes de segmentar la intervención.'),target:'Diagnóstico',scopeV1:scope,behaviorIds:ids,role:f.role});
+ }
+ return output;
+}
+function diagScopeValidate(x,scope,behaviorIds){
+ const d=diagScopeNormalize(scope),c=diagScopeCatalog(x),b=diagScopeIds(behaviorIds);
+ const valid=(ids,rows)=>ids.length>0&&ids.every(id=>rows.some(r=>String(r.id)===id));
+ if(d.mode==='audiences'&&!valid(d.audienceIds,c.audiences))throw Error('Selecciona una o más audiencias vigentes.');
+ if(d.mode==='groups'&&!valid(d.audienceGroupIds,c.groups))throw Error('Selecciona uno o más grupos vigentes.');
+ if(b.length&&!(b.length===1&&b[0]==='__transversal__')&&!valid(b,c.behaviors))throw Error('Revisa los comportamientos seleccionados.');
+ return d;
+}
+let diagScopeFilter={},diagScopeProject=null,diagScopeEditor=null;
+function diagScopeUI(x){
+ const key=String(x._cloudId||x.id||'');
+ if(diagScopeProject!==key){diagScopeProject=key;diagScopeFilter={};diagScopeEditor=null;}
+ return diagScopeFilter;
+}
+function diagScopeSetFilter(k,v){
+ const x=current();diagScopeUI(x);diagScopeFilter[k]=v;diagScopeEditor=null;diagSelectedFactorsExpanded=true;render();
+}
+function diagScopeClear(){diagScopeFilter={};diagScopeEditor=null;diagSelectedFactorsExpanded=true;render();}
+function diagScopeFiltersHTML(x,filter=diagScopeUI(x)){
+ const c=diagScopeCatalog(x),fields=[['behaviorId','Comportamiento',[['','Todos'],['__transversal__','Transversal'],['__unassigned__','Sin asignar'],...c.behaviors.map(b=>[String(b.id),b.name])]],['mode','Alcance',[['','Todos'],...DIAG_SCOPE_MODES]],['audienceId','Audiencia',[['','Todas'],...c.audiences.map(a=>[String(a.id),a.name])]],['groupId','Grupo',[['','Todos'],...c.groups.map(g=>[String(g.id),g.name+(g.audienceId?' · '+(c.audiences.find(a=>String(a.id)===String(g.audienceId))?.name||'Audiencia no disponible'):' · Interaudiencias')])]],['dimension','Dimensión',[['','Todas'],...Object.keys(DIAG_FACTORS).map(d=>[d,d])]],['role','Interpretación',[['','Todas'],...DIAG_SCOPE_ROLES.map(r=>[r,r])]]];
+ return '<div class="diag-scope-filter"><div class="grid">'+fields.map(([k,label,rows])=>'<label>'+label+'<select onchange="diagScopeSetFilter(\''+k+'\',this.value)">'+rows.map(([id,name])=>'<option value="'+diagEsc(id)+'" '+(String(filter[k]||'')===id?'selected':'')+'>'+diagEsc(name)+'</option>').join('')+'</select></label>').join('')+'</div><button class="secondary" type="button" onclick="diagScopeClear()">Limpiar filtros</button></div>';
+}
+function diagScopeCheckboxes(rows,name,selected){
+ return rows.length?'<div class="diag-linklist">'+rows.map(([id,label])=>'<label><input type="checkbox" name="'+name+'" value="'+diagEsc(id)+'" '+(selected.includes(id)?'checked':'')+' '+(name==='diagScopeBehavior'?'onchange="diagScopeBehaviorToggle(this)"':'')+'>'+diagEsc(label)+'</label>').join('')+'</div>':'<p class="diag-hint">No hay registros disponibles.</p>';
+}
+function diagScopeFields(x,raw,behaviorIds=null){
+ const d=diagScopeNormalize(raw),c=diagScopeCatalog(x),b=diagScopeIds(behaviorIds);
+ const groupRows=c.groups.map(g=>[String(g.id),g.name+(g.audienceId?' · '+(c.audiences.find(a=>String(a.id)===String(g.audienceId))?.name||'Audiencia no disponible'):' · Interaudiencias')]);
+ const unavailable=(ids,rows)=>ids.filter(id=>!rows.some(r=>r[0]===id)).map(id=>[id,'Registro no disponible']);
+ const audRows=c.audiences.map(a=>[String(a.id),a.name]),behRows=c.behaviors.map(v=>[String(v.id),v.name]);
+ return '<div class="diag-scope-fields"><label>Alcance de audiencia<select name="diagScopeMode" onchange="diagScopeModeChanged(this)">'+DIAG_SCOPE_MODES.map(([id,label])=>'<option value="'+id+'" '+(d.mode===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ '<div data-diag-scope-mode="audiences" '+(d.mode!=='audiences'?'hidden':'')+'><strong>Audiencias</strong>'+diagScopeCheckboxes([...audRows,...unavailable(d.audienceIds,audRows)],'diagAudience',d.audienceIds)+'</div>'+
+ '<div data-diag-scope-mode="groups" '+(d.mode!=='groups'?'hidden':'')+'><strong>Grupos</strong>'+diagScopeCheckboxes([...groupRows,...unavailable(d.audienceGroupIds,groupRows)],'diagGroup',d.audienceGroupIds)+'</div>'+
+ (behaviorIds===null?'':'<details '+(b.length?'open':'')+'><summary>Comportamientos · '+diagEsc(diagScopeBehaviorNames(x,b))+'</summary>'+diagScopeCheckboxes([['__transversal__','Transversal'],...behRows,...unavailable(b.filter(id=>id!=='__transversal__'),behRows)],'diagScopeBehavior',b)+'</details>')+'</div>';
+}
+function diagScopeBehaviorToggle(el){if(!el.checked)return;const items=el.closest('.diag-scope-fields').querySelectorAll('[name="diagScopeBehavior"]');items.forEach(item=>{if(item!==el&&(el.value==='__transversal__'||item.value==='__transversal__'))item.checked=false;});}
+function diagScopeModeChanged(el){el.closest('.diag-scope-fields').querySelectorAll('[data-diag-scope-mode]').forEach(d=>{d.hidden=d.dataset.diagScopeMode!==el.value;});}
+function diagScopeRead(form){const checked=n=>Array.from(form.querySelectorAll('[name="'+n+'"]:checked')).map(el=>el.value);return diagScopeNormalize({mode:form.elements.diagScopeMode?.value,audienceIds:checked('diagAudience'),audienceGroupIds:checked('diagGroup')});}
+function diagScopeEdit(key,id='new'){
+ const x=current();diagScopeUI(x);if(!x.behaviorDiagnosis?.[key])return;diagScopeEditor={key,id};diagSelectedFactorsExpanded=true;render();
+}
+function diagScopeCancel(){diagScopeEditor=null;render();}
+function diagScopeSaveRecord(x,key,record,assessmentId='new',getId=diagId){
+ const f=x.behaviorDiagnosis?.[key];if(!f)throw Error('El factor ya no está disponible.');
+ if(!DIAG_SCOPE_ROLES.includes(record.role))throw Error('Selecciona una interpretación válida.');
+ const behaviorIds=diagScopeIds(record.behaviorIds);if(behaviorIds.includes('__transversal__')&&behaviorIds.length!==1)throw Error('Selecciona Transversal o comportamientos específicos, no ambos.');
+ const scopeV1=diagScopeValidate(x,record.scopeV1,behaviorIds);
+ if(scopeV1.mode==='unassigned'&&(assessmentId!=='legacy'||behaviorIds.length))throw Error('Selecciona el alcance de audiencia para añadir una interpretación.');
+ const records=Array.isArray(f.scopeAssessmentsV1)?f.scopeAssessmentsV1:[];
+ const previous=records.find(r=>String(r.id)===assessmentId);
+ if(assessmentId!=='new'&&assessmentId!=='legacy'&&!previous)throw Error('La interpretación ya no está disponible.');
+ const fingerprint=r=>JSON.stringify([diagScopeNormalize(r.scopeV1).mode,[...diagScopeNormalize(r.scopeV1).audienceIds].sort(),[...diagScopeNormalize(r.scopeV1).audienceGroupIds].sort(),diagScopeIds(r.behaviorIds).sort()]);
+ const next={id:previous?.id||getId(),role:record.role,scopeV1,behaviorIds,updatedAt:new Date().toISOString()};
+ if(records.some(r=>String(r.id)!==assessmentId&&fingerprint(r)===fingerprint(next)))throw Error('Ya existe una interpretación para ese mismo alcance. Edítala en lugar de duplicarla.');
+ if(assessmentId==='legacy'){if(scopeV1.mode==='unassigned'){f.role=record.role;return null;}f.role='Por explorar';}
+ f.scopeAssessmentsV1=[...records.filter(r=>String(r.id)!==assessmentId),next];return next;
+}
+function diagScopeSave(e){
+ e.preventDefault();const x=current(),form=e.target;
+ try{diagScopeSaveRecord(x,form.dataset.factor,{role:form.elements.role.value,scopeV1:diagScopeRead(form),behaviorIds:Array.from(form.querySelectorAll('[name="diagScopeBehavior"]:checked')).map(el=>el.value)},form.dataset.assessment);save();diagScopeEditor=null;diagSelectedFactorsExpanded=true;render();}
+ catch(error){alert(error.message);}
+}
+function diagScopeRemove(key,id){const x=current(),f=x.behaviorDiagnosis?.[key];if(!f||!confirm('¿Eliminar esta interpretación del factor?'))return;f.scopeAssessmentsV1=(f.scopeAssessmentsV1||[]).filter(r=>String(r.id)!==String(id));diagScopeEditor=null;save();render();}
+function diagScopeEditorHTML(x,key,f){
+ if(diagScopeEditor?.key!==key)return '';
+ const id=diagScopeEditor.id,r=id==='legacy'?{role:f.role,scopeV1:null,behaviorIds:[]}:diagScopeFactorRows(x).find(a=>a.key===key&&a.id===id)||{role:'Barrera',scopeV1:null,behaviorIds:[]};
+ return '<form class="diag-scope-editor" data-factor="'+diagEsc(key)+'" data-assessment="'+diagEsc(id)+'" onsubmit="diagScopeSave(event)"><label>Interpretación<select name="role">'+DIAG_SCOPE_ROLES.map(role=>'<option '+(r.role===role?'selected':'')+'>'+role+'</option>').join('')+'</select></label>'+diagScopeFields(x,r.scopeV1,r.behaviorIds)+'<div class="flex"><button class="primary" type="submit">Guardar interpretación</button><button class="secondary" type="button" onclick="diagScopeCancel()">Cancelar</button></div></form>';
+}
+function diagScopeFactorHTML(x,key,f,rows){
+ const filtered=rows.filter(r=>r.key===key);
+ return '<div class="diag-matrix-factor"><div class="diag-matrix-factor-title"><b>'+diagEsc(f.factor)+'</b></div>'+
+ filtered.map(r=>'<div class="diag-scope-row" data-role="'+diagEsc(r.role)+'"><strong>'+diagEsc(r.role)+'</strong><small>'+diagEsc(diagScopeNames(x,r.scopeV1))+' · '+diagEsc(diagScopeBehaviorNames(x,r.behaviorIds))+'</small><div class="flex"><button type="button" class="secondary" data-key="'+diagEsc(key)+'" data-id="'+diagEsc(r.id)+'" onclick="diagScopeEdit(this.dataset.key,this.dataset.id)">'+(r.id==='legacy'?'Clasificar / asignar alcance':'Editar')+'</button>'+(r.id==='legacy'?'':'<button type="button" class="secondary" data-key="'+diagEsc(key)+'" data-id="'+diagEsc(r.id)+'" onclick="diagScopeRemove(this.dataset.key,this.dataset.id)">Quitar</button>')+'</div></div>').join('')+
+ '<button type="button" class="secondary" data-key="'+diagEsc(key)+'" onclick="diagScopeEdit(this.dataset.key)">＋ Interpretación por audiencia</button>'+diagScopeEditorHTML(x,key,f)+'</div>';
+}
