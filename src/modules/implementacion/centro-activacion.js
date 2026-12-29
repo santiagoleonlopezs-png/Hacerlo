@@ -350,7 +350,7 @@ function cacShareDraft(){
  const title=get('subject'),body=[get('message'),get('cta'),'✣ HACERLO'].filter(Boolean).join('\n\n');
  if(!title||!get('message'))return alert('Completa el asunto y el mensaje antes de compartir.');
  const x=current(),row=cacAction(x),step=cacStep(row),target=row&&step?cacGroupTarget(x,row.action,step):null;
- const recipientScope=target?{audienceGroupIds:target.ids}:{audienceIds:Array.from(form.querySelectorAll('input[name="audience_ids"]:checked'),el=>el.value),contactIds:Array.from(form.querySelectorAll('input[name="contact_ids"]:checked'),el=>el.value)};
+ const recipientScope=target?{audienceGroupIds:target.ids}:{audienceIds:Array.from((form.querySelectorAll?.('input[name="audience_ids"]:checked')||[]),el=>el.value),contactIds:Array.from((form.querySelectorAll?.('input[name="contact_ids"]:checked')||[]),el=>el.value)};
  acShareOpen({title,body,recipientScope,manualEmail:target?'':get('manualEmail'),note:'El compartido manual aplica el mismo mensaje a todos. No incluye la personalización automática ni el enlace de valoración del envío integrado.'});
 }
 function cacAudienceCount(x,id){
