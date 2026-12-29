@@ -1,5 +1,5 @@
 // HACERLO | Envío autorizado para el Centro de Activación Conductual.
-// Los contactos se validan contra la iniciativa. Solo UN destinatario manual por envío.
+// Comunicaciones y distribución común: destinatarios registrados y externos autorizados.
 // El remitente, la fábrica y los permisos se verifican en el servidor.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.0';
 
@@ -11,6 +11,8 @@ const allowedOrigins=new Set([
 const activationSender='HACERLO <activacion@notificaciones.hacerlofc.com>';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validEmail=(s:string)=>s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+const validDistributionEmail=(s:string)=>s.length<=254&&!s.includes('..')&&/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(s);
+const digest=async(value:unknown)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');
 const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]||c));
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 const now=()=>new Date().toISOString();
@@ -56,7 +58,7 @@ Deno.serve(async(request:Request)=>{
   const senderValid=validEmail(sender);
   const missing=[...(!apiKey?['RESEND_API_KEY']:[]),...(!senderValid?['SENDER_INVALID']:[])];
   return json({ok:true,configured:missing.length===0,missing,
-    tracking_configured:!!Deno.env.get('RESEND_WEBHOOK_SECRET'),
+    tracking_configured:!!Deno.env.get('RESEND_WEBHOOK_SECRET'),distribution_enabled:true,
     domain:senderValid?sender.split('@')[1]:'',
     note:missing.length?'Configura los secretos en Supabase antes de enviar.':
       'Configuración presente; la entrega y el dominio aún requieren un envío de prueba.'});
@@ -71,7 +73,7 @@ Deno.serve(async(request:Request)=>{
   if(initiativeError||!initiative)return json({error:'No tienes acceso a esta iniciativa.'},403);
   const {data:canEdit,error:permissionError}=await caller.rpc('can_edit_org',{p_org:initiative.organization_id});
   if(permissionError||canEdit!==true)return json({error:'Necesitas permiso de edición en una fábrica activa.'},403);
-  const resendKey=Deno.env.get('RESEND_API_KEY')||'';
+  const resendKey=Deno.env.get('RESEND_API_KEY')||await activationResendKey();
   if(!resendKey)return json({error:'No se ha configurado Resend.'},503);
   const service=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:sends,error:sendsError}=await service.from('activation_sends').select('id')
@@ -151,6 +153,9 @@ Deno.serve(async(request:Request)=>{
  const openId=body?.open_production_id;
  const isOpen=openId!==undefined;
  const kind=body?.kind;
+ const isDistribution=kind==='distribucion';
+ const distributionEmails:string[]=isDistribution&&Array.isArray(body?.recipient_emails)?[...new Set<string>(body.recipient_emails.map((v:unknown)=>typeof v==='string'?v.trim().toLowerCase():''))]:[];
+ if(isDistribution&&(!distributionEmails.length||distributionEmails.some(v=>!validDistributionEmail(v))||typeof body?.subject!=='string'||body.subject.trim().length>140||typeof body?.message!=='string'||body.message.trim().length>2400||isOpen||actionIndex!==undefined||body?.pulse_publication_id||body?.cta||body?.manual_email||body?.audience_ids?.length||body?.contact_ids?.length||body?.sequence_id||body?.sequence_step))return json({error:'Revisa los destinatarios y el mensaje: asunto hasta 140 y cuerpo hasta 2400 caracteres.'},400);
  const requestKey=text(body?.request_key,60);
  const subject=text(body?.subject,140);
  const message=text(body?.message,2400);
@@ -168,10 +173,10 @@ Deno.serve(async(request:Request)=>{
     (body?.manual_email!=null&&typeof body.manual_email!=='string'))
   return json({error:'Revisa los contactos y el correo manual.'},400);
  if(!['preview','send'].includes(mode)||!uuid.test(initiativeId)||
-    (isOpen?(typeof openId!=='string'||!uuid.test(openId)||actionIndex!==undefined||!sequenceId||!!body.pulse_publication_id)
-           :(!Number.isSafeInteger(actionIndex)||actionIndex<0))||
-    !['comunicacion','reconocimiento'].includes(kind)||
-    (!audienceIds.length&&!contactIds.length&&!manualEmail)||
+    (!isDistribution&&(isOpen?(typeof openId!=='string'||!uuid.test(openId)||actionIndex!==undefined||!sequenceId||!!body.pulse_publication_id)
+           :(!Number.isSafeInteger(actionIndex)||actionIndex<0)))||
+    !['comunicacion','reconocimiento','distribucion'].includes(kind)||
+    (!isDistribution&&!audienceIds.length&&!contactIds.length&&!manualEmail)||
     !subject||!message)return json({error:'Selecciona una audiencia, un contacto o escribe un correo individual válido.'},400);
  if(mode==='send'&&!uuid.test(requestKey))return json({error:'Identificador de envío inválido.'},400);
  if(mode==='send'&&body?.consent_attested!==true)return json({error:'Confirma que tienes autorización para comunicarte con estos destinatarios.'},403);
@@ -193,7 +198,7 @@ Deno.serve(async(request:Request)=>{
  // No aceptar un índice del plan como alternativa a una producción ausente.
  const matches=isOpen&&Array.isArray(state.openProductionsV1)?
    state.openProductionsV1.filter((a:any)=>a?.id===openId):[];
- const action=isOpen?(matches.length===1?matches[0]:null):Array.isArray(state.actions)?state.actions[actionIndex]:null;
+ const action=isDistribution?{name:'Distribución de recurso',mechanisms:['distribucion']}:isOpen?(matches.length===1?matches[0]:null):Array.isArray(state.actions)?state.actions[actionIndex]:null;
  if(isOpen&&(action?.openKind!==kind||!Array.isArray(action.activationSequence)||
     !action.activationSequence.some((s:any)=>s?.id===sequenceId&&s?.kind===kind&&s?.status==='draft')))
   return json({error:'La producción abierta cambió. Vuelve a abrir el borrador.'},409);
@@ -228,15 +233,34 @@ Deno.serve(async(request:Request)=>{
   addEmail(email,person?.name,'contacto');
  }
  if(manualEmail)addEmail(manualEmail,manualName,'manual');
+ let manualCount=manualEmail?1:0;
+ if(isDistribution){
+  const registered=new Set<string>();
+  for(const person of people){
+   const email=String(person?.email||person?.correo||'').trim().toLowerCase();
+   if(validDistributionEmail(email))registered.add(email);
+  }
+  for(const audience of audiences){
+   const email=String(audience?.email||audience?.correo||'').trim().toLowerCase();
+   if(validDistributionEmail(email))registered.add(email);
+  }
+  for(const email of distributionEmails){
+   const known=registered.has(email);if(!known)manualCount++;
+   addEmail(email,'',known?'directorio':'manual');
+  }
+  if(manualCount>20)return json({error:'Máximo inicial de 20 correos externos al directorio por usuario y día. Registra previamente a las personas de la iniciativa.'},429);
+ }
  const count=recipients.size;
  if(!count)return json({error:'No hay destinatarios con correos válidos.'},422);
  if(manualEmail&&(message.includes('{{nombre}}')||subject.includes('{{nombre}}')||cta.includes('{{nombre}}'))&&!manualName)
   return json({error:'Para usar {{nombre}} con el correo manual, escribe el nombre del destinatario.'},422);
  const audienceNames=selected.map((a:any)=>text(a?.name,100)||'Audiencia');
  const contactNames=contacts.map((p:any)=>text(p?.name,100)||'Persona registrada');
+ const distributionDigest=isDistribution?await digest([user.id,initiative.id,initiative.organization_id,subject,message,scheduledIso,[...recipients.entries()]]):'';
  if(mode==='preview')return json({ok:true,recipient_count:count,audiences:audienceNames,
-  contacts:contactNames,manual_count:manualEmail?1:0,
+  contacts:contactNames,manual_count:manualCount,...(isDistribution?{confirmation_digest:distributionDigest,configured:!!(await activationResendKey())}:{}),
   note:'Destinatarios únicos verificados. Cada persona recibirá un correo privado.'});
+ if(isDistribution&&body?.confirmation_digest!==distributionDigest)return json({error:'El mensaje o destinatarios cambiaron. Vuelve a revisar la distribución.'},409);
  if(Number(body?.expected_count)!==count)return json({error:'La cantidad de destinatarios cambió. Revisa la vista previa antes de enviar.'},409);
  // No aceptar URLs arbitrarias del navegador: resolver el enlace desde la publicación
  // autorizada de esta misma organización, iniciativa, acción y versión.
@@ -264,14 +288,14 @@ Deno.serve(async(request:Request)=>{
   code:'EMAIL_NOT_CONFIGURED',missing:[...(!resendKey?['RESEND_API_KEY']:[]),...(!from?['SENDER_INVALID']:[])]
  },503);
  // Conservar la protección para direcciones externas introducidas a mano.
- if(manualEmail&&!offset){
+ if(manualCount&&!offset){
   const midnight=new Date();midnight.setUTCHours(0,0,0,0);
   const {data:recent,error:recentError}=await service.from('activation_sends')
-   .select('manual_email_count').eq('sender_user_id',user.id).eq('manual_email_count',1)
-   .gte('submitted_at',midnight.toISOString()).in('status',['processing','sent','scheduled','partial']);
+   .select('manual_email_count').eq('sender_user_id',user.id).gt('manual_email_count',0)
+   .gte('submitted_at',midnight.toISOString());
   if(recentError)return json({error:'No se pudo verificar el límite de correos manuales.'},503);
   const usedManual=(recent||[]).reduce((n:number,r:any)=>n+Number(r.manual_email_count||0),0);
-  if(usedManual>=20)return json({error:'Límite inicial de 20 correos manuales por usuario y día.'},429);
+  if(usedManual+manualCount>20)return json({error:'Límite inicial de 20 correos manuales por usuario y día.'},429);
  }
  // Un envío grande puede ocupar varias invocaciones. Vincular el avance al contenido,
  // al orden exacto de los destinatarios y al usuario sin guardar sus direcciones.
@@ -297,13 +321,14 @@ Deno.serve(async(request:Request)=>{
    initiative_id:initiative.id,organization_id:initiative.organization_id,sender_user_id:user.id,
    // El registro histórico requiere un entero. Las producciones abiertas usan
    // un valor fuera del rango de acciones y se identifican por sequence_id.
-   request_key:requestKey,action_index:isOpen?2147483647:actionIndex,kind,audience_ids:audienceIds,
+   request_key:requestKey,action_index:isDistribution?2147483646:isOpen?2147483647:actionIndex,kind,audience_ids:audienceIds,
    subject,message,cta,recipient_count:count,status:'processing',
-   contact_ids:contactIds,manual_email_count:manualEmail?1:0,
+   contact_ids:contactIds,manual_email_count:manualCount,
    scheduled_for:scheduledIso||null,sequence_step:sequenceStep||null,sequence_id:sequenceId||null
   };
   const {data:created,error:insertError}=await service.from('activation_sends').insert(insert).select('id').single();
   if(insertError){
+   if(insertError.code==='P0001'&&insertError.message?.includes('ACTIVATION_EXTERNAL_QUOTA'))return json({error:'Límite inicial de 20 correos externos al directorio por usuario y día.'},429);
    if(insertError.code==='23505')return json({error:'Este envío ya fue procesado o se encuentra en curso. Consulta el historial antes de intentarlo otra vez.'},409);
    return json({error:'No fue posible registrar el envío. Ningún correo fue enviado.'},503);
   }
@@ -311,15 +336,15 @@ Deno.serve(async(request:Request)=>{
   log=created;
  }
  // Personalización individual, escapada antes de componer HTML.
- const personalize=(src:string,name:string)=>src
+ const personalize=(src:string,name:string)=>isDistribution?src:src
   .replace(/\{\{nombre\}\}/g,name).replace(/\{\{intervencion\}\}/g,text(action?.name,150));
  const contentFor=(name:string)=>{
   const individualSubject=personalize(subject,name),individualMessage=personalize(message,name),individualCta=personalize(cta,name);
   const textBody=individualMessage+(individualCta?'\n\nAcción esperada: '+individualCta:'')+
-   (pulseUrl?'\n\nTu opinión cuenta. ¿Cómo te sentiste con esta comunicación? Valórala de forma voluntaria: '+pulseUrl:'')+'\n\n✣ HACERLO';
+   (pulseUrl?'\n\nTu opinión cuenta. ¿Cómo te sentiste con esta comunicación? Valórala de forma voluntaria: '+pulseUrl:'')+(isDistribution&&individualMessage.endsWith('✣ HACERLO')?'':'\n\n✣ HACERLO');
   const html='<div style="font:16px/1.65 Arial,sans-serif;max-width:640px;margin:auto;color:#193047">'+
    '<h1 style="font-size:22px;line-height:1.3;margin:0 0 16px">'+escapeHtml(individualSubject)+'</h1>'+
-   '<div style="white-space:pre-line">'+escapeHtml(individualMessage)+'</div>'+
+   '<div style="white-space:pre-line">'+escapeHtml(isDistribution?individualMessage.replace(/\n\n✣ HACERLO$/,''):individualMessage)+'</div>'+
    (individualCta?'<p style="padding:14px 16px;background:#f0f7f5;border-radius:10px"><strong>Acción esperada</strong><br>'+escapeHtml(individualCta)+'</p>':'')+
    (pulseUrl?'<div style="margin-top:22px;padding:16px;background:#eef8f6;border-radius:10px"><strong>Tu opinión cuenta</strong><p style="margin:6px 0 12px">¿Cómo te sentiste con esta comunicación? Tu respuesta es voluntaria y no solicita nombre ni correo.</p><a href="'+escapeHtml(pulseUrl)+'" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#176d68;color:#ffffff;text-decoration:none;font-weight:bold">Valorar comunicación</a></div>':'')+
    '<div style="font-size:11px;font-weight:500;line-height:1.4;letter-spacing:.35px;color:#60777b;text-align:right;border-top:1px solid #e1ebeb;padding-top:12px;margin:24px 0 0">✣ HACERLO</div></div>';

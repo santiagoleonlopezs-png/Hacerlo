@@ -64,4 +64,32 @@ const input=(s,value)=>{q(s).value=value;q(s).dispatchEvent(new w.Event('input',
  click('[data-share-prev]');input('[data-phone]',people[0].phone);click('[data-share-next]');q('[data-consent]').checked=true;
  await q('[data-wa-test]').onclick();assert.equal(requests.length,1);assert.equal(requests[0][1],people[0].phone.slice(1));assert.match(q('[data-status]').textContent,/Meta aceptó/);
  console.log('P4: 65+ destinatarios, grupos, campos Excel, CCO en lotes, consentimiento, tutor individual y prueba Meta simulada OK');
+ // P5A: compartir manual permanece; la revisión directa no envía nada.
+ click('[data-close]');const directCalls=[];
+ w.acShareEmailDirectRequest=async payload=>{
+  directCalls.push(arr(payload));
+  if(payload.mode==='preview')return {ok:true,configured:true,recipient_count:payload.recipient_emails.length,manual_count:0,confirmation_digest:'a'.repeat(64)};
+  if(payload.scheduled_for&&!payload.offset)return {ok:true,status:'processing',recipient_count:2,next_offset:1,accepted_count:1};
+  return {ok:true,status:payload.scheduled_for?'scheduled':'sent',accepted_count:payload.recipient_emails.length};
+ };
+ w.acShareOpen({title:'Recurso',body:'Enlace de prueba'});
+ click('[data-share-next]');input('[data-email]',people[0].email+'\n'+people[1].email);
+ click('[data-share-next]');assert.equal(q('[data-direct-send]').disabled,true);
+ await q('[data-direct-preview]').onclick();assert.equal(directCalls.length,0);
+ q('[data-consent]').checked=true;await q('[data-direct-preview]').onclick();
+ assert.equal(directCalls.length,1);assert.equal(directCalls[0].mode,'preview');assert.equal(q('[data-direct-send]').disabled,false);
+ click('[data-share-prev]');input('[data-email]',people[0].email+'\n'+people[2].email);click('[data-share-next]');
+ assert.equal(q('[data-direct-send]').disabled,true);q('[data-consent]').checked=true;await q('[data-direct-preview]').onclick();
+ w.confirm=()=>false;await q('[data-direct-send]').onclick();assert.equal(directCalls.length,2);
+ w.confirm=()=>true;await q('[data-direct-send]').onclick();assert.equal(directCalls.length,3);
+ assert.equal(directCalls[2].mode,'send');assert.equal(directCalls[2].consent_attested,true);assert.match(q('[data-direct-status]').textContent,/Aceptado por Resend/);
+ await q('[data-direct-send]').onclick();assert.equal(directCalls.length,3);assert.equal(q('[data-direct-send]').disabled,true);
+ click('[data-close]');w.acShareOpen({title:'Programar',body:'Contenido'});
+ click('[data-share-next]');input('[data-email]',people[0].email+'\n'+people[1].email);click('[data-share-next]');q('[data-consent]').checked=true;
+ q('[data-direct-mode]').value='scheduled';q('[data-direct-mode]').onchange();
+ const date=new Date(Date.now()+3600000),local=new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ q('[data-direct-when]').value=local;q('[data-direct-when]').oninput();await q('[data-direct-preview]').onclick();assert.ok(directCalls.at(-1).scheduled_for);
+ await q('[data-direct-send]').onclick();assert.equal(directCalls.at(-1).offset,1);assert.equal(directCalls.at(-1).request_key,directCalls.at(-2).request_key);assert.match(q('[data-direct-status]').textContent,/Programado por Resend/);
+ console.log('P5A DOM: consentimiento, revisión invalidada al cambiar contactos, cancelación, envío único, programación y continuación simuladas.');
+
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>w.close());

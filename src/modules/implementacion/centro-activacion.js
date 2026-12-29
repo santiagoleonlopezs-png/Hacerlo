@@ -784,7 +784,7 @@ function cacHistoryHtml(){
  return (typeof cacHistoryMetricsHTML==='function'?cacHistoryMetricsHTML(cacHistory):'')+
   '<div class="cac-history-list">'+cacHistory.map(r=>
   '<div class="cac-history-row"><div><strong>'+cacSafe(r.subject||'Comunicación')+'</strong><small>'+
-   cacSafe(new Date(r.submitted_at).toLocaleString('es-CO'))+' · '+cacSafe(r.sequence_step?cacStage(r.sequence_step).label:(r.kind==='reconocimiento'?'Reconocimiento':'Comunicación'))+
+   cacSafe(new Date(r.submitted_at).toLocaleString('es-CO'))+' · '+cacSafe(r.kind==='distribucion'?'Distribución de recurso':r.sequence_step?cacStage(r.sequence_step).label:(r.kind==='reconocimiento'?'Reconocimiento':'Comunicación'))+
    '</small></div><span class="cac-state">'+cacSafe(finalLabel(r))+'</span><span>'+Number(r.accepted_count||0)+'/'+Number(r.recipient_count||0)+' aceptados'+
    (r.scheduled_for?' · '+cacSafe(new Date(r.scheduled_for).toLocaleString('es-CO')):'')+'</span>'+
    (typeof cacHistoryEventFields==='function'?cacHistoryEventFields(r):'')+'</div>'

@@ -5,22 +5,25 @@ const audiences=Array.from({length:25},(_,i)=>({id:'a'+i,name:'Audiencia '+i}));
 const people=Array.from({length:257},(_,i)=>({id:'p'+i,name:'Persona '+i,email:'p'+i+'@example.invalid',audienceId:'a'+i%25}));
 const state={actions:[{name:'Pruebas',mechanisms:['comunicacion']}],audiences,
  audiencePeople:people.concat({...people[0],id:'dup',email:' P0@EXAMPLE.INVALID '})};
+let permission=true,configured=true;
 const caller={
  auth:{getUser:async()=>({data:{user:{id:user}}})},
  from(name){assert.equal(name,'initiatives');return this;},select(){return this;},
  eq(k,v){assert.equal(v,initiative);return this;},
  maybeSingle(){return {data:{id:initiative,organization_id:org,app_state:state}};},
- rpc:async(name,params)=>{assert.equal(name,'can_edit_org');assert.equal(params.p_org,org);return {data:true};}
+ rpc:async(name,params)=>{assert.equal(name,'can_edit_org');assert.equal(params.p_org,org);return {data:permission};}
 };
 const logs=[],tracking=[],requests=[];
 const service={
- rpc:async name=>{assert.equal(name,'hacerlo_resend_activation_key');return {data:'re_'+'t'.repeat(30)};},
+ rpc:async name=>{assert.equal(name,'hacerlo_resend_activation_key');return {data:configured?'re_'+'t'.repeat(30):''};},
  from(table){
   if(table==='activation_email_items')return {insert:async rows=>{tracking.push(...rows);return {error:null};}};
   assert.equal(table,'activation_sends');
   return {
+   select(){return {eq(){return this;},gt(){return this;},gte(){return {data:logs.filter(row=>row.manual_email_count>0)};}};},
    insert(row){return {select:()=>({single:()=>{
     if(logs.some(l=>l.request_key===row.request_key))return {error:{code:'23505'}};
+    if(row.manual_email_count>0&&logs.reduce((n,r)=>n+(r.manual_email_count||0),0)+row.manual_email_count>20)return {error:{code:'P0001',message:'ACTIVATION_EXTERNAL_QUOTA'}};
     const data={...row,id:crypto.randomUUID()};logs.push(data);return {data:{id:data.id}};
    }})};},
    update(patch){
@@ -100,4 +103,26 @@ async function call(extra={},status=200){
  assert.deepEqual(planned.map(r=>r.data.to[0]),people.slice(0,70).map(p=>p.email));
  assert.ok(planned.every(r=>r.url.endsWith('/emails')&&r.data.scheduled_at===schedule.scheduled_for));
  console.log('OK. 257 direcciones únicas, 25 audiencias, 70 programaciones, un correo privado por persona y continuación sin duplicados.');
+ // P5A: el recurso genérico no requiere intervención de comunicación; su comprobación no envía nada.
+ delay=0;failAt=-1;const before=requests.length;
+ const share={kind:'distribucion',action_index:undefined,audience_ids:[],contact_ids:[],subject:'Recurso',message:'Lee el enlace de prueba.\n\n✣ HACERLO',recipient_emails:people.slice(0,65).map(p=>p.email).concat(' P0@EXAMPLE.INVALID '),request_key:crypto.randomUUID(),expected_count:65};
+ const preview=await call({...share,mode:'preview'});assert.equal(preview.recipient_count,65);assert.equal(preview.manual_count,0);assert.equal(preview.configured,true);assert.match(preview.confirmation_digest,/^[a-f0-9]{64}$/);assert.equal(requests.length,before);
+ configured=false;assert.equal((await call({...share,mode:'preview'})).configured,false);configured=true;
+ permission=false;await call({...share,mode:'preview'},403);permission=true;
+ await call({...share,confirmation_digest:preview.confirmation_digest,consent_attested:false},403);
+ await call({...share,confirmation_digest:preview.confirmation_digest,message:'Otro recurso'},409);
+ await call({...share,mode:'preview',recipient_emails:['mal@dominio..invalid']},400);
+ await call({...share,mode:'preview',recipient_emails:Array.from({length:21},(_,i)=>'external'+i+'@fixture.invalid')},429);
+ assert.equal(requests.length,before);
+ const shareResult=await call({...share,confirmation_digest:preview.confirmation_digest});assert.equal(shareResult.status,'sent');assert.equal(shareResult.accepted_count,65);
+ const shareMails=requests.at(-1).data;assert.equal(shareMails.length,65);assert.ok(shareMails.every(mail=>mail.to.length===1&&!mail.bcc&&!mail.cc&&mail.subject==='Recurso'&&(mail.html.match(/✣ HACERLO/g)||[]).length===1));
+ assert.equal(logs.at(-1).kind,'distribucion');assert.equal(logs.at(-1).action_index,2147483646);assert.equal(logs.at(-1).manual_email_count,0);assert.ok(!JSON.stringify(logs.at(-1)).includes(people[0].email));
+ await call({...share,confirmation_digest:preview.confirmation_digest},409);assert.equal(requests.length,before+1);
+ const sharedSchedule={...share,request_key:crypto.randomUUID(),recipient_emails:[people[0].email,people[1].email,'external@fixture.invalid','external2@fixture.invalid'],expected_count:4,scheduled_for:new Date(clock+3600000).toISOString()};
+ const review=await call({...sharedSchedule,mode:'preview'});assert.equal(review.manual_count,2);
+ const scheduled=await call({...sharedSchedule,confirmation_digest:review.confirmation_digest});assert.equal(scheduled.status,'scheduled');assert.equal(scheduled.accepted_count,4);assert.ok(requests.slice(-4).every(r=>r.data.scheduled_at===sharedSchedule.scheduled_for));assert.equal(logs.at(-1).manual_email_count,2);
+ const limited={...share,request_key:crypto.randomUUID(),recipient_emails:Array.from({length:19},(_,i)=>'another'+i+'@fixture.invalid'),expected_count:19};
+ const limitedReview=await call({...limited,mode:'preview'});await call({...limited,confirmation_digest:limitedReview.confirmation_digest},429);
+ console.log('P5A: revisión sin envío, permisos, validación de contenido, 65 correos privados, idempotencia, conocimiento de cuota manual y programación simulada OK.');
+
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -77,6 +77,7 @@ jobs:
           node --check src/modules/implementacion/movilizacion-estudio.js
           node --check src/modules/implementacion/centro-activacion.js
           node tests/centro_activacion_v1.cjs
+          node tests/activacion_audiencias_grandes.cjs
           node --check src/modules/implementacion/estudio-media.js
           node --check src/modules/implementacion/estudio-contenidos.js
           node tests/estudio_contenidos_v1.cjs
