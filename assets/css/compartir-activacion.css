@@ -17,3 +17,19 @@
 .ac-integration-row strong,.ac-integration-row small{display:block;font-size:.85rem}
 .ac-integration-row small,.ac-integration-row>span{color:var(--hp-muted,#a9c0cb);font-size:.76rem}
 .ac-integration-row>span{text-align:right;max-width:46%}
+
+/* Shared distribution: same compact navigation as the activation composer. */
+.ac-share-dialog{width:min(640px,calc(100% - 32px))}
+.ac-share-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 18px}
+.ac-share-tabs button{min-width:0;min-height:38px;font-size:.83rem;padding:6px 8px}
+.ac-share-tabs button[aria-selected=true]{background:#0d7d88;border-color:#0fa4b4;color:#f1feff}
+.ac-share-directory{border:1px solid var(--hp-line,#294853);border-radius:9px;padding:10px 12px;margin-bottom:12px}
+.ac-share-directory summary{cursor:pointer;font-weight:600;margin-bottom:6px}
+.ac-share-directory:not([open]) summary{margin-bottom:0}
+.ac-share-dialog textarea{min-height:64px}
+.ac-share-review{border:1px solid var(--hp-line,#294853);border-radius:9px;padding:12px;margin-bottom:14px;overflow-wrap:anywhere}
+.ac-share-review label{margin:8px 0 0}
+.ac-share-dialog h4{margin:10px 0 4px;font-size:.94rem}
+.ac-share-nav{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.ac-share-status{min-height:1.5em;overflow-wrap:anywhere}
+@media(max-width:400px){.ac-share-dialog{padding:14px}.ac-share-tabs{gap:4px}.ac-share-tabs button{padding:5px 4px;font-size:.73rem}}

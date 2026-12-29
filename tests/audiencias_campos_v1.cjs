@@ -260,6 +260,10 @@ async function exercise(){
  assert.equal(d.getElementById('aud-mapped-preview').textContent,'');assert.equal(run('audV22Rows.length'),0);
  const rows=w.audBuildPeopleImport({headers:['c','a','s'],rows:[{c:'x',a:'Equipo B',s:'Completado'}]},['codigo','audiencia',{key:'custom:2',label:'Prueba',scope:'behavior',behaviorId:'b1'}],{},project);
  assert.match(rows[0].errors.join(' '),/no aplica/,'Importación valida alcance por audiencia');
+ assert.equal(w.audSuggestImportField('Teléfono móvil'),'celular');
+ const phoneRows=w.audBuildPeopleImport({headers:['c','a','phone'],rows:[{c:'nuevo-1',a:'Equipo B',phone:'3001234567'},{c:'nuevo-2',a:'Equipo B',phone:'123'}]},['codigo','audiencia','celular'],{},project);
+ assert.equal(phoneRows[0].d.celular,'+573001234567');assert.match(phoneRows[1].errors.join(' '),/Celular inválido/);
+
  assert.throws(()=>w.audBuildPeopleImport({headers:['c'],rows:[{c:'x'}]},['nombre'],{},project),/Código de persona/);
  assert.throws(()=>w.audValidatePersonField(project,{label:'X',scope:'behavior',behaviorId:'missing'}),/vigente/);
  const definition=w.audEnsurePersonField(project,{label:'Estado general',scope:'general'});
@@ -333,12 +337,14 @@ async function exercise(){
  project.audiences=[{id:'a',name:'Equipo A'},{id:'b',name:'Equipo B'}];
  w.audOpenPersonForm();
  const basic=d.querySelector('#aud-person-drawer form');
- assert.deepEqual(Array.from(basic.querySelectorAll('[name]'),el=>el.name),['name','memberships','memberships']);
+ assert.deepEqual(Array.from(basic.querySelectorAll('[name]'),el=>el.name),['name','email','phone','memberships','memberships']);
  basic.elements.name.value='Registro individual';
+ basic.elements.email.value='registro@fixture.invalid';basic.elements.phone.value='300 123 4567';
  basic.querySelectorAll('[name="memberships"]').forEach(el=>el.checked=true);
  submit(basic);
  const created=project.audiencePeople.at(-1);
  assert.equal(created.name,'Registro individual');
+ assert.equal(created.email,'registro@fixture.invalid');assert.equal(created.phone,'+573001234567');
  assert.deepEqual(Array.from(w.audPersonAudienceIds(created)),['a','b']);
  assert.equal(d.querySelector('#aud-adoption-fields'),null);
  d.getElementById('aud-created-view').click();

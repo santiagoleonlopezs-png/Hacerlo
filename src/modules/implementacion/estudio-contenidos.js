@@ -446,7 +446,7 @@ function csMatchingExport(s,d){const last=s.sharedExport;return last&&last.ref==
 function csOpenVideoShare(s,d){
  const last=csMatchingExport(s,d);if(!last||!last.blob?.size||!/^video\//.test(last.blob.type))throw Error('Primero genera el archivo de video.');
  const file=new File([last.blob],last.name,{type:last.blob.type});
- acShareOpen({title:d.title,body:'',file,mode:'video',note:csVideoHasAudio(csProduction(d))?'Video generado con la pista de audio seleccionada.':'Video generado sin audio.'});
+ acShareOpen({title:d.title,recipientScope:csRow(current(),s)?.action,body:'',file,mode:'video',note:csVideoHasAudio(csProduction(d))?'Video generado con la pista de audio seleccionada.':'Video generado sin audio.'});
 }
 function csShareResource(){
  try{
@@ -464,7 +464,7 @@ function csShareResource(){
   else if(kind==='infographic')note='Para compartir la imagen, descarga el PNG y vuelve a abrir Compartir.';
   else if(['quiz','capsuleQuiz'].includes(kind))note='Comparte las preguntas y opciones sin revelar respuestas. Para una práctica interactiva local puedes descargar el HTML por separado.';
   else{file=new File([csHTML(kind,d)],csFilename(d,'html'),{type:'text/html'});if(kind==='podcast')note='Se comparte el guion; la voz local no constituye un archivo de audio exportable.';}
-  acShareOpen({title:d.title,body,file,note});
+  acShareOpen({title:d.title,recipientScope:csRow(current(),s)?.action,body,file,note});
  }catch(err){csNotice(err.message);}
 }
 function csDownloadHTML(){try{const {s,d}=csCurrentContent();csDownload(new Blob([csHTML(s.kind,d)],{type:'text/html;charset=utf-8'}),csFilename(d,'html'));}catch(err){csNotice(err.message);}}
