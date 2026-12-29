@@ -38,3 +38,15 @@ function audGroupChangeMembers(x,id,personIds,remove=false){
  if(remove)selected.forEach(id=>members.delete(id));else eligible.forEach(p=>members.add(String(p.id)));
  g.personIds=[...members];return g;
 }
+
+
+// Celulares de contacto: formato internacional, sin inferir otro país.
+// Conserva vacío como vacío y devuelve null si el dato no es válido.
+function audContactPhone(value){
+ const raw=String(value??'').trim();if(!raw)return '';
+ if(!/^\+?[\d\s().-]+$/.test(raw))return null;
+ const digits=raw.replace(/\D/g,'');
+ if(!raw.startsWith('+')&&/^3\d{9}$/.test(digits))return '57'+digits;
+ if(!raw.startsWith('+')&&/^573\d{9}$/.test(digits))return digits;
+ return raw.startsWith('+')&&/^[1-9]\d{7,14}$/.test(digits)?digits:null;
+}

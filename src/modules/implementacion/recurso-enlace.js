@@ -59,7 +59,7 @@ async function csShareLink(){
   if(!stillCurrent())return;
   if(!meta.active||!/^https:\/\/app\.hacerlofc\.com\/recurso\.html#[a-f0-9]{64}$/.test(meta.url||''))throw Error('El servidor no confirmó un enlace válido.');
   s.resourceLinkInfo=meta;csLinkNotice(s,'Enlace disponible.');
-  acShareOpen({title:resource.content.title,body:'Te comparto este recurso de aprendizaje: '+meta.url,note:'Enlace alojado en HACERLO. Puedes enviarlo por el canal que elijas. Se registran aperturas anónimas; la entrega no está confirmada.'});
+  acShareOpen({title:resource.content.title,recipientScope:csRow(x,s)?.action,body:'Te comparto este recurso de aprendizaje: '+meta.url,note:'Enlace alojado en HACERLO. Puedes enviarlo por el canal que elijas. Se registran aperturas anónimas; la entrega no está confirmada.'});
  }catch(e){if(stillCurrent())csLinkNotice(s,e.message);}
  finally{if(csUI===s&&s.ref===ref){s.busy=false;csRefresh();}}
 }
