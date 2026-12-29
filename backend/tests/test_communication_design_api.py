@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from app import app, _communication_design_requests
+from interpretation import request_structured
 
 class CommunicationDesignApiTests(unittest.TestCase):
     def setUp(self):
@@ -20,10 +21,16 @@ class CommunicationDesignApiTests(unittest.TestCase):
             self.assertEqual(self.client.post('/api/ai/communication-design',json=self.data,headers=self.headers).status_code,403)
     def test_returns_draft_and_never_sends(self):
         response={"messages":[{"message":"Si tienes dudas, solicita apoyo en tu equipo.","reason":"Reduce fricción"}]}
-        with patch('app.get_json',side_effect=[{"id":"user"},self.rows]),patch('app.post_json',side_effect=[True,{"choices":[{"message":{"content":json.dumps(response)}}]}]) as post,patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
+        from unittest.mock import Mock
+        send = Mock(return_value={"choices":[{"message":{"content":json.dumps(response)}}]})
+        def structured(body, headers, parser, deadline):
+            return request_structured(body, headers, parser, deadline, send=send)
+        with patch('app.get_json',side_effect=[{"id":"user"},self.rows]),patch('app.post_json',return_value=True) as post,patch('app.request_structured',side_effect=structured),patch.dict('os.environ',{"OPENROUTER_API_KEY":"test"}):
             r=self.client.post('/api/ai/communication-design',json=self.data,headers=self.headers)
             self.assertEqual(r.status_code,200,r.text)
             self.assertEqual(r.json()["messages"],response["messages"])
-            self.assertEqual(post.call_count,2)
-            self.assertIn('openrouter.ai',post.call_args_list[1].args[0])
-            self.assertIn('Reciprocidad',post.call_args_list[1].args[1]['messages'][1]['content'])
+            post.assert_called_once()
+            send.assert_called_once()
+            self.assertIn('openrouter.ai',send.call_args.args[0])
+            self.assertIn('Reciprocidad',send.call_args.args[1]['messages'][1]['content'])
+
