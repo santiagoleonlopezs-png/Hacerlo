@@ -173,7 +173,7 @@ async function planSuggestNarrative(button){
  const narrative=planNarrativeInput(form),include_guide_image=!!form.querySelector('[data-guide-opt-in]')?.checked;
  if(!narrative.title){status.textContent='Escribe un nombre provisional para el concepto.';form.elements.namedItem('title').focus();return;}
  if(!cloudReady||!x._cloudId){status.textContent='Inicia sesión y sincroniza la iniciativa para usar la IA.';return;}
- if(!confirm('La IA recibirá el concepto, la narrativa actual, el nombre de la iniciativa y sus comportamientos'+(include_guide_image?' y la imagen guía':'')+'. Evita información personal o confidencial. ¿Continuar?'))return;
+ if(!confirm('La IA recibirá el concepto, la narrativa actual, el nombre y propósito de la iniciativa, sus comportamientos, grupos de audiencia y señales agregadas de diagnóstico y experimentación'+(include_guide_image?' y la imagen guía':'')+'. Evita información personal o confidencial. ¿Continuar?'))return;
  const initiative_id=x._cloudId,controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),143000);
  button.disabled=true;status.textContent='Preparando alternativas…';
  try{
@@ -268,3 +268,4 @@ async function planNarrativeUploadImage(input){
  }catch(error){alert(error.message||'No se pudo cargar la imagen.');}
  finally{URL.revokeObjectURL(url);input.value='';}
 }
+
