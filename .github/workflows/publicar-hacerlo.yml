@@ -78,6 +78,7 @@ jobs:
           node --check src/modules/implementacion/centro-activacion.js
           node tests/centro_activacion_v1.cjs
           node tests/activacion_audiencias_grandes.cjs
+          node tests/whatsapp_distribution_p5b.cjs
           node --check src/modules/implementacion/estudio-media.js
           node --check src/modules/implementacion/estudio-contenidos.js
           node tests/estudio_contenidos_v1.cjs

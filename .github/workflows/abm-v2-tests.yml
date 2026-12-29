@@ -52,6 +52,7 @@ jobs:
           node tests/recursos_enlace_p2.cjs
           node tests/preguntas_ia_p3.cjs
           node tests/activacion_audiencias_grandes.cjs
+          node tests/whatsapp_distribution_p5b.cjs
           node tests/centro_activacion_v1.cjs
       - name: Motor de inteligencia comportamental adaptativa
         run: |

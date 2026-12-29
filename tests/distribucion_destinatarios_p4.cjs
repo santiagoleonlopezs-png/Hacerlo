@@ -91,5 +91,33 @@ const input=(s,value)=>{q(s).value=value;q(s).dispatchEvent(new w.Event('input',
  q('[data-direct-when]').value=local;q('[data-direct-when]').oninput();await q('[data-direct-preview]').onclick();assert.ok(directCalls.at(-1).scheduled_for);
  await q('[data-direct-send]').onclick();assert.equal(directCalls.at(-1).offset,1);assert.equal(directCalls.at(-1).request_key,directCalls.at(-2).request_key);assert.match(q('[data-direct-status]').textContent,/Programado por Resend/);
  console.log('P5A DOM: consentimiento, revisión invalidada al cambiar contactos, cancelación, envío único, programación y continuación simuladas.');
+ // P5B: the production controls are separate from Meta's existing test route.
+ click('[data-close]');const waCalls=[];let configured=false,active=0;
+ w.acShareWhatsAppDirectRequest=async payload=>{
+  waCalls.push(arr(payload));
+  if(payload.action==='status')return {ok:true,configured,note:configured?'Conexión verificada':'Falta número de producción'};
+  if(payload.action==='consent'){active=payload.phones.length;return {ok:true,recorded:active};}
+  if(payload.action==='revoke'){active=0;return {ok:true,revoked:payload.phones.length};}
+  if(payload.action==='preview')return {ok:true,configured,count:payload.phones.length,consented:active,missing:payload.phones.length-active,dailyLimit:100,digest:'b'.repeat(64),template:'Recurso {{1}} · {{2}}',note:'Falta número de producción'};
+  if(payload.action==='history')return {ok:true,batches:[{title:'Recurso',due_at:new Date().toISOString(),recipient_count:2,states:{queued:2}}]};
+  return {ok:true,status:payload.scheduledFor?'scheduled':'queued',count:payload.phones.length};
+ };
+ w.acShareOpen({title:'Recurso',body:'Accede en https://app.hacerlofc.com/recurso.html#fixture'});
+ click('[data-share-next]');input('[data-phone]',people[0].phone+'\n'+people[1].phone);click('[data-share-next]');
+ assert.equal(q('[data-wa-url]').value,'https://app.hacerlofc.com/recurso.html#fixture');assert.equal(q('[data-wa-send]').disabled,true);
+ await q('[data-wa-status]').onclick();assert.match(q('[data-wa-status-text]').textContent,/Falta número/);
+ q('[data-consent]').checked=true;await q('[data-wa-review]').onclick();assert.equal(q('[data-wa-send]').disabled,true);
+ configured=true;await q('[data-wa-review]').onclick();assert.match(q('[data-wa-review-text]').textContent,/autorizados/);assert.equal(q('[data-wa-send]').disabled,true);
+ q('[data-wa-evidence]').value='Registro de consentimiento ficticio';await q('[data-wa-consent]').onclick();assert.equal(active,0);
+ q('[data-wa-optin]').checked=true;await q('[data-wa-consent]').onclick();assert.equal(active,2);assert.equal(q('[data-wa-send]').disabled,true);
+ await q('[data-wa-review]').onclick();assert.equal(q('[data-wa-send]').disabled,false);
+ q('[data-wa-mode]').value='scheduled';q('[data-wa-mode]').onchange();assert.equal(q('[data-wa-send]').disabled,true);
+ q('[data-wa-when]').value=local;q('[data-wa-when]').oninput();await q('[data-wa-review]').onclick();assert.equal(q('[data-wa-send]').disabled,false);
+ w.confirm=()=>false;await q('[data-wa-send]').onclick();assert.equal(waCalls.filter(x=>x.action==='enqueue').length,0);
+ w.confirm=()=>true;await q('[data-wa-send]').onclick();assert.equal(waCalls.filter(x=>x.action==='enqueue').length,1);assert.match(q('[data-wa-review-text]').textContent,/Programación registrada/);
+ await q('[data-wa-send]').onclick();assert.equal(waCalls.filter(x=>x.action==='enqueue').length,1);
+ await q('[data-wa-history]').onclick();assert.match(q('[data-wa-history-list]').textContent,/2 en cola/);
+ console.log('P5B DOM: producción bloqueada, opt-in explícito, estado, programación, cancelación, cola y seguimiento simulado.');
+
 
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>w.close());
