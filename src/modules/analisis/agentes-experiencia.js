@@ -155,7 +155,8 @@ function abmApplicableAudiences(x,behavior){
   return (x.audiences||[]).filter(a=>behavior.scope!=='specific'||allowed.includes(String(a.id)));
 }
 function abmSelectedAudiences(x,behavior,index){
-  const applicable=abmApplicableAudiences(x,behavior);
+  const linked=typeof explorationSimulationContext==='function'?explorationSimulationContext(x):null;
+  const applicable=abmApplicableAudiences(x,behavior).filter(a=>!linked?.scope?.audienceId||String(a.id)===String(linked.scope.audienceId));
   const key=abmV2BehaviorKey(behavior,index);
   const saved=x.abmAudienceSelection?.[key];
   if(!Array.isArray(saved))return applicable;
@@ -204,18 +205,19 @@ function abmRefreshAudienceChoice(x,behavior,index){
 function renderABMExperiencePage(x){
   if(!x)return '<section class="panel">Primero selecciona una iniciativa.</section>';
   const behaviors=x.behaviors||[], audiences=x.audiences||[], settings=x.abmSettings||{};
-  const index=Number(settings.behaviorIndex??0);
-  const bi=index>=0&&index<behaviors.length?index:0;
-  const behavior=behaviors[bi];
-  const eligible=abmApplicableAudiences(x,behavior);
-  const target=abmSelectedAudiences(x,behavior,bi);
-  const selectedIds=new Set(target.map(a=>String(a.id)));
   const linked=typeof explorationSimulationContext==='function'?explorationSimulationContext(x):null;
+  const plan=linked&&typeof explorationScenarioPlan==='function'?explorationScenarioPlan(x,linked):null;
+  const index=Number(settings.behaviorIndex??0);
+  const bi=index>=0&&index<behaviors.length?index:linked?-1:0;
+  const behavior=behaviors[bi];
+  const eligible=abmApplicableAudiences(x,behavior).filter(a=>!linked?.scope?.audienceId||String(a.id)===String(linked.scope.audienceId));
+  const target=behavior?abmSelectedAudiences(x,behavior,bi):[];
+  const selectedIds=new Set(target.map(a=>String(a.id)));
   const last=(x.modelRuns||[]).filter(r=>r.engine==='abm-v1'&&(!linked||r.explorationId===linked.id)&&behavior&&
     (r.behaviorId===abmV2BehaviorKey(behavior,bi)||(!r.behaviorId&&r.behavior===behavior.name))&&
     JSON.stringify((r.settings?.selectedAudienceIds||eligible.map(a=>String(a.id))).slice().sort())===
     JSON.stringify(target.map(a=>String(a.id)).slice().sort())).at(-1);
-  const scenario=ABM_SCENARIO_CARDS.some(s=>s.id===settings.scenario)?settings.scenario:'friction';
+  const scenario=ABM_SCENARIO_CARDS.some(s=>s.id===settings.scenario)?settings.scenario:linked?'':'friction';
   const value=(v,d)=>v===undefined||v===null?d:v;
   const initial=value(settings.initialPct,10);
   const personNodes=(x.nodes||[]).map((n,i)=>({...n,idx:i})).filter(n=>n.type==='Persona');
@@ -230,15 +232,22 @@ function renderABMExperiencePage(x){
       '<select aria-label="Audiencia de '+safe(n.name||'persona')+'" onchange="setABMAudienceMapping('+n.idx+',this.value)">'+
       '<option value="">Sin asignar</option>'+audiences.map(a=>'<option value="'+safe(a.id)+'"'+(abmV2AudienceId(x,n,n.idx)===String(a.id)?' selected':'')+'>'+safe(a.name)+'</option>').join('')+
       '</select></label>').join('');
-  const behaviorsOptions=behaviors.map((b,i)=>'<option value="'+i+'"'+(i===bi?' selected':'')+'>'+safe(b.name||'Sin nombre')+'</option>').join('');
+  const behaviorsOptions=(bi<0?'<option value="-1" selected disabled>Selecciona el comportamiento de esta hipótesis</option>':'')+behaviors.map((b,i)=>'<option value="'+i+'"'+(i===bi?' selected':'')+'>'+safe(b.name||'Sin nombre')+'</option>').join('');
   const currentCard=ABM_SCENARIO_CARDS.find(s=>s.id===scenario);
-  const scenarioCards=ABM_SCENARIO_CARDS.map(s=>
+  const suggested=new Set((plan?.candidates||[]).map(c=>c.id));
+  if(scenario&&linked)suggested.add(scenario);
+  const cardHTML=s=>{const context=plan?.candidates.find(c=>c.id===s.id);return (
     '<button type="button" data-abm-scenario="'+s.id+'" aria-pressed="'+(s.id===scenario)+'" class="abm-scenario '+(s.id===scenario?'is-active ':'')+'is-'+s.color+'" onclick="abmScenarioSelect(&quot;'+s.id+'&quot;)">'+
       '<span class="abm-scenario-icon" aria-hidden="true">'+s.symbol+'</span>'+
-      '<span class="abm-scenario-content"><span class="abm-scenario-label">'+s.step+'</span><strong>'+s.title+'</strong><small>'+s.intro+'</small></span>'+
-      '<span class="abm-scenario-check" aria-hidden="true">'+(s.id===scenario?'✓':'○')+'</span></button>').join('');
-  const info=abmV2StartingInfo(x,behavior,target);
-  const research=behaviors.length&&audiences.length?renderABMResearchPanel(x,bi):'';
+      '<span class="abm-scenario-content"><span class="abm-scenario-label">'+safe(context?'Mecanismo propuesto · '+s.step:s.step)+'</span><strong>'+safe(context&&plan.candidates.length===1?plan.title:context?.name||s.title)+'</strong><small>'+safe(context?.reason||s.intro)+'</small></span>'+
+      '<span class="abm-scenario-check" aria-hidden="true">'+(s.id===scenario?'✓':'○')+'</span></button>');};
+  const primary=linked?ABM_SCENARIO_CARDS.filter(s=>suggested.has(s.id)):ABM_SCENARIO_CARDS;
+  const scenarioCards=primary.map(cardHTML).join('');
+  const other=linked?ABM_SCENARIO_CARDS.filter(s=>!suggested.has(s.id)):[];
+  const scenarioExplanation=linked?'<p class="abm-choice-hint">'+(plan?.candidates.length?'Palancas propuestas a partir del texto de la hipótesis. Son supuestos editables, no efectos estimados.':'La hipótesis no identifica inequívocamente una palanca del modelo. Elige un supuesto compatible antes de simular.')+'</p>':'';
+  const alternatives=other.length?'<details class="abm-caveat" '+(primary.length?'':'open')+'><summary>'+ (primary.length?'Explorar otros mecanismos':'Seleccionar mecanismo del modelo')+'</summary><div class="abm-scenario-grid">'+other.map(cardHTML).join('')+'</div></details>':'';
+  const info=behavior?abmV2StartingInfo(x,behavior,target):'Selecciona el comportamiento asociado a la hipótesis.';
+  const research=behavior&&audiences.length?renderABMResearchPanel(x,bi):'';
   return '<div class="abm-ux">'+
     '<header class="abm-hero hcx-module-heading">'+(typeof hcxModuleMark==='function'?hcxModuleMark('Simulación de agentes'):'')+'<div class="hcx-module-copy"><span class="abm-eyebrow">HACERLO · LABORATORIO DE DECISIONES · '+safe(x.name||'Iniciativa')+'</span>'+
       '<h1>¿Qué pasaría si…?</h1>'+
@@ -250,12 +259,12 @@ function renderABMExperiencePage(x){
       '<button class="primary" onclick="go(&quot;Diseño de comportamientos&quot;)">Ir a Diseño</button> <button class="secondary" onclick="go(&quot;Gestión de audiencias&quot;)">Gestionar audiencias</button></section>':
       '<div class="abm-workspace"><form id="abm-form" class="abm-form" onsubmit="runAgentSimulation(event)">'+
        '<section class="abm-block"><div class="abm-step-title"><span>01</span><div><h2>¿Qué quieres que cambie?</h2></div></div>'+
-       '<label class="abm-field">Comportamiento<select name="behaviorIndex" onchange="setABMBehavior(this.value)">'+behaviorsOptions+'</select></label>'+
+       '<label class="abm-field">Comportamiento<select name="behaviorIndex" onchange="setABMBehavior(this.value)" '+(linked?.scope?.behaviorId?'disabled':'')+'>'+behaviorsOptions+'</select></label>'+
        '<div class="abm-audience-picker"><div class="abm-audience-heading"><strong>¿En cuáles audiencias quieres probar esta decisión?</strong><button class="secondary" type="button" onclick="abmSelectAllAudiences()">Seleccionar todas</button></div>'+'<p class="muted">Solo puedes elegir audiencias asociadas a este comportamiento en Diseño.</p><div class="abm-audience-options" role="group" aria-label="Audiencias para simular">'+eligible.map(a=>'<label class="abm-audience-option"><input type="checkbox" data-abm-audience value="'+safe(a.id)+'" '+(selectedIds.has(String(a.id))?'checked ':'')+'onchange="abmToggleAudience(this.value,this.checked)"><span>'+safe(a.name)+'</span></label>').join('')+'</div>'+'<p id="abm-audience-summary" class="abm-audience-summary" role="status">'+target.length+' seleccionada'+(target.length===1?'':'s')+(target.length?' · '+safe(target.slice(0,3).map(a=>a.name).join(', ')):' · selecciona al menos una')+'</p></div></section>'+
        '<section class="abm-block"><div class="abm-step-title"><span>02</span><div><h2>Elige una acción</h2></div></div>'+
-       renderABMPlannedIntervention(x,settings)+'<div class="abm-scenario-grid" role="group" aria-label="Decisiones para simular">'+scenarioCards+'</div>'+
-       '<select name="scenario" class="abm-visually-hidden" aria-label="Escenario seleccionado">'+ABM_SCENARIO_CARDS.map(s=>'<option value="'+s.id+'"'+(s.id===scenario?' selected':'')+'>'+s.title+'</option>').join('')+'</select>'+
-       '<p class="abm-choice-hint" id="abm-choice-hint">'+safe(currentCard.detail)+' Se compara con no aplicar esa palanca.</p></section>'+
+       renderABMPlannedIntervention(x,settings)+scenarioExplanation+(scenarioCards?'<div class="abm-scenario-grid" role="group" aria-label="Decisiones para simular">'+scenarioCards+'</div>':'')+alternatives+
+       '<select name="scenario" class="abm-visually-hidden" aria-label="Escenario seleccionado">'+(!scenario?'<option value="" selected>Selecciona un mecanismo</option>':'')+ABM_SCENARIO_CARDS.map(s=>'<option value="'+s.id+'"'+(s.id===scenario?' selected':'')+'>'+s.title+'</option>').join('')+'</select>'+
+       '<p class="abm-choice-hint" id="abm-choice-hint">'+safe(currentCard?.detail||'Selecciona un mecanismo para esta hipótesis.')+(currentCard?' Se compara con no aplicar esa palanca.':'')+'</p></section>'+
        '<section class="abm-block"><div class="abm-step-title"><span>03</span><div><h2>¿Desde dónde empezamos?</h2></div></div>'+
        '<div class="abm-initial-header"><div><span>Adopción inicial</span><small>Tu mejor estimación actual</small></div><output id="abm-initial-value" for="abm-initial-track">'+Math.round(Number(initial))+'%</output></div>'+
        '<input id="abm-initial-track" class="abm-range" name="initialPct" type="range" min="0" max="100" step="1" value="'+safe(initial)+'" style="--abm-pct:'+safe(initial)+'%" oninput="abmSyncAdoptionPreview(this.value)" aria-label="Porcentaje de adopción inicial">'+
@@ -289,7 +298,9 @@ function renderABMExperiencePage(x){
 
 function abmInterventionCatalog(x){
  const key=(prefix,item)=>prefix+':'+String(item.id||JSON.stringify([item.name||item.title||'',item.createdAt||'']));
+ const linked=typeof explorationSimulationContext==='function'?explorationSimulationContext(x):null,plan=linked&&typeof explorationScenarioPlan==='function'?explorationScenarioPlan(x,linked):null;
  return [
+  ...(plan?[{ref:'hypothesis:'+linked.id,name:plan.title,kind:'Hipótesis vinculada',detail:plan.detail,status:'Por simular'}]:[]),
   ...(x.actions||[]).map(a=>({ref:key('action',a),name:String(a.name||'Acción sin nombre'),kind:'Acción de la iniciativa',detail:String(a.hypothesis||a.description||''),status:String(a.status||'Pendiente')})),
   ...(x.integratedAIAnalysis?.interventions||[]).map(a=>({ref:'ai:'+String(x.integratedAIAnalysis.generatedAt||'')+':'+key('',a),name:String(a.name||'Propuesta de HACERLO'),kind:'Recomendación de Inteligencia HACERLO',detail:String(a.why||''),status:'Por contrastar'})),
   ...(x.actionExplorationsV1||[]).filter(p=>p.status!=='discarded'&&!(x.actions||[]).some(a=>a.explorationId===p.id)).map(p=>({ref:'exploration:'+p.id,name:p.name,kind:p.origin==='graph'?'Propuesta del grafo':'Propuesta del sistema',detail:p.expected,status:'Por contrastar'})),
@@ -298,7 +309,7 @@ function abmInterventionCatalog(x){
 }
 function renderABMPlannedIntervention(x,settings){
  const list=abmInterventionCatalog(x),choice=settings.intervention||{},found=list.find(a=>a.ref===choice.ref),ref=found?.ref||(choice.ref==='custom'?'custom':'');
- return '<div class="abm-planned-choice"><label>¿Qué acción quieres probar?<select name="interventionRef" onchange="abmPlannedChoice(this)"><option value="">Explorar una palanca libremente</option>'+['Acción de la iniciativa','Recomendación de Inteligencia HACERLO','Oportunidad del grafo','Propuesta del grafo','Propuesta del sistema'].map(kind=>{const items=list.filter(a=>a.kind===kind);return items.length?'<optgroup label="'+safe(kind)+'">'+items.map(a=>'<option value="'+safe(a.ref)+'"'+(a.ref===ref?' selected':'')+'>'+safe(a.name)+' · '+safe(a.status)+'</option>').join('')+'</optgroup>':'';}).join('')+'<option value="custom"'+(ref==='custom'?' selected':'')+'>Escribir una acción para este experimento</option></select></label>'+
+ return '<div class="abm-planned-choice"><label>¿Qué acción quieres probar?<select name="interventionRef" onchange="abmPlannedChoice(this)">'+(typeof explorationSimulationContext==='function'&&explorationSimulationContext(x)?'':'<option value="">Explorar una palanca libremente</option>')+['Hipótesis vinculada','Acción de la iniciativa','Recomendación de Inteligencia HACERLO','Oportunidad del grafo','Propuesta del grafo','Propuesta del sistema'].map(kind=>{const items=list.filter(a=>a.kind===kind);return items.length?'<optgroup label="'+safe(kind)+'">'+items.map(a=>'<option value="'+safe(a.ref)+'"'+(a.ref===ref?' selected':'')+'>'+safe(a.name)+' · '+safe(a.status)+'</option>').join('')+'</optgroup>':'';}).join('')+'<option value="custom"'+(ref==='custom'?' selected':'')+'>Escribir una acción para este experimento</option></select></label>'+
  '<label class="abm-custom-intervention" '+(ref==='custom'?'':'hidden')+'>Acción que estás planeando<input name="interventionName" maxlength="160" value="'+safe(ref==='custom'?choice.name||'':'')+'" oninput="abmMarkPreviewStale()" placeholder="Ej. Simplificar el formulario de solicitudes"></label>'+
  '<p id="abm-planned-detail" class="abm-choice-hint">'+safe(found?found.kind+' · '+found.detail:'Selecciona una acción o explora libremente. No se modifica ni ejecuta ninguna acción real.')+'</p>'+
  '<input type="hidden" name="interventionConfirmed" value="'+(ref&&choice.scenario&&choice.scenario===settings.scenario?'yes':'')+'"><p class="abm-choice-hint">Elige abajo cómo esperas que actúe esta acción.</p><details class="abm-caveat"><summary>Cómo representa el modelo tu acción</summary><p>El modelo prueba la palanca seleccionada: capacidad, oportunidad o motivación +0,18; referentes activa al 10 % más conectado. Dos acciones con la misma palanca y configuración producen el mismo escenario; su nombre no estima un efecto propio.</p></details></div>';
@@ -311,7 +322,7 @@ function abmPlannedChoice(select){
  abmMarkPreviewStale();
 }
 function abmReadPlannedIntervention(x,form){
- const ref=form.elements.interventionRef?.value||'';if(!ref)return {value:null};
+ const ref=form.elements.interventionRef?.value||'';if(!ABM_SCENARIO_CARDS.some(c=>c.id===form.elements.scenario?.value))return {error:'Selecciona un mecanismo compatible con lo que quieres simular.'};if(!ref)return {value:null};
  const item=abmInterventionCatalog(x).find(a=>a.ref===ref);
  if(ref!=='custom'&&!item)return {error:'La acción de origen ya no está disponible. Vuelve a seleccionarla.'};
  const name=ref==='custom'?String(form.elements.interventionName?.value||'').trim():item.name;

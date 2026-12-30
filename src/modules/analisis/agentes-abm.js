@@ -53,7 +53,14 @@ function renderAgentSimulationPage(x) {
     '</div></section>' + renderABMResearchPanel(x, bi);
 }
 function setABMBehavior(index) {
-  const x=current(); x.abmSettings={...(x.abmSettings||{}),behaviorIndex:Number(index)}; save();render();
+  const x=current(),bi=Number(index),behavior=x.behaviors?.[bi];
+  const linked=typeof explorationSimulationContext==='function'?explorationSimulationContext(x):null;
+  if(linked&&behavior){
+    if(linked.scope?.behaviorId&&String(behavior.id)!==String(linked.scope.behaviorId)){render();return;}
+    const allowed=abmApplicableAudiences(x,behavior),sc=explorationContextScope(x,linked);
+    (x.abmAudienceSelection||={})[abmV2BehaviorKey(behavior,bi)]=sc.audienceId&&allowed.some(a=>String(a.id)===sc.audienceId)?[sc.audienceId]:allowed.length===1?[String(allowed[0].id)]:[];
+  }
+  x.abmSettings={...(x.abmSettings||{}),behaviorIndex:bi}; save();render();
 }
 function setABMAudienceMapping(index, audience) {
   const x=current();x.abmAudienceMap=x.abmAudienceMap||{};
@@ -68,6 +75,7 @@ async function runAgentSimulation(e) {
   const x=current(), f=e.target, submit=document.getElementById('abm-start'),status=document.getElementById('abm-status');
   const bi=Number(f.elements.behaviorIndex.value);
   const behavior=x.behaviors[bi];
+  if(!behavior){status.textContent='Selecciona el comportamiento de la hipótesis.';return;}
   const selected=abmSelectedAudiences(x,behavior,bi);
   let exploration=null;try{if(typeof explorationSimulationBefore==='function')exploration=explorationSimulationBefore(x,behavior,selected);}catch(err){status.textContent=err.message;return;}
   if(!selected.length){status.textContent='Este comportamiento no tiene audiencias asignadas.';return}

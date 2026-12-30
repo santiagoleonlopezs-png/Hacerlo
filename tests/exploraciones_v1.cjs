@@ -7,7 +7,7 @@ let x={id:'i',name:'Piloto',behaviors:[{id:'b',name:'Registrar',scope:'specific'
  audiences:[{id:'u',name:'Atención'},{id:'u2',name:'Operación'}],indicators:[{id:'k',name:'Adopción',behaviorIds:['b'],unit:'Porcentaje (%)',baseline:20,target:60}],
  actions:[],experiments:[],observations:[],modelRuns:[],integratedAIAnalysis:{generatedAt:'2026-01-01T00:00:00Z',system_reading:'Lectura de prueba',strategic_analysis:{status:'validar_primero',attention:{title:'Oportunidad'}},hypotheses:[{title:'La ausencia de guías limita registrar',rationale:'Registros parciales',validation:'Observar el proceso',evidence_limit:'Una fuente',evidence_refs:['E0001']}],strategicEvidence:[{ref:'E0001',source:'Diagnóstico',label:'Guías',detail:'Falta guía'},{ref:'E0002',source:'Otro',label:'No citado'}]}};
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ctx=vm.createContext({console,crypto,Date,Map,Set,WeakMap,WeakSet,JSON,Math,safe,current:()=>x,save:()=>saved++,render:()=>rendered++,alert:m=>alerts.push(m),go:p=>{activePage=p;ctx.page=p;navigation.push(p);},page:activePage,document:{querySelector:()=>({scrollIntoView(){}})},normalizedStatus:v=>v,hcxHero:()=>'',abmV2BehaviorKey:b=>b.id,
+const ctx=vm.createContext({console,crypto,Date,Map,Set,WeakMap,WeakSet,JSON,Math,safe,current:()=>x,save:()=>saved++,render:()=>rendered++,alert:m=>alerts.push(m),go:p=>{activePage=p;ctx.page=p;navigation.push(p);},page:activePage,document:{querySelector:()=>({scrollIntoView(){}})},normalizedStatus:v=>v,hcxHero:title=>'<h1>'+safe(title)+'</h1>',abmV2BehaviorKey:b=>b.id,
  FormData:class{constructor(v){this.v=v}*[Symbol.iterator](){yield*Object.entries(this.v)}getAll(k){return this.v[k]||[]}},
  confirmCloudSave:async()=>({ok:true}),cloudSaveVersion:0,confirm:()=>true,AbortController,setTimeout,clearTimeout});
 for(const p of ['motor-adaptativo.js','motor-adaptativo-ui.js','aprendizaje-adaptativo.js','aprendizaje-adaptativo-ui.js','exploraciones.js','orientacion.js','ia.js'])vm.runInContext(fs.readFileSync('src/modules/inteligencia/'+p,'utf8'),ctx);
@@ -28,7 +28,22 @@ ctx.explorationExpand();assert.match(ctx.explorationPortfolio(x),/hexp-lab is-ex
 ctx.explorationFocusNode('origin');
 assert.throws(()=>H.setScope(x,e,{behaviorId:'b',audienceId:'u2'}),/ámbito compatible/);
 H.setScope(x,e,{behaviorId:'b',audienceId:'u',indicatorId:'k'});
+x.abmSettings={scenario:'incentives',behaviorIndex:1,initialPct:91,intervention:{ref:'custom',name:'Otra hipótesis'}};
+for(const f of ['src/core/personas-audiencias.js','src/modules/analisis/agentes-evidencia-v2.js','src/modules/analisis/agentes-calibracion.js','src/modules/analisis/agentes-experiencia.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
 ctx.explorationMethod('simulation');assert.equal(navigation.at(-1),'Simulación de agentes');assert.equal(x.abmSettings.behaviorIndex,0);assert.equal(x.abmAudienceSelection.b[0],'u');assert.match(ctx.explorationSimulationBanner(x),/Exploración vinculada/);
+assert.equal(x.abmSettings.scenario,'training','Una hipótesis sobre guías propone capacidad, no el escenario anterior');
+assert.equal(x.abmSettings.initialPct,undefined,'No se heredan porcentajes de otras hipótesis');
+assert.equal(x.abmSettings.intervention.ref,'hypothesis:'+e.id);
+assert.match(x.abmSettings.intervention.name,/guía/);
+const simHTML=ctx.renderABMExperiencePage(x);
+assert.match(simHTML,/Hipótesis vinculada/);
+assert.match(simHTML,/Crear o facilitar el uso de una guía/);
+assert.match(simHTML,/La ausencia de guías/);
+assert.match(simHTML,/data-abm-scenario="training" aria-pressed="true"/);
+assert.match(simHTML,/Explorar otros mecanismos/);
+assert.doesNotMatch(simHTML,/Otra hipótesis/);
+assert.equal(ctx.abmReadPlannedIntervention(x,{elements:{interventionRef:{value:'hypothesis:'+e.id},scenario:{value:'training'},interventionConfirmed:{value:'yes'}}}).value.name,x.abmSettings.intervention.name);
+
 assert.throws(()=>ctx.explorationSimulationBefore(x,x.behaviors[1],[x.audiences[1]]),/comportamiento/);
 assert.throws(()=>ctx.explorationSimulationBefore(x,x.behaviors[0],[x.audiences[0],x.audiences[1]]),/audiencia/);
 const run={date:'2026-01-02T00:00:00Z',behaviorId:'b',behavior:'Registrar',scenario:'friction',settings:{selectedAudienceIds:['u'],periods:5},result:{final:{difference:{mean:0.25}}}};
@@ -41,7 +56,7 @@ assert.equal(H.status(x,e),'Revisada');assert.equal(ctx.explorationAIEvidenceRow
 ctx.explorationSelect(e.id,'anticipate');assert.equal(navigation.at(-1),'Inteligencia integrada');assert.equal(ctx.explorationSimulationContext(x),undefined);
 const action=H.prepareAction(x,e,{name:'Crear la guía',behaviorId:'b',audienceId:'u',indicatorId:'k'},()=> 'a','2026-01-02T00:00:00Z');
 assert.equal(action.explorationId,e.id);assert.equal(action.status,'Pendiente');assert.equal(H.prepareAction(x,e,{name:'Crear la guía',behaviorId:'b',audienceId:'u',indicatorId:'k'}).id,'a');
-ctx.explorationMethod('experiment');const html=ctx.biaExperimentForm(x,B.catalog(x));assert.match(html,/name="explorationId" value="exp-id-/);assert.match(html,/La ausencia de guías/);assert.match(html,/value="u" selected/);assert.match(html,/value="a" selected/);assert.match(html,/value="k" selected/);
+ctx.explorationMethod('experiment');assert.match(ctx.explorationDesignWorkspace(x),/data-exploration-design/);assert.match(ctx.explorationDesignWorkspace(x),/Diseñar experimento/);assert.doesNotMatch(ctx.explorationDesignWorkspace(x),/hexp-workbench/);assert.match(ctx.intelGuidePage(x),/Motor causal/);const html=ctx.biaExperimentForm(x,B.catalog(x));assert.match(html,/name="explorationId" value="exp-id-/);assert.match(html,/La ausencia de guías/);assert.match(html,/value="u" selected/);assert.match(html,/value="a" selected/);assert.match(html,/value="k" selected/);
 const v={name:'Prueba guía',assumption:e.hypothesis,behaviorId:'b',audienceId:'u',actionId:'a',indicatorId:'k',start:'2026-01-10',end:'2026-01-20',direction:'increase',expected:60,explorationId:e.id};
 const design=B.create(x,v,()=> 't','2026-01-02T00:00:00Z');
 ctx.explorationLinkedExperiment(x,ctx.explorationBeforeExperiment(x,v,'experiment'),design,'experiment');
@@ -58,6 +73,17 @@ H.review(x,e,{assessment:'supported',learning:'Respaldada en este contexto',limi
 assert.equal(H.status(x,e),'Revisada');const observed=ctx.explorationAIEvidenceRows(x);assert.equal(observed.length,2);assert.match(JSON.stringify(observed),/Consultaron el paso 2/);assert.match(JSON.stringify(observed),/No hay control/);
 assert.throws(()=>H.setScope(x,e,{behaviorId:'b2',audienceId:'u2'}),/actividades vinculadas/);
 const manual=H.create(x,{title:'¿Qué pasaría si cambiamos un canal?'},{kind:'Identificación propia'});assert.equal(manual.hypothesis,'');assert.equal(x.explorationsV1.length,2);
+ctx.explorationSelect(manual.id,'anticipate');ctx.explorationMethod('trial');
+const causal=ctx.intelGuidePage(x);assert.match(causal,/data-exploration-design/);assert.match(causal,/Diseñar prueba con comparador/);assert.match(causal,/Crear prueba y asignar al azar/);assert.match(causal,/name="explorationId"/);assert.doesNotMatch(causal,/hexp-workbench|Preparar intervención como borrador/);
+ctx.explorationSelect(manual.id,'anticipate');ctx.explorationMethod('simulation');
+assert.equal(x.abmSettings.scenario,'','Una hipótesis sin mecanismo identificable no selecciona uno arbitrario');
+assert.equal(x.abmSettings.behaviorIndex,-1);
+assert.match(ctx.renderABMExperiencePage(x),/Selecciona el comportamiento de esta hipótesis/);
+assert.match(ctx.renderABMExperiencePage(x),/no identifica inequívocamente/);
+ctx.explorationSelect(e.id,'anticipate');ctx.explorationMethod('trial');
+assert.match(ctx.explorationDesignWorkspace(x),/sola audiencia/);
+assert.doesNotMatch(ctx.explorationDesignWorkspace(x),/Crear prueba y asignar al azar/);
+ctx.explorationSelect(e.id,'anticipate');
 const restored=copy(x);assert.equal(H.get(restored,e.id).origin.evidence[0].ref,'E0001');assert.equal(H.activity(restored,H.get(restored,e.id)).experiments.length,1);
 const prior=x;x={id:'other',name:'Otra iniciativa'};assert.equal(H.all(x).length,0);assert.equal(ctx.explorationCurrent(x),undefined);assert.doesNotMatch(ctx.explorationPortfolio(x),/ausencia de guías/);assert.throws(()=>H.check(x,e.id,v,'experiment'),/no está disponible/);
 x=prior;assert.equal(alerts.length,0);assert.ok(saved>=2);assert.ok(rendered>0);
