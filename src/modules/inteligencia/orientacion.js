@@ -1,27 +1,21 @@
 /* HACERLO · Inteligencia integrada orientada a decisiones.
    Una lectura de las capacidades actuales; no escribe resultados ni ejecuta acciones. */
 const INTEL_GUIDE_QUESTIONS=[
- {key:'interpretation',title:'Interpretación con IA',description:'Obtén una lectura integral de tu iniciativa.',icon:'spark'},
- {key:'understand',title:'¿Qué está pasando?',description:'Comprende las señales y barreras del cambio.',icon:'eye'},
- {key:'anticipate',title:'¿Qué podría pasar?',description:'Explora posibles escenarios y resultados.',icon:'anticipate'},
- {key:'act',title:'¿Qué podemos hacer?',description:'Identifica las intervenciones más pertinentes.',icon:'compass'},
- {key:'learn',title:'¿Qué hemos aprendido?',description:'Descubre qué ajustar a partir de los resultados.',icon:'learn'}
+ {key:'interpretation',title:'Interpretación con IA'},
+ {key:'understand',title:'¿Qué está pasando?'},
+ {key:'anticipate',title:'¿Qué podría pasar?'},
+ {key:'act',title:'¿Qué podemos hacer?'},
+ {key:'learn',title:'¿Qué hemos aprendido?'}
 ];
 const intelGuideSessions=new WeakMap();
 function intelGuideState(x){
- if(!intelGuideSessions.has(x))intelGuideSessions.set(x,{question:'interpretation',advanced:false,expanded:false});
+ if(!intelGuideSessions.has(x))intelGuideSessions.set(x,{question:'interpretation',advanced:false});
  return intelGuideSessions.get(x);
 }
 function intelGuideIcon(key){
  const paths={
   spark:'<path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3m0-14-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/>',
-  eye:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
-  anticipate:'<path d="M4 19V5m0 14h16M7 15l4-4 3 3 6-7m-5 0h5v5"/>',
-  compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z"/>',
-  learn:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',
-  settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="15" cy="12" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="10" cy="18" r="2" fill="var(--hp-surface,#102d39)"/>',
-  maximize:'<path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6"/>',
-  minimize:'<path d="M20 4l-6 6m0-6v6h6M4 20l6-6m-6 0h6v6"/>'
+  settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="15" cy="12" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="10" cy="18" r="2" fill="var(--hp-surface,#102d39)"/>'
  };
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(paths[key]||paths.spark)+'</svg>';
 }
@@ -35,36 +29,42 @@ function intelGuideSnapshot(x){
  return {c,m,decisions,ex,ev,adapt,pending,models,diagnosed};
 }
 function intelGuideSection(key,session,body){
- return '<section id="intel-guide-'+key+'" class="intel-guide-readout" data-intel-view="'+key+'" aria-labelledby="intel-guide-button-'+key+'" '+(session.question===key?'':'hidden')+'>'+body+'</section>';
+ return '<section id="intel-guide-'+key+'" class="intel-guide-readout" role="tabpanel" tabindex="0" data-intel-view="'+key+'" aria-labelledby="intel-guide-button-'+key+'" '+(session.question===key?'':'hidden')+'>'+body+'</section>';
 }
-function intelGuideQuestionCard(q,session){
+function intelGuideTab(q,session){
  const active=session.question===q.key;
- return '<button type="button" id="intel-guide-button-'+q.key+'" class="intel-guide-question" data-intel-question="'+q.key+'" aria-expanded="'+active+'" aria-controls="intel-guide-'+q.key+'" onclick="intelGuideSelect(this.dataset.intelQuestion,this)"><span class="intel-guide-question-icon">'+intelGuideIcon(q.icon)+'</span><span class="intel-guide-question-copy"><strong>'+q.title+'</strong><small>'+q.description+'</small></span><span class="intel-guide-arrow" aria-hidden="true">›</span></button>';
+ return '<button type="button" role="tab" id="intel-guide-button-'+q.key+'" class="intel-guide-question" data-intel-question="'+q.key+'" aria-selected="'+active+'" tabindex="'+(active?0:-1)+'" aria-controls="intel-guide-'+q.key+'" onclick="intelGuideSelect(this.dataset.intelQuestion,this)" onkeydown="intelGuideTabKey(event,this)">'+(q.key==='interpretation'?intelGuideIcon('spark'):'')+'<span>'+safe(q.title)+'</span></button>';
 }
 function intelGuideSelect(key,button,force=false){
- const question=INTEL_GUIDE_QUESTIONS.find(q=>q.key===key);
- if(!question)return;
+ if(!INTEL_GUIDE_QUESTIONS.some(q=>q.key===key))return;
  const root=button?.closest('.intel-guide'),x=current();
  if(!root||!x)return;
  const session=intelGuideState(x);
  session.question=key;
- for(const control of root.querySelectorAll('[data-intel-question]'))control.setAttribute('aria-expanded',String(control.dataset.intelQuestion===key));
+ for(const control of root.querySelectorAll('[data-intel-question]')){
+  const active=control.dataset.intelQuestion===key;
+  control.setAttribute('aria-selected',String(active));
+  control.tabIndex=active?0:-1;
+ }
  for(const item of root.querySelectorAll('[data-intel-view]'))item.hidden=item.dataset.intelView!==key;
- const title=root.querySelector('[data-intel-workspace-title]');
- if(title)title.textContent=question.title;
- if(force||root.querySelector('[data-intel-layout]')?.clientWidth>0&&root.querySelector('[data-intel-layout]').clientWidth<=640)root.querySelector('[data-intel-workspace]')?.scrollIntoView?.({block:'nearest'});
+ if(force){
+  const tab=root.querySelector('[data-intel-question="'+key+'"]');
+  tab?.focus({preventScroll:true});
+  root.querySelector('.intel-guide-questions')?.scrollIntoView?.({block:'nearest'});
+ }
 }
-function intelGuideExpandLabel(expanded){return expanded?'Restaurar panel':'Ampliar panel';}
-function intelGuideExpandContent(expanded){return intelGuideIcon(expanded?'minimize':'maximize')+'<span>'+intelGuideExpandLabel(expanded)+'</span>';}
-function intelGuideExpand(button){
- const root=button?.closest('.intel-guide'),x=current(),layout=root?.querySelector('[data-intel-layout]');
- if(!x||!layout)return;
- const session=intelGuideState(x);
- session.expanded=!session.expanded;
- layout.dataset.intelExpanded=String(session.expanded);
- button.setAttribute('aria-pressed',String(session.expanded));
- button.setAttribute('aria-label',intelGuideExpandLabel(session.expanded));
- button.innerHTML=intelGuideExpandContent(session.expanded);
+function intelGuideTabKey(event,button){
+ const tabs=[...button.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+ const index=tabs.indexOf(button);
+ let next;
+ if(event.key==='ArrowRight')next=(index+1)%tabs.length;
+ else if(event.key==='ArrowLeft')next=(index-1+tabs.length)%tabs.length;
+ else if(event.key==='Home')next=0;
+ else if(event.key==='End')next=tabs.length-1;
+ else return;
+ event.preventDefault();
+ const tab=tabs[next];
+ if(tab){intelGuideSelect(tab.dataset.intelQuestion,tab);tab.focus();}
 }
 function intelGuideAdvancedToggle(details){
  const x=current();
@@ -135,11 +135,11 @@ function intelGuideLearn(s){
  return '<div class="intel-guide-panel"><h2>Aprender de los resultados</h2><div class="intel-guide-metrics">'+intelGuideMetric(s.ev.length,'Contrastes comparables')+intelGuideMetric(s.adapt.length,'Contextos con aprendizaje')+intelGuideMetric(s.ev.filter(o=>o.outcome==='target').length,'Metas alcanzadas en contrastes')+'</div>'+result+'<p class="intel-guide-note">Los resultados orientan las próximas decisiones, pero no demuestran por sí solos que la intervención causó el cambio.</p><div class="intel-guide-actions">'+intelGuideAdvancedButton('adaptation','Registrar y revisar resultados')+intelGuideAdvancedButton('optimization','Revisar prioridades')+intelGuideAdvancedButton('training','Revisar datos disponibles')+'<button type="button" class="secondary" onclick="go(\'Analítica\')">Consultar medición ↗</button></div></div>';
 }
 function intelGuidePage(x){
- const session=intelGuideState(x),s=intelGuideSnapshot(x),selected=INTEL_GUIDE_QUESTIONS.find(q=>q.key===session.question)||INTEL_GUIDE_QUESTIONS[0];
+ const session=intelGuideState(x),s=intelGuideSnapshot(x);
  return '<div class="hcx-intel intel-guide">'+hcxHero('Inteligencia integrada',x,'Comprende, anticipa y orienta el cambio de tu iniciativa.','RDAIM · ANÁLISIS','✦')+
- '<div class="intel-guide-layout" data-intel-layout data-intel-expanded="'+session.expanded+'">'+
- '<nav class="intel-guide-questions" aria-label="Explorar inteligencia integrada">'+INTEL_GUIDE_QUESTIONS.map(q=>intelGuideQuestionCard(q,session)).join('')+'</nav>'+
- '<div class="intel-guide-workspace" data-intel-workspace><div class="intel-guide-toolbar"><span data-intel-workspace-title>'+safe(selected.title)+'</span><button type="button" class="intel-guide-expand" data-intel-expand aria-pressed="'+session.expanded+'" aria-label="'+intelGuideExpandLabel(session.expanded)+'" onclick="intelGuideExpand(this)">'+intelGuideExpandContent(session.expanded)+'</button></div>'+
+ '<div class="intel-guide-layout" data-intel-layout>'+
+ '<nav class="intel-guide-questions" role="tablist" aria-label="Explorar inteligencia integrada">'+INTEL_GUIDE_QUESTIONS.map(q=>intelGuideTab(q,session)).join('')+'</nav>'+
+ '<div class="intel-guide-workspace" data-intel-workspace>'+
  intelGuideSection('interpretation',session,integratedAIBlock(x))+
  intelGuideSection('understand',session,intelGuideUnderstand(x,s))+intelGuideSection('anticipate',session,intelGuideAnticipate(s))+
  intelGuideSection('act',session,intelGuidePriority(s)+intelGuideAct(x,s))+intelGuideSection('learn',session,intelGuideLearn(s))+'</div></div>'+
