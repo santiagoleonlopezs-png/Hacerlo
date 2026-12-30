@@ -101,7 +101,7 @@ function intelGuideSourceButton(signal){
  return signal?.target?'<button type="button" class="secondary" data-intel-target="'+safe(signal.target)+'" onclick="go(this.dataset.intelTarget)">Consultar origen ↗</button>':'';
 }
 function intelGuideSignal(signal){
- return '<article class="intel-guide-signal"><div><small>'+safe(signal.source)+'</small><strong>'+safe(signal.title)+'</strong><p>'+safe(signal.detail)+'</p></div>'+intelGuideSourceButton(signal)+'</article>';
+ return '<article class="intel-guide-signal"><div><small>'+safe(signal.source)+'</small><strong>'+safe(signal.title)+'</strong><p>'+safe(signal.detail)+'</p></div>'+'<div class="intel-guide-actions">'+intelGuideSourceButton(signal)+(typeof explorationFromSignal==='function'&&signal.key?'<button type="button" class="secondary" data-signal="'+safe(signal.key)+'" onclick="explorationFromSignal(this.dataset.signal)">Explorar ↗</button>':'')+'</div></article>';
 }
 function intelGuideMetric(value,label){
  return '<div class="intel-guide-metric"><strong>'+safe(value)+'</strong><span>'+safe(label)+'</span></div>';
@@ -121,22 +121,23 @@ function intelGuideUnderstand(x,s){
  return '<div class="intel-guide-panel"><h2>Comprender la situación</h2>'+info+connections+diagnostic+'<div class="intel-guide-actions"><button class="secondary" type="button" onclick="go(\'Diagnóstico\')">Abrir diagnóstico ↗</button><button class="secondary" type="button" onclick="go(\'Gestión de audiencias\')">Consultar audiencias ↗</button></div></div>'+
  intelConnectedDetails(x,true);
 }
-function intelGuideAnticipate(s){
+function intelGuideAnticipate(s,x){
  const evaluated=s.models.filter(m=>m.status==='evaluated'&&m.mode==='shadow');
  const hint=evaluated.length?'Hay versiones que superaron la referencia inicial. Se conservan en evaluación; revisa su vigencia antes de estimar un caso.':
  s.models.length?'Los modelos registrados no han superado la evaluación requerida. No hay predicciones listas para utilizar.':
  'Aún no hay modelos reales entrenados. Se necesitan resultados comparables antes de estimar probabilidades.';
- return '<div class="intel-guide-panel"><h2>Explorar antes de intervenir</h2><p class="intel-guide-note">Compara hipótesis y escenarios antes de tomar una decisión. Las simulaciones son escenarios, no resultados observados.</p><div class="intel-guide-metrics">'+intelGuideMetric(s.ex.length,'Pruebas planificadas')+intelGuideMetric(s.pending.length,'Pendientes de revisar')+intelGuideMetric(evaluated.length,'Modelos en evaluación')+'</div><p class="intel-guide-note">'+hint+'</p><div class="intel-guide-actions"><button type="button" class="secondary" onclick="go(\'Simulación de agentes\')">Explorar escenarios ↗</button>'+intelGuideAdvancedButton('experiments','Planear una prueba')+intelGuideAdvancedButton('prediction','Revisar estimaciones')+intelGuideAdvancedButton('causal','Comparar alternativas')+'</div></div>';
+ const existing='<div class="intel-guide-panel"><h2>Explorar antes de intervenir</h2><p class="intel-guide-note">Compara hipótesis y escenarios antes de tomar una decisión. Las simulaciones son escenarios, no resultados observados.</p><div class="intel-guide-metrics">'+intelGuideMetric(s.ex.length,'Pruebas planificadas')+intelGuideMetric(s.pending.length,'Pendientes de revisar')+intelGuideMetric(evaluated.length,'Modelos en evaluación')+'</div><p class="intel-guide-note">'+hint+'</p><div class="intel-guide-actions"><button type="button" class="secondary" onclick="go(\'Simulación de agentes\')">Explorar escenarios ↗</button>'+intelGuideAdvancedButton('experiments','Planear una prueba')+intelGuideAdvancedButton('prediction','Revisar estimaciones')+intelGuideAdvancedButton('causal','Comparar alternativas')+'</div></div>';
+ return typeof explorationPortfolio==='function'&&x?explorationPortfolio(x)+'<details class="hcx-fold"><summary><span class="hcx-fold-glyph">◇</span><span class="hcx-fold-titles"><strong>Herramientas y modelos existentes</strong></span></summary><div class="hcx-fold-content">'+existing+'</div></details>':existing;
 }
 function intelGuideAct(x,s){
- return '<div class="intel-guide-panel"><h2>Decisiones sugeridas</h2><p class="intel-guide-note">Revisa las señales en el orden sugerido y consulta su evidencia. Ninguna intervención se ejecuta automáticamente.</p>'+
+ return (typeof explorationActPanel==='function'?explorationActPanel(x):'')+'<div class="intel-guide-panel"><h2>Decisiones sugeridas</h2><p class="intel-guide-note">Revisa las señales en el orden sugerido y consulta su evidencia. Ninguna intervención se ejecuta automáticamente.</p>'+
  (s.decisions.length?'<div class="intel-guide-signals">'+s.decisions.slice(0,5).map(intelGuideSignal).join('')+'</div>':'<p class="intel-guide-note">No hay recomendaciones priorizadas en los registros disponibles.</p>')+'<div class="intel-guide-actions">'+intelGuideAdvancedButton('decisions',s.decisions.length>5?'Ver todas las decisiones':'Revisar evidencias y señales')+'<button type="button" class="secondary" onclick="go(\'Intervenciones\')">Abrir intervenciones ↗</button></div></div>'+
  (typeof labBridgeIntegratedPanel==='function'?labBridgeIntegratedPanel(x):'');
 }
-function intelGuideLearn(s){
+function intelGuideLearn(s,x){
  const latest=s.adapt.slice().sort((a,b)=>String(b.latest?.end||'').localeCompare(String(a.latest?.end||'')))[0];
  const result=latest?'<article class="intel-guide-signal"><div><small>Resultado observado · '+safe(latest.latest.indicator)+'</small><strong>'+safe(latest.recommendation)+'</strong><p>'+safe(latest.confidence)+' · '+safe(latest.latest.learning)+'</p></div></article>':'<p class="intel-guide-note">Aún no hay resultados comparables para recomendar ajustes. Registra un contraste con una fuente verificable.</p>';
- return '<div class="intel-guide-panel"><h2>Aprender de los resultados</h2><div class="intel-guide-metrics">'+intelGuideMetric(s.ev.length,'Contrastes comparables')+intelGuideMetric(s.adapt.length,'Contextos con aprendizaje')+intelGuideMetric(s.ev.filter(o=>o.outcome==='target').length,'Metas alcanzadas en contrastes')+'</div>'+result+'<p class="intel-guide-note">Los resultados orientan las próximas decisiones, pero no demuestran por sí solos que la intervención causó el cambio.</p><div class="intel-guide-actions">'+intelGuideAdvancedButton('adaptation','Registrar y revisar resultados')+intelGuideAdvancedButton('optimization','Revisar prioridades')+intelGuideAdvancedButton('training','Revisar datos disponibles')+'<button type="button" class="secondary" onclick="go(\'Analítica\')">Consultar medición ↗</button></div></div>';
+ return (typeof explorationLearnPanel==='function'&&x?explorationLearnPanel(x):'')+'<div class="intel-guide-panel"><h2>Aprender de los resultados</h2><div class="intel-guide-metrics">'+intelGuideMetric(s.ev.length,'Contrastes comparables')+intelGuideMetric(s.adapt.length,'Contextos con aprendizaje')+intelGuideMetric(s.ev.filter(o=>o.outcome==='target').length,'Metas alcanzadas en contrastes')+'</div>'+result+'<p class="intel-guide-note">Los resultados orientan las próximas decisiones, pero no demuestran por sí solos que la intervención causó el cambio.</p><div class="intel-guide-actions">'+intelGuideAdvancedButton('adaptation','Registrar y revisar resultados')+intelGuideAdvancedButton('optimization','Revisar prioridades')+intelGuideAdvancedButton('training','Revisar datos disponibles')+'<button type="button" class="secondary" onclick="go(\'Analítica\')">Consultar medición ↗</button></div></div>';
 }
 function intelGuidePage(x){
  const session=intelGuideState(x),s=intelGuideSnapshot(x);
@@ -145,7 +146,7 @@ function intelGuidePage(x){
  '<nav class="intel-guide-questions" role="tablist" aria-label="Explorar inteligencia integrada">'+INTEL_GUIDE_QUESTIONS.map(q=>intelGuideTab(q,session)).join('')+'</nav>'+
  '<div class="intel-guide-workspace" data-intel-workspace>'+
  intelGuideSection('interpretation',session,integratedAIBlock(x))+
- intelGuideSection('understand',session,intelGuideUnderstand(x,s))+intelGuideSection('anticipate',session,intelGuideAnticipate(s))+
- intelGuideSection('act',session,intelGuidePriority(s)+intelGuideAct(x,s))+intelGuideSection('learn',session,intelGuideLearn(s))+'</div></div>'+
+ intelGuideSection('understand',session,intelGuideUnderstand(x,s))+intelGuideSection('anticipate',session,intelGuideAnticipate(s,x))+
+ intelGuideSection('act',session,intelGuidePriority(s)+intelGuideAct(x,s))+intelGuideSection('learn',session,intelGuideLearn(s,x))+'</div></div>'+
  '<details class="hcx-fold intel-guide-advanced" data-intel-advanced '+(session.advanced?'open':'')+' ontoggle="intelGuideAdvancedToggle(this)"><summary><span class="hcx-fold-glyph">'+intelGuideIcon('settings')+'</span><span class="hcx-fold-titles"><strong>Capacidades avanzadas</strong></span><span class="hcx-fold-chevron" aria-hidden="true">⌄</span></summary><div class="hcx-fold-content">'+biaMotorPanel(x,s)+'</div></details></div>';
 }

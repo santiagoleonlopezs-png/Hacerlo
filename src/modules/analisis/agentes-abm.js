@@ -69,6 +69,7 @@ async function runAgentSimulation(e) {
   const bi=Number(f.elements.behaviorIndex.value);
   const behavior=x.behaviors[bi];
   const selected=abmSelectedAudiences(x,behavior,bi);
+  let exploration=null;try{if(typeof explorationSimulationBefore==='function')exploration=explorationSimulationBefore(x,behavior,selected);}catch(err){status.textContent=err.message;return;}
   if(!selected.length){status.textContent='Este comportamiento no tiene audiencias asignadas.';return}
   const allAud = x.audiences || [];
   const dims={};
@@ -129,6 +130,7 @@ async function runAgentSimulation(e) {
     x.modelRuns=x.modelRuns||[];
     x.modelRuns.push({engine:'abm-v1',date:new Date().toISOString(),modelFingerprint:abmScenarioFingerprint(payload),behaviorId:abmV2BehaviorKey(behavior,bi),behavior:behavior.name,
       scenario:settings.scenario,mode:settings.mode,settings,result});
+    if(exploration&&typeof explorationSimulationAttach==='function')explorationSimulationAttach(x,exploration,x.modelRuns.at(-1));
     if(x.modelRuns.length>40)x.modelRuns=x.modelRuns.slice(-40);
     save();
     const output=document.getElementById('abm-output');

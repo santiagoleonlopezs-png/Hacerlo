@@ -124,7 +124,7 @@ function renderABMScenarioComparison(x,active){
   if(!active?.modelFingerprint)return '';
   const scenarios=new Map();
   for(const run of (x.modelRuns||[])){
-    if(run.engine!=='abm-v1'||run.behaviorId!==active.behaviorId||
+    if(run.engine!=='abm-v1'||(active.explorationId&&run.explorationId!==active.explorationId)||run.behaviorId!==active.behaviorId||
        run.modelFingerprint!==active.modelFingerprint||!run.result?.final)continue;
     scenarios.set((run.settings?.intervention?.ref||'example')+'|'+(run.settings?.intervention?.name||'')+'|'+run.scenario,run);
   }
@@ -210,7 +210,8 @@ function renderABMExperiencePage(x){
   const eligible=abmApplicableAudiences(x,behavior);
   const target=abmSelectedAudiences(x,behavior,bi);
   const selectedIds=new Set(target.map(a=>String(a.id)));
-  const last=(x.modelRuns||[]).filter(r=>r.engine==='abm-v1'&&behavior&&
+  const linked=typeof explorationSimulationContext==='function'?explorationSimulationContext(x):null;
+  const last=(x.modelRuns||[]).filter(r=>r.engine==='abm-v1'&&(!linked||r.explorationId===linked.id)&&behavior&&
     (r.behaviorId===abmV2BehaviorKey(behavior,bi)||(!r.behaviorId&&r.behavior===behavior.name))&&
     JSON.stringify((r.settings?.selectedAudienceIds||eligible.map(a=>String(a.id))).slice().sort())===
     JSON.stringify(target.map(a=>String(a.id)).slice().sort())).at(-1);
@@ -243,6 +244,7 @@ function renderABMExperiencePage(x){
       '<h1>¿Qué pasaría si…?</h1>'+
       '<span class="abm-hero-tag">Resultados exploratorios · Simulación de agentes</span></div>'+
       '</header>'+
+    (typeof explorationSimulationBanner==='function'?explorationSimulationBanner(x):'')+
     (!behaviors.length||!audiences.length?
       '<section class="abm-empty-setup"><h2>Preparemos tu primer experimento</h2><p>Solo necesitas definir al menos un comportamiento y una audiencia en Diseño. No tienes que programar ningún modelo.</p>'+
       '<button class="primary" onclick="go(&quot;Diseño de comportamientos&quot;)">Ir a Diseño</button> <button class="secondary" onclick="go(&quot;Gestión de audiencias&quot;)">Gestionar audiencias</button></section>':

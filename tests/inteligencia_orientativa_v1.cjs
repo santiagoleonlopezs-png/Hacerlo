@@ -16,7 +16,7 @@ Object.assign(w,{safe,current:()=>x,normalizedStatus:s=>s,audQuadrant:()=>null,g
  save:()=>mutations++,hcxHero:(name,x)=>'<header class="hcx-hero"><h1>'+safe(name)+'</h1><p>'+safe(x.name)+'</p></header>',
  integratedAIBlock:()=>'<section data-original-ai><button onclick="runIntegratedAI()">Interpretar iniciativa con IA</button><button>Descargar informe</button></section>',
  labBridgeIntegratedPanel:()=>'<section data-original-lab>Experiencias sugeridas</section>'});
-const scripts=['motor-adaptativo.js','motor-adaptativo-ui.js','aprendizaje-adaptativo.js','aprendizaje-adaptativo-ui.js','orientacion.js','integrada.js'];
+const scripts=['motor-adaptativo.js','motor-adaptativo-ui.js','aprendizaje-adaptativo.js','aprendizaje-adaptativo-ui.js','exploraciones.js','orientacion.js','integrada.js'];
 for(const f of scripts)vm.runInContext(read('src/modules/inteligencia/'+f),context);
 const B=vm.runInContext('BIA',context);
 const exp=B.create(x,{name:'Enero',assumption:'Practicar',behaviorId:'b',audienceId:'u',actionId:'a',indicatorId:'i',start:'2026-01-01',end:'2026-01-15',direction:'increase',expected:60},()=> 'e','2025-12-31T00:00:00Z');
@@ -69,6 +69,8 @@ q('understand').focus();q('understand').dispatchEvent(new w.KeyboardEvent('keydo
 assert.equal(doc.activeElement,q('anticipate'),'Navegación con teclado');assert.equal(q('anticipate').getAttribute('aria-selected'),'true');
 assert.equal(p('understand').hidden,true);assert.equal(p('anticipate').hidden,false);
 assert.match(p('anticipate').textContent,/Aún no hay modelos reales entrenados/);
+assert.ok(p('anticipate').querySelector('.hexp'));
+assert.match(p('anticipate').textContent,/Nueva exploración/);
 p('anticipate').querySelector('[data-intel-open="experiments"]').click();
 assert.equal(adv().open,true);assert.equal(adv().querySelector('[data-bia-section="experiments"]').open,true);
 assert.equal(adv().querySelector('[data-bia-section="memory"]').open,false);
@@ -104,5 +106,11 @@ const html=read('index.html');
 assert.ok(html.includes('assets/css/inteligencia-orientativa.css'));
 assert.ok(html.indexOf('motor-adaptativo-ui.js')<html.indexOf('inteligencia/orientacion.js'));
 assert.ok(html.indexOf('inteligencia/orientacion.js')<html.indexOf('inteligencia/integrada.js'));
+x={id:'fixture-c',name:'Otra prueba',behaviors:[],audiences:[],actions:[],indicators:[],experiments:[],observations:[]};
+render();q('anticipate').click();p('anticipate').querySelector('button[onclick="explorationMode(\'new\')"]').click();
+let ef=p('anticipate').querySelector('form[onsubmit="explorationNew(event)"]');assert.ok(ef);
+ef.elements.title.value='¿Cómo responderá el equipo?';ef.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+assert.equal(x.explorationsV1.length,1);assert.equal(p('anticipate').hidden,false);assert.match(p('anticipate').textContent,/Cómo responderá el equipo/);
+assert.equal(doc.querySelectorAll('[data-intel-question]').length,5);assert.equal(doc.querySelectorAll('[data-bia-section]').length,8);
 dom.window.close();
 console.log('Inteligencia orientativa: cinco tarjetas superiores con íconos y subtítulos, interpretación inicial, panel a todo el ancho, navegación por teclado, ocho capacidades plegadas, formularios, aislamiento y estados vacíos OK.');
