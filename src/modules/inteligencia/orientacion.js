@@ -1,11 +1,11 @@
 /* HACERLO · Inteligencia integrada orientada a decisiones.
    Una lectura de las capacidades actuales; no escribe resultados ni ejecuta acciones. */
 const INTEL_GUIDE_QUESTIONS=[
- {key:'interpretation',title:'Interpretación con IA'},
- {key:'understand',title:'¿Qué está pasando?'},
- {key:'anticipate',title:'¿Qué podría pasar?'},
- {key:'act',title:'¿Qué podemos hacer?'},
- {key:'learn',title:'¿Qué hemos aprendido?'}
+ {key:'interpretation',title:'Interpretación con IA',description:'Obtén una lectura integral de tu iniciativa.',icon:'spark'},
+ {key:'understand',title:'¿Qué está pasando?',description:'Comprende las señales y barreras del cambio.',icon:'eye'},
+ {key:'anticipate',title:'¿Qué podría pasar?',description:'Explora posibles escenarios y resultados.',icon:'anticipate'},
+ {key:'act',title:'¿Qué podemos hacer?',description:'Identifica las intervenciones más pertinentes.',icon:'compass'},
+ {key:'learn',title:'¿Qué hemos aprendido?',description:'Descubre qué ajustar a partir de los resultados.',icon:'learn'}
 ];
 const intelGuideSessions=new WeakMap();
 function intelGuideState(x){
@@ -15,6 +15,10 @@ function intelGuideState(x){
 function intelGuideIcon(key){
  const paths={
   spark:'<path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3m0-14-3 3M8 16l-3 3"/><circle cx="12" cy="12" r="3"/>',
+  eye:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
+  anticipate:'<path d="M4 19V5m0 14h16M7 15l4-4 3 3 6-7m-5 0h5v5"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z"/>',
+  learn:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5M4 13a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',
   settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="15" cy="12" r="2" fill="var(--hp-surface,#102d39)"/><circle cx="10" cy="18" r="2" fill="var(--hp-surface,#102d39)"/>'
  };
  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(paths[key]||paths.spark)+'</svg>';
@@ -33,7 +37,7 @@ function intelGuideSection(key,session,body){
 }
 function intelGuideTab(q,session){
  const active=session.question===q.key;
- return '<button type="button" role="tab" id="intel-guide-button-'+q.key+'" class="intel-guide-question" data-intel-question="'+q.key+'" aria-selected="'+active+'" tabindex="'+(active?0:-1)+'" aria-controls="intel-guide-'+q.key+'" onclick="intelGuideSelect(this.dataset.intelQuestion,this)" onkeydown="intelGuideTabKey(event,this)">'+(q.key==='interpretation'?intelGuideIcon('spark'):'')+'<span>'+safe(q.title)+'</span></button>';
+ return '<button type="button" role="tab" id="intel-guide-button-'+q.key+'" class="intel-guide-question" data-intel-question="'+q.key+'" aria-selected="'+active+'" tabindex="'+(active?0:-1)+'" aria-controls="intel-guide-'+q.key+'" aria-labelledby="intel-guide-title-'+q.key+'" aria-describedby="intel-guide-description-'+q.key+'" onclick="intelGuideSelect(this.dataset.intelQuestion,this)" onkeydown="intelGuideTabKey(event,this)"><span class="intel-guide-question-icon">'+intelGuideIcon(q.icon)+'</span><span class="intel-guide-question-copy"><strong id="intel-guide-title-'+q.key+'">'+safe(q.title)+'</strong><small id="intel-guide-description-'+q.key+'">'+safe(q.description)+'</small></span></button>';
 }
 function intelGuideSelect(key,button,force=false){
  if(!INTEL_GUIDE_QUESTIONS.some(q=>q.key===key))return;
