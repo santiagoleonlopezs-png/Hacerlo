@@ -5,7 +5,7 @@ const mechanisms=read('src/modules/implementacion/mecanismos.js');
 const ops=read('src/modules/implementacion/operaciones.js');
 const app=read('src/core/app.js');
 const html=read('index.html');
-assert.match(app,/\{title:'Implementación',step:3,items:\[\['Intervenciones','▥','Plan de cambio'\],\['Centro de activación','✧'\],\['Laboratorio','◇'\]\]\}/);
+assert.match(app,/\{title:'Implementación',step:3,items:\[\['Intervenciones','▥','Plan de cambio'\],\['Centro de activación','✧'\],\['Laboratorio','◇','Arena de práctica'\]\]\}/);
 assert.match(app,/actionMechanismsEditor\(\)/);
 assert.match(app,/renderMovilizacionEstudio\(current\(\)\)/);
 assert.match(html,/mecanismos\.js\?v=1\.0\.0/);
@@ -47,7 +47,7 @@ const ctx={console,Date,FormData:MockFormData,alert(msg){throw Error(msg)},
 vm.createContext(ctx);vm.runInContext(mechanisms+'\n'+ops,ctx);
 assert.match(ctx.actionMechanismsEditor(),/Comunicaciones/);
 assert.match(ctx.actionMechanismsEditor(),/Reconocimiento/);
-assert.match(ctx.actionMechanismsEditor(),/Laboratorio/);
+assert.match(ctx.actionMechanismsEditor(),/Arena de práctica/);
 assert.match(ctx.actionMechanismsEditor(),/Otro mecanismo/);
 assert.match(ctx.actionMechanismsEditor(),/No aplica/);
 ctx.actionMechanismsSet(form,fake);

@@ -45,7 +45,7 @@ function planExecActivities(x){
  return actions.map((a,index)=>{
   const mechs=typeof actionMechanisms==='function'?actionMechanisms(a):
    (Array.isArray(a.mechanisms)?a.mechanisms:['ninguno']);
-  const mechLabels={comunicacion:'Comunicaciones',reconocimiento:'Reconocimiento',laboratorio:'Laboratorio',otro:'Otro mecanismo',ninguno:'Sin mecanismo específico'};
+  const mechLabels={comunicacion:'Comunicaciones',reconocimiento:'Reconocimiento',laboratorio:'Arena de práctica',otro:'Otro mecanismo',ninguno:'Sin mecanismo específico'};
   const counts={prepared:0,declared:0};
   for(const k of ['comunicacion','reconocimiento']){
    const rows=Array.isArray(a.mechanismRecords?.[k])?a.mechanismRecords[k]:[];
@@ -208,7 +208,7 @@ function planExecMakeSlides(x){
  const routeBody='<div class="plan-design-grid"><div class="plan-focus-card"><span class="plan-section-caption">PRÓXIMAS FECHAS REGISTRADAS</span>'+
   (dated.length?'<div class="plan-exec-list">'+dated.slice(0,3).map(v=>'<div><small>'+planExecEsc(planExecDate(v.start||v.end))+'</small><strong>'+planExecBriefText(v.name,90)+'</strong></div>').join('')+'</div>':planExecEmpty('No hay acciones programadas con fechas'))+
   planExecSelectionNote(dated.length,3,'acciones con fecha')+'</div><div class="plan-focus-card"><span class="plan-section-caption">ACTIVACIÓN</span><div class="plan-exec-list">'+
-  '<div><strong>'+prepared+'</strong><small>Piezas preparadas</small></div><div><strong>'+activated+'</strong><small>Ejecuciones declaradas</small></div><div><strong>'+laboratory+'</strong><small>Experiencias de laboratorio asignadas</small></div></div></div></div>'+
+  '<div><strong>'+prepared+'</strong><small>Piezas preparadas</small></div><div><strong>'+activated+'</strong><small>Ejecuciones declaradas</small></div><div><strong>'+laboratory+'</strong><small>Experiencias de la Arena de práctica asignadas</small></div></div></div></div>'+
   '<p class="plan-exec-detail">Actividad registrada; no equivale a adopción del cambio.</p>';
  const selectedIndicators=planExecPrioritizeIndicators(indicators);
  const metricBody=(selectedIndicators.length?'<div class="plan-focus-grid plan-indicator-grid">'+selectedIndicators.map(v=>'<article class="plan-focus-card"><span class="plan-section-caption">'+planExecEsc(v.type||'Indicador')+'</span>'+

@@ -18,7 +18,14 @@ const before=JSON.stringify(x);assert.match(ctx.explorationPortfolio(x),/Nueva e
 ctx.explorationFromAI(0);const e=x.explorationsV1[0];
 assert.equal(session().question,'anticipate');assert.equal(ctx.explorationCurrent(x).id,e.id);assert.match(e.hypothesis,/ausencia de guías/);assert.equal(e.origin.evidence.length,1);
 ctx.explorationFromAI(0);assert.equal(x.explorationsV1.length,1,'Importar una hipótesis dos veces abre la misma exploración');
-assert.match(ctx.explorationPortfolio(x),/Falta guía/);assert.match(ctx.explorationPortfolio(x),/Simular escenario/);assert.match(ctx.explorationPortfolio(x),/Planear observación/);assert.match(ctx.explorationPortfolio(x),/Diseñar experimento/);
+assert.match(ctx.explorationPortfolio(x),/Falta guía/);assert.match(ctx.explorationPortfolio(x),/Laboratorio de exploración/);
+assert.equal((ctx.explorationPortfolio(x).match(/data-exploration-node=/g)||[]).length,7);
+assert.equal(ctx.explorationCanvasStatus(x,e).modeled.lit,false);assert.equal(ctx.explorationCanvasStatus(x,e).observed.lit,false);
+ctx.explorationFocusNode('simulation');assert.match(ctx.explorationPortfolio(x),/Simular escenario/);
+ctx.explorationFocusNode('observation');assert.match(ctx.explorationPortfolio(x),/Planear observación/);
+ctx.explorationFocusNode('experiment');assert.match(ctx.explorationPortfolio(x),/Diseñar experimento/);
+ctx.explorationExpand();assert.match(ctx.explorationPortfolio(x),/hexp-lab is-expanded/);ctx.explorationExpand();assert.doesNotMatch(ctx.explorationPortfolio(x),/hexp-lab is-expanded/);
+ctx.explorationFocusNode('origin');
 assert.throws(()=>H.setScope(x,e,{behaviorId:'b',audienceId:'u2'}),/ámbito compatible/);
 H.setScope(x,e,{behaviorId:'b',audienceId:'u',indicatorId:'k'});
 ctx.explorationMethod('simulation');assert.equal(navigation.at(-1),'Simulación de agentes');assert.equal(x.abmSettings.behaviorIndex,0);assert.equal(x.abmAudienceSelection.b[0],'u');assert.match(ctx.explorationSimulationBanner(x),/Exploración vinculada/);
@@ -27,6 +34,7 @@ assert.throws(()=>ctx.explorationSimulationBefore(x,x.behaviors[0],[x.audiences[
 const run={date:'2026-01-02T00:00:00Z',behaviorId:'b',behavior:'Registrar',scenario:'friction',settings:{selectedAudienceIds:['u'],periods:5},result:{final:{difference:{mean:0.25}}}};
 ctx.explorationSimulationAttach(x,ctx.explorationSimulationBefore(x,x.behaviors[0],[x.audiences[0]]),run);
 assert.equal(run.explorationId,e.id);assert.equal(e.simulations[0].runId,run.id);
+assert.equal(ctx.explorationCanvasStatus(x,e).modeled.lit,true);assert.equal(ctx.explorationCanvasStatus(x,e).observed.lit,false,'No confundir simulación y evidencia');
 assert.throws(()=>H.review(x,e,{assessment:'supported',learning:'Parece funcionar',limit:'Modelo'},'2026-01-02T00:00:00Z'),/simulación no permite/);
 H.review(x,e,{assessment:'exploratory',learning:'Hipótesis útil',limit:'Supuestos'},'2026-01-02T00:00:00Z');
 assert.equal(H.status(x,e),'Revisada');assert.equal(ctx.explorationAIEvidenceRows(x).length,0,'La IA no recibe su antigua hipótesis ni una simulación como evidencia');
@@ -41,7 +49,7 @@ assert.equal(design.explorationId,e.id);assert.equal(session().question,'act');a
 assert.equal(H.status(x,e),'Por contrastar');
 ctx.explorationSelect(e.id,'learn');ctx.explorationOpenContrast('t');assert.match(ctx.biaObservationForm(x,[design]),/value="t" selected/);
 B.observe(x,{experimentId:'t',baseline:20,baselineDate:'2026-01-09',observed:65,observedDate:'2026-01-20',source:'Registro',learning:'Aumentó el uso'},()=> 'o','2026-01-21T00:00:00Z');
-assert.equal(H.activity(x,e).contrasts.length,1);assert.equal(H.status(x,e),'Con resultados por revisar');assert.match(ctx.explorationLearnPanel(x),/Aumentó el uso/);
+assert.equal(H.activity(x,e).contrasts.length,1);assert.equal(ctx.explorationCanvasStatus(x,e).observed.lit,true);assert.equal(H.status(x,e),'Con resultados por revisar');assert.match(ctx.explorationLearnPanel(x),/Aumentó el uso/);
 assert.equal(e.reviews.length,1,'No concluye automáticamente al alcanzar una meta');
 const plan=H.planObservation(x,e,{question:'Cómo consultan la guía',method:'Observación estructurada',start:'2026-01-21',end:'2026-01-25'},()=> 'p','2026-01-20T00:00:00Z');
 assert.throws(()=>H.recordObservation(x,e,'p',{date:'2026-01-20',result:'Consulta',source:'Registro',limits:'Una sesión'},'2026-01-25T00:00:00Z'),/periodo/);

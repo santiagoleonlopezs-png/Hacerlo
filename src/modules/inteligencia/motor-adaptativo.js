@@ -159,7 +159,7 @@ const BIA=(()=>{
   if(typeof diagScopeDecisionSignals==='function')for(const signal of diagScopeDecisionSignals(x))push(signal);
   else for(const f of arr(x.diagnosisFindings))if(text(f.role)==='Barrera'&&id(f.id))push({key:'finding:'+id(f.id),source:'Diagnóstico',rank:2,title:'Revisar barrera registrada',detail:text(f.text).slice(0,500)||'Barrera por revisar.',target:'Diagnóstico'});
   for(const p of arr(x.actionExplorationsV1))if(text(p.name))push({key:'exploration:'+id(p.id||p.name),source:p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico',rank:3,title:text(p.name),detail:text(p.expected||p.measurement)||'Propuesta por contrastar.',target:p.origin==='graph'?'Grafo de adopción':'Pensamiento sistémico'});
-  for(const p of (typeof labRecommendedExperiences==='function'?labRecommendedExperiences(x):[]))push({key:'lab:'+p.id,source:'Laboratorio conductual',rank:3,title:p.title,detail:p.focus+' · Sugerencia orientativa.',target:'Laboratorio'});
+  for(const p of (typeof labRecommendedExperiences==='function'?labRecommendedExperiences(x):[]))push({key:'lab:'+p.id,source:'Arena de práctica',rank:3,title:p.title,detail:p.focus+' · Sugerencia orientativa.',target:'Laboratorio'});
   const ai=x.integratedAIAnalysis;
   if(ai&&typeof aiSourceFingerprint==='function'&&ai.sourceFingerprint===aiSourceFingerprint(x))for(const p of arr(ai.interventions))if(text(p.name))push({key:'ai:'+text(p.name),source:'Interpretación IA',rank:3,title:text(p.name),detail:text(p.why)||'Hipótesis generativa por contrastar.',target:'Inteligencia integrada'});
   for(const v of adaptations(x)){

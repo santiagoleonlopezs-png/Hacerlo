@@ -51,6 +51,7 @@ function intelGuideSelect(key,button,force=false){
   control.tabIndex=active?0:-1;
  }
  for(const item of root.querySelectorAll('[data-intel-view]'))item.hidden=item.dataset.intelView!==key;
+ if(key==='anticipate'&&typeof explorationFitInitial==='function')explorationFitInitial();
  if(force){
   const tab=root.querySelector('[data-intel-question="'+key+'"]');
   tab?.focus({preventScroll:true});
