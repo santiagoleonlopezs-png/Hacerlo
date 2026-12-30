@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 
 from fastapi.testclient import TestClient
 import app as api
-from test_interpretation import REPORT, reply
+from test_interpretation import REPORT, STRATEGIC_REPORT, reply
 
 
 HEADERS = {'Authorization': 'Bearer sesion-ficticia', 'X-Supabase-Apikey': 'publica-ficticia'}
@@ -39,6 +39,21 @@ class InterpretationAPITests(unittest.TestCase):
         self.assertEqual(send.call_count, 2)
         self.assertEqual(json.loads(send.call_args_list[0].args[1]['messages'][1]['content']), PAYLOAD)
         self.assertEqual(len(api._requests['usuario-ficticio']), 1)
+
+    def test_versioned_strategy_uses_real_context_and_new_schema(self):
+        payload = {**PAYLOAD, 'initiative': {**PAYLOAD['initiative'],
+            'strategicInterpretationVersion': 'strategic-v1',
+            'strategicSignals': {'examples': [{'strategic_ref': 'E0001', 'title': 'Señal de prueba'}]},
+            'diagnosis': {'findings': {'examples': [{'strategic_ref': 'E0002', 'title': 'Hallazgo de prueba'}]}}}}
+        with patch.object(api, 'post_interpretation_json', return_value=reply(STRATEGIC_REPORT)) as send:
+            response = self.client.post('/api/ai/interpret', json=payload, headers=HEADERS)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['strategic_analysis']['status'], 'priorizar')
+        body = send.call_args.args[1]
+        self.assertIn('no es resumir los formularios', body['messages'][0]['content'])
+        self.assertEqual(body['response_format']['json_schema']['name'], 'hacerlo_strategic_interpretation')
+        self.assertIn('strategic_analysis', body['response_format']['json_schema']['schema']['required'])
+        self.assertEqual(json.loads(body['messages'][1]['content']), payload)
 
     def test_two_bad_replies_return_clear_failure_without_a_fake_report(self):
         with patch.object(api, 'post_interpretation_json', return_value=reply('', finish='length')) as send:

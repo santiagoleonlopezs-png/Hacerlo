@@ -23,6 +23,21 @@ REPORT = {
     'traceability': 'Diagnóstico ficticio; queda por observar la práctica.',
 }
 
+STRATEGIC_REPORT = {
+    **REPORT,
+    'strategic_analysis': {
+        'status': 'priorizar',
+        'attention': {'title': 'Contrastar la fricción de registro', 'why': 'La comprensión y la práctica muestran dificultades distintas.',
+                      'limit': 'No conocemos todavía el efecto de una intervención.', 'evidence_refs': ['E0001', 'E0002']},
+        'patterns': [{'title': 'Comprensión y práctica', 'connection': 'Dos fuentes sugieren que no basta una explicación.',
+                      'implication': 'Conviene comprobar la facilidad del registro.', 'limit': 'La percepción no prueba ejecución.',
+                      'evidence_refs': ['E0001', 'E0002']}],
+        'reconsider': [],
+    },
+    'hypotheses': [{**REPORT['hypotheses'][0], 'validation': 'Si la práctica guiada no mejora el registro, revisar el proceso.', 'evidence_refs': ['E0001']}],
+    'interventions': [{**REPORT['interventions'][0], 'tradeoff': 'Posponer más comunicación hasta comprobar la fricción.', 'evidence_refs': ['E0002']}],
+}
+
 
 def reply(content=None, finish='stop', **extras):
     return {'model': 'modelo-ficticio:free', 'choices': [{
@@ -40,6 +55,30 @@ class InterpretationTests(unittest.TestCase):
                         [{'type': 'text', 'text': before + ','}, {'type': 'text', 'text': after}]):
             with self.subTest(content=type(content).__name__):
                 self.assertEqual(decode_interpretation(reply(content)), REPORT)
+
+    def test_strategy_keeps_traceable_patterns_and_legacy_reports(self):
+        allowed = {'E0001', 'E0002'}
+        result = decode_interpretation(reply(STRATEGIC_REPORT), allowed)
+        self.assertEqual(result['strategic_analysis'], STRATEGIC_REPORT['strategic_analysis'])
+        self.assertEqual(result['hypotheses'][0]['validation'], STRATEGIC_REPORT['hypotheses'][0]['validation'])
+        self.assertEqual(decode_interpretation(reply()), REPORT)
+        with self.assertRaisesRegex(InterpretationError, 'invalid_strategic_structure'):
+            decode_interpretation(reply(), allowed)
+
+    def test_strategy_rejects_unknown_references_and_unfounded_patterns(self):
+        for refs in (['E9999', 'E0001'], ['E0001', 'E0001'], []):
+            bad = copy.deepcopy(STRATEGIC_REPORT)
+            bad['strategic_analysis']['patterns'][0]['evidence_refs'] = refs
+            with self.subTest(refs=refs), self.assertRaisesRegex(InterpretationError, 'invalid_strategic_evidence'):
+                decode_interpretation(reply(bad), {'E0001', 'E0002'})
+        insufficient = {**STRATEGIC_REPORT, 'interventions': [], 'hypotheses': [],
+                        'strategic_analysis': {'status': 'informacion_insuficiente', 'attention': {
+                            'title': 'Falta evidencia', 'why': 'No hay datos comparables.', 'limit': 'Registrar línea base.', 'evidence_refs': []},
+                            'patterns': [], 'reconsider': []}}
+        self.assertEqual(decode_interpretation(reply(insufficient), set())['interventions'], [])
+        invalid = {**insufficient, 'interventions': STRATEGIC_REPORT['interventions']}
+        with self.assertRaisesRegex(InterpretationError, 'invalid_strategic_priority'):
+            decode_interpretation(reply(invalid), {'E0001', 'E0002'})
 
     def test_reasoning_is_never_used_as_the_report(self):
         response = reply('', finish='length', reasoning='Razonamiento interno que no es un informe')
