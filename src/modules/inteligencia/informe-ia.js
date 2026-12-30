@@ -15,6 +15,19 @@ function aiReportData(initiative) {
     })).filter(item => item.title || item.text || item.note);
     if (valid.length) sections.push({title, items: valid});
   }
+  if(a.strategic_analysis){
+    const s=a.strategic_analysis,attention=s.attention||{};
+    const evidence=refs=>entries(refs).map(ref=>entries(a.strategicEvidence).find(v=>v.ref===ref)).filter(Boolean).map(v=>v.source+' · '+v.label).join('; ');
+    const note=(v,refs)=>[v,evidence(refs)?'Evidencia utilizada: '+evidence(refs):''].filter(Boolean).join('\n');
+    const status=s.status==='priorizar'?'Prioridad sugerida':s.status==='validar_primero'?'Validar antes de intervenir':'Información insuficiente';
+    add('Qué merece atención', [{title:status+' · '+String(attention.title||''),text:attention.why,note:note(attention.limit?'Límite: '+attention.limit:'',attention.evidence_refs)}]);
+    add('Patrones y contradicciones',entries(s.patterns).map(v=>({title:v.title,text:[v.connection,v.implication].filter(Boolean).join('\n'),note:note(v.limit?'Límite: '+v.limit:'',v.evidence_refs)})));
+    add('Decisiones estratégicas',entries(a.interventions).map((v,i)=>({title:(s.status==='priorizar'&&i===0?'Primera opción a revisar · ':'')+v.name,text:v.why,note:note([v.tradeoff?'Riesgo o alternativa: '+v.tradeoff:'',v.measure?'Cómo medir: '+v.measure:''].filter(Boolean).join('\n'),v.evidence_refs)})));
+    add('Qué conviene reconsiderar',entries(s.reconsider).map(v=>({title:v.title,text:v.reason,note:note(v.condition?'Qué permitiría decidir: '+v.condition:'',v.evidence_refs)})));
+    add('Hipótesis y validación',entries(a.hypotheses).map(v=>({title:v.title,text:v.rationale,note:note([v.validation?'Cómo contrastarla: '+v.validation:'',v.evidence_limit?'Límite: '+v.evidence_limit:''].filter(Boolean).join('\n'),v.evidence_refs)})));
+    add('Qué medir para decidir',entries(a.what_to_measure).map(v=>({text:v})));
+    add('Lectura complementaria',[{title:'Lectura estratégica',text:a.system_reading},{title:'Audiencias y adopción',text:a.audience_reading},...entries(a.structural_findings).map(v=>({text:v}))]);
+  }else{
   add('Lectura ejecutiva', [{text: a.system_reading}]);
   add('Audiencias y adopción', [{text: a.audience_reading}]);
   add('Hallazgos estructurales', entries(a.structural_findings).map((v,i) => ({
@@ -33,6 +46,7 @@ function aiReportData(initiative) {
   add('Qué medir', entries(a.what_to_measure).map((v,i) => ({
     title: 'Indicador ' + (i + 1), text: v
   })));
+  }
   add('Fuentes, trazabilidad y límites', [
     {text: a.traceability || 'Interpretación generativa. Las relaciones propuestas no prueban causalidad.'}
   ]);
