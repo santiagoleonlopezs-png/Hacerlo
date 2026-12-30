@@ -55,7 +55,7 @@ assert.match(journey,/Operaciones/);
 assert.match(journey,/Líderes/);
 assert.match(journey,/Primer paso/);
 assert.match(journey,/Mensajes asignados|Sin mensajes asignados/);
-assert.match(journey,/Explorar Laboratorio/);
+assert.match(journey,/Explorar Arena de práctica/);
 assert.match(journey,/SaberON/);
 assert.match(journey,/data-cac-audience="aud-1"/);
 assert.doesNotMatch(journey,/@example\.com/,'No mostrar direcciones individuales');

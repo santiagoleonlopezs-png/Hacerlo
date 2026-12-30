@@ -49,7 +49,7 @@ assert.doesNotMatch(slides[3].html,/Persona privada/);
 assert.match(slides[5].html,/Enviar un recordatorio conductual/);
 assert.match(slides[5].html,/Equipo de cambio/);
 assert.match(slides[6].html,/Ejecuciones declaradas/);
-assert.match(slides[6].html,/Experiencias de laboratorio asignadas/);
+assert.match(slides[6].html,/Experiencias de la Arena de práctica asignadas/);
 assert.match(slides[7].html,/Frecuencia de retroalimentación/);
 assert.match(slides[7].html,/42/);
 assert.match(slides[8].html,/Asignar responsables/);
