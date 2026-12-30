@@ -55,6 +55,7 @@ jobs:
           node tests/activacion_audiencias_grandes.cjs
           node tests/whatsapp_distribution_p5b.cjs
           node tests/centro_activacion_v1.cjs
+          node tests/estudio_contenidos_v1.cjs
       - name: Motor de inteligencia comportamental adaptativa
         run: |
           node tests/motor_adaptativo_v1.cjs
@@ -81,6 +82,7 @@ jobs:
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/inteligencia_orientativa_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_integrada_v1.cjs
           NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/medicion_periodos_v1.cjs
+          NODE_PATH="$PWD/tests/ui-dependencies/node_modules" node tests/estudio_contenidos_dom.cjs
       - name: Experiencia visual de pensamiento sistémico
         run: node tests/system_v2_visual.cjs
       - name: Agregación de evidencias observadas V2

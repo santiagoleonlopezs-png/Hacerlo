@@ -106,7 +106,7 @@ function csCanChange(s){return !s.busy&&csCanLeaveInstruction()&&(!s.dirty||conf
 function csNavHTML(){
  if(!csActive)return '';
  const back=csUI?.inbox||csUI?.simulationOpen||csUI?.tutorOpen?'':'<button class="secondary cs-small" onclick="csBackToInbox()">← Acciones de aprendizaje</button>';
- const routes=typeof lrOpen==='function'&&!current()?.temporary&&!csUI?.simulationOpen&&!csUI?.tutorOpen?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje ↗</button>':'';
+ const routes=typeof lrOpen==='function'&&!current()?.temporary&&!csUI?.simulationOpen&&!csUI?.tutorOpen&&!csUI?.inbox?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje ↗</button>':'';
  return '<nav class="cs-nav cs-learning-nav" aria-label="Estudio de contenidos">'+back+'<button type="button" class="secondary cs-small" onclick="csSwitch(false)">← Centro de activación</button>'+routes+'</nav>';
 }
 
@@ -512,24 +512,59 @@ function csPlannedKind(a){
  if(/evaluacion|quiz/.test(format))return 'quiz';
  return '';
 }
+const CS_JOB_STATES=['Por preparar','En producción','Programada','Ejecutada'];
+function csJobSearch(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();}
+function csJobMatches(job,state,search){return (!state||job.state===state)&&(!search||search.split(/\s+/).every(word=>job.search.includes(word)));}
+function csInboxCount(visible,total){return visible===total?total+' '+(total===1?'acción':'acciones'):visible+' de '+total+' acciones';}
+function csInboxFilter(control){
+ const x=current(),s=csGet(x),root=control.closest('.cs-inbox');if(!root)return;
+ s.filter=root.querySelector('[data-cs-inbox-state]').value;
+ s.search=root.querySelector('[data-cs-inbox-search]').value;
+ const search=csJobSearch(s.search),jobs=[...root.querySelectorAll('[data-cs-job-state]')];
+ let count=0;
+ for(const job of jobs){job.hidden=!csJobMatches({state:job.dataset.csJobState,search:job.dataset.csJobSearch},s.filter,search);if(!job.hidden)count++;}
+ root.querySelector('[data-cs-inbox-count]').textContent=csInboxCount(count,jobs.length);
+ root.querySelector('[data-cs-inbox-empty]').hidden=count!==0;
+}
+function csInboxClear(button){
+ const root=button.closest('.cs-inbox');if(!root)return;
+ const input=root.querySelector('[data-cs-inbox-search]');input.value='';
+ root.querySelector('[data-cs-inbox-state]').value='';
+ csInboxFilter(input);input.focus();
+}
 function csInbox(x,s){
  const entries=csLearningRows(x).filter(r=>r.open||r.action.contentStudioV1?.length||
   (typeof ddIsLearningAction==='function'?ddIsLearningAction(r.action):!!r.action.learningDesign));
- const statuses=['Por preparar','En producción','Programada','Ejecutada'];
+ const tones=['pending','production','scheduled','done'];
+ const state=s.filter||'',search=csJobSearch(s.search);
  const jobs=entries.map(({action:a,index,open,ref})=>{
   const plan=csInstructionPlan(x,a),count=csResources(a).length;
   const phase=/^(completada|ejecutada|finalizada|hecha)$/i.test(a.status)?3:/^programada$/i.test(a.status)?2:plan.steps.length||plan.objective||count||s.dirty&&s.ref===ref?1:0;
-  const context=[open?'Producción abierta':'',a.learningDesign?.format,a.start,typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'',count?count+' recurso'+(count===1?'':'s'):''].filter(Boolean);
-  return {phase,html:'<button type="button" data-fa-index="'+index+'" class="cac-direct-item ca-job" onclick="csPrepare('+index+')"><span><strong>'+csEsc(a.name)+'</strong><small>'+csEsc(context.join(' · '))+'</small></span><span>'+statuses[phase]+' ↗</span></button>'};
+  const kind=csPlannedKind(a),format=a.learningDesign?.format||CS_FORMATS[kind]?.label||'Formato por definir';
+  const aud=typeof ddAudienceTarget==='function'?ddAudienceTarget(x,a)?.name:'';
+  const label=a.name||'Acción sin nombre',icon=CS_FORMATS[kind]?.icon||(kind==='simulation'?'◌':kind==='instruction'?'▤':'◇');
+  const status=CS_JOB_STATES[phase],jobSearch=csJobSearch([label,format,aud,a.start,open?'Producción abierta':'',status].filter(Boolean).join(' '));
+  const hidden=!csJobMatches({state:status,search:jobSearch},state,search);
+  return {phase,hidden,html:'<button type="button" data-fa-index="'+index+'" data-cs-job-state="'+csEsc(status)+'" data-cs-job-search="'+csEsc(jobSearch)+'" class="cac-direct-item ca-job cs-inbox-job" onclick="csPrepare('+index+')" '+(hidden?'hidden':'')+'>'+
+   '<span class="cs-job-head"><span class="cs-job-icon" aria-hidden="true">'+icon+'</span><span class="cs-job-title"><strong>'+csEsc(label)+'</strong><small>'+csEsc(format)+'</small></span><span class="cs-job-status is-'+tones[phase]+'"><i aria-hidden="true"></i>'+status+'</span></span>'+
+   '<span class="cs-job-audience"><small>Audiencias</small><span>'+csEsc(aud||'Por definir')+'</span></span>'+
+   '<span class="cs-job-foot"><span>'+csEsc([open?'Producción abierta':'',a.start,count+' '+(count===1?'recurso':'recursos')].filter(Boolean).join(' · '))+'</span><span class="cs-job-open" aria-hidden="true">Abrir ↗</span></span></button>'};
  }).sort((a,b)=>a.phase-b.phase);
- const visible=jobs.filter(j=>!s.filter||statuses[j.phase]===s.filter);
- return '<section class="cs-studio cac-launch"><header class="cs-header"><h2>Estudio de contenidos</h2>'+ (typeof ltOpen==='function'?'<button type="button" class="secondary" onclick="ltOpen(true)">Tutor personal IA ↗</button>':'')+'<label>Estado<select onchange="csGet(current()).filter=this.value;csRefresh()"><option value="">Todos</option>'+statuses.map(label=>'<option '+(s.filter===label?'selected':'')+'>'+label+'</option>').join('')+'</select></label></header>'+
- '<div class="cac-direct-list">'+(visible.map(j=>j.html).join('')||'<p>No hay acciones para esta selección.</p>')+'</div>'+
- (typeof faControls==='function'?faControls(x,'learning'):'')+'</section>';
+ const visible=jobs.filter(j=>!j.hidden).length;
+ const routes=typeof lrOpen==='function'&&!x.temporary?'<button type="button" class="secondary cs-small" onclick="lrOpen()">Rutas de aprendizaje ↗</button>':'';
+ const tutor=typeof ltOpen==='function'?'<button type="button" class="secondary cs-small" onclick="ltOpen(true)">Tutor personal IA ↗</button>':'';
+ const controls=typeof faControls==='function'?faControls(x,'learning'):'';
+ return '<section class="cs-studio cac-launch cs-inbox"><header class="cs-inbox-heading"><h2>Estudio de contenidos</h2><div class="cs-inbox-tools">'+routes+tutor+'</div></header>'+
+ '<div class="cs-inbox-toolbar"><div class="cs-inbox-filters"><label>Buscar acción<input type="search" data-cs-inbox-search placeholder="Nombre, formato o audiencia" value="'+csEsc(s.search||'')+'" oninput="csInboxFilter(this)"></label>'+
+ '<label>Estado<select data-cs-inbox-state onchange="csInboxFilter(this)"><option value="">Todos</option>'+CS_JOB_STATES.map(label=>'<option value="'+label+'" '+(state===label?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ '<button type="button" class="secondary cs-small" onclick="csInboxClear(this)">Limpiar</button></div><span class="cs-inbox-count" data-cs-inbox-count role="status">'+csInboxCount(visible,jobs.length)+'</span></div>'+
+ (controls?'<div class="cs-inbox-create">'+controls+'</div>':'')+
+ '<div class="cac-direct-list cs-inbox-grid">'+jobs.map(j=>j.html).join('')+'</div>'+
+ '<p class="cs-inbox-empty" data-cs-inbox-empty '+(visible?'hidden':'')+'>'+(jobs.length?'No hay acciones para esta selección.':'Aún no hay acciones de aprendizaje.')+'</p></section>';
 }
 function csBackToInbox(){
  const s=csGet(current());if(s.busy||!csCanLeaveInstruction())return;
- csCloseSimulation(false);csStopMedia();s.tutorOpen=false;s.inbox=true;s.filter='';csRefresh();
+ csCloseSimulation(false);csStopMedia();s.tutorOpen=false;s.inbox=true;csRefresh();
 }
 function csPrepare(index){
  const x=current(),s=csGet(x),row=csRows(x).find(r=>r.index===Number(index));
