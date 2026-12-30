@@ -201,8 +201,8 @@ const medBoard=(()=>{
   add(2,'Medición','Respuestas al pulso',data.responses&&(n||!filtered)?n:null,'Reacciones válidas');
   count('Medición','Mediciones de indicadores',list(x.indicators).filter(r=>target(r,medIndicatorKeys(x,r))).flatMap(r=>list(r.history).filter(h=>within(h.date)&&(!f.wave||h.period&&wave(h.period)))),'Históricos de indicadores');
   const labs=data.lab?.filter(r=>!f.wave&&within(r.captured_at)&&target(r.data||{}));
-  count('Laboratorio','Resultados registrados',labs,'Experiencias guardadas');
-  add(2,'Laboratorio','Participaciones',labs?.length?sum(labs,'sample_size'):null,'Suma de muestras, puede incluir repeticiones');
+  count('Arena de práctica','Resultados registrados',labs,'Experiencias guardadas');
+  add(2,'Arena de práctica','Participaciones',labs?.length?sum(labs,'sample_size'):null,'Suma de muestras, puede incluir repeticiones');
   if(scope)Object.assign(scope,{view,behaviors,filtered,actions,indicators,runs,reviewable:f.aud.length<=1&&!f.group.length});
   return items;
  }
@@ -223,7 +223,7 @@ const medBoard=(()=>{
   async function source(label,fn){try{await fn();}catch{s.errors.push(label);}}
   await Promise.all([
    source('Envíos',async()=>s.data.mail=await activationDashboard.readMail(x)),
-   source('Laboratorio',async()=>s.data.lab=await pages(()=>query('lab_experience_results','id,sample_size,captured_at,data'))),
+   source('Arena de práctica',async()=>s.data.lab=await pages(()=>query('lab_experience_results','id,sample_size,captured_at,data'))),
    source('Asistencia',async()=>{
     const {data,error}=await sb.rpc('gi_overview',{iid:x._cloudId});
     if(error||!data?.records)throw Error();

@@ -45,7 +45,7 @@ async function labBridgeLoad(x,quiet=false){
   labBridgeCache.set(key,true);
   if(current()===x&&(page==='Laboratorio'||page==='Inteligencia integrada'))render();
  }catch(e){
-  console.warn('No se pudieron consultar los resultados del Laboratorio:',e);
+  console.warn('No se pudieron consultar los resultados de la Arena de práctica:',e);
   if(!quiet)labBridgeStatus('No se pudieron consultar los resultados: '+(e.message||e),true);
  }
 }
@@ -77,7 +77,7 @@ async function labBridgeImport(event){
 }
 function labBridgeProfile(records){
  const rows=(records||[]).filter(r=>r.simulator_id==='cultura-cvf'&&r.data);
- if(!rows.length)return '<p class="muted">Todavía no hay resultados consolidados del Laboratorio vinculados a esta iniciativa.</p>';
+ if(!rows.length)return '<p class="muted">Todavía no hay resultados consolidados de la Arena de práctica vinculados a esta iniciativa.</p>';
  return rows.map(r=>{
   const d=r.data||{},n=Math.max(0,Number(r.sample_size)||0),os=LAB_BRIDGE_ORIENTATIONS;
   const pairs=os.map((label,i)=>({label,current:Number(d.current?.[i]),preferred:Number(d.preferred?.[i])}))
@@ -88,9 +88,9 @@ function labBridgeProfile(records){
  }).join('');
 }
 function labBridgeImportPanel(x){
- if(!x)return '<section class="hcx-lab-bridge"><h2>Resultados del Laboratorio</h2><p class="muted">Selecciona una iniciativa para conectar resultados.</p></section>';
+ if(!x)return '<section class="hcx-lab-bridge"><h2>Resultados de la Arena de práctica</h2><p class="muted">Selecciona una iniciativa para conectar resultados.</p></section>';
  const list=labBridgeRecords(x);
- return '<section class="hcx-lab-bridge"><div class="hcx-lab-bridge-header"><div><span class="hcx-lab-kicker">EVIDENCIA VINCULADA</span><h2>Resultados del Laboratorio</h2><p class="muted">Incorpora perfiles colectivos a la iniciativa y permite que Inteligencia integrada los tenga en cuenta.</p></div></div>'+
+ return '<section class="hcx-lab-bridge"><div class="hcx-lab-bridge-header"><div><span class="hcx-lab-kicker">EVIDENCIA VINCULADA</span><h2>Resultados de la Arena de práctica</h2><p class="muted">Incorpora perfiles colectivos a la iniciativa y permite que Inteligencia integrada los tenga en cuenta.</p></div></div>'+
   '<label class="hcx-lab-bridge-upload" for="lab-bridge-file">Importar consolidado (.json)<input id="lab-bridge-file" type="file" accept=".json,application/json" onchange="labBridgeImport(event)" '+(!x._cloudId?'disabled':'')+'></label>'+
   '<p id="lab-bridge-status" class="hcx-lab-bridge-status" role="status" aria-live="polite">'+(!x._cloudId?'La iniciativa aún debe sincronizarse en Supabase.':'Desde el Radar de Cultura: Facilitador → Llevar resultados a HACERLO → selecciona el archivo aquí.')+'</p>'+
   '<div class="hcx-lab-bridge-results">'+labBridgeProfile(list)+'</div></section>';
@@ -98,14 +98,14 @@ function labBridgeImportPanel(x){
 function labBridgeIntegratedPanel(x){
  const count=labBridgeRecords(x).length;
  if(!count)return '';
- return '<section class="hcx-lab-bridge hcx-lab-bridge-analysis"><span class="hcx-lab-kicker">EVIDENCIA DE EXPERIENCIAS</span><h2>Laboratorio de Aprendizaje y Decisión</h2>'+
+ return '<section class="hcx-lab-bridge hcx-lab-bridge-analysis"><span class="hcx-lab-kicker">EVIDENCIA DE EXPERIENCIAS</span><h2>Arena de práctica</h2>'+
   '<p class="muted">'+count+' sesión(es) vinculadas. Los perfiles agregados se incluyen en el próximo análisis de IA; no se consideran mediciones directas de adopción.</p>'+
   '<div class="hcx-lab-bridge-results">'+labBridgeProfile(labBridgeRecords(x))+'</div>'+
-  '<button class="secondary" type="button" onclick="go(\'Laboratorio\')">Gestionar resultados del Laboratorio ↗</button></section>';
+  '<button class="secondary" type="button" onclick="go(\'Laboratorio\')">Gestionar resultados de la Arena de práctica ↗</button></section>';
 }
 function labBridgeAIContext(x){
  const rows=labBridgeRecords(x).filter(r=>r.simulator_id==='cultura-cvf'&&r.data).slice(0,20);
- return {schema:LAB_BRIDGE_SCHEMA,records:rows.length,source:'Consolidados del Laboratorio cargados por facilitadores; sin verificación automática de origen',
+ return {schema:LAB_BRIDGE_SCHEMA,records:rows.length,source:'Consolidados de la Arena de práctica cargados por facilitadores; sin verificación automática de origen',
   interpretation:'Percepciones descriptivas agregadas, no prueba de efecto, causalidad ni puntuación psicométrica validada.',
   sessions:rows.map(r=>({simulator:r.simulator_id,session:r.session_id,n:r.sample_size,date:r.captured_at,
     verified:r.provenance==='server_verified',orientations:LAB_BRIDGE_ORIENTATIONS,

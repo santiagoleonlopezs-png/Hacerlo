@@ -34,7 +34,7 @@ const e2=create({name:'Febrero',start:'2026-02-01',end:'2026-02-15'},'e2');
 B.observe(x,{...result,experimentId:e2.id,baselineDate:'2026-01-31',observedDate:'2026-02-15',baseline:50,observed:40},()=> 'o2','2026-02-16T00:00:00Z');
 assert.equal(B.adaptations(x)[0].count,2);assert.match(B.adaptations(x)[0].recommendation,/Revisar/);
 const ds=B.decisions(x,'2026-03-01');assert.equal(ds[0].rank,0);
-for(const source of ['Resultados · Indicadores','Implementación · Plan','Centro de activación','Diagnóstico','Grafo de adopción','Laboratorio conductual','Medición · Evidencia acumulada'])assert.ok(ds.some(d=>d.source===source),source);
+for(const source of ['Resultados · Indicadores','Implementación · Plan','Centro de activación','Diagnóstico','Grafo de adopción','Arena de práctica','Medición · Evidencia acumulada'])assert.ok(ds.some(d=>d.source===source),source);
 assert.equal(B.decisions({}).length,1,'Solo la recomendación simulada del laboratorio puede aparecer en vacío');
 const html=ctx.biaMotorPanel(x);for(const title of ['Memoria comportamental','Decisión','Experimentación','Adaptación','Escenarios anteriores','Comparaciones descriptivas'])assert.ok(html.includes(title),title);
 const other={behaviors:[],audiences:[],actions:[],indicators:[],experiments:[],observations:[]};assert.equal(B.evidence(other).length,0);

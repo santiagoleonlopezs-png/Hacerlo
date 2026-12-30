@@ -2,7 +2,7 @@
 const HACERLO_MECHANISMS=Object.freeze([
  {id:'comunicacion',label:'Comunicaciones'},
  {id:'reconocimiento',label:'Reconocimiento'},
- {id:'laboratorio',label:'Laboratorio'},
+ {id:'laboratorio',label:'Arena de práctica'},
  {id:'otro',label:'Otro mecanismo'},
  {id:'ninguno',label:'No aplica'}
 ]);
@@ -17,7 +17,7 @@ function actionMechanismsEditor(){
   '<div class="hcx-mechanism-grid">'+HACERLO_MECHANISMS.map(m=>
    '<label class="hcx-mechanism-option"><input type="checkbox" name="mechanisms" value="'+m.id+'"'+(m.id==='ninguno'?' checked':'')+
    ' onchange="actionMechanismToggle(this)"><span>'+m.label+'</span></label>').join('')+'</div>'+
-  '<p class="hcx-mechanism-help">Puedes combinar comunicaciones, reconocimiento, laboratorio y otros mecanismos. «No aplica» es exclusivo.</p></fieldset>';
+  '<p class="hcx-mechanism-help">Puedes combinar comunicaciones, reconocimiento, arena de práctica y otros mecanismos. «No aplica» es exclusivo.</p></fieldset>';
 }
 function actionMechanismToggle(input){
  const form=input.form;if(!form?.querySelectorAll)return;

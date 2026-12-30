@@ -238,7 +238,7 @@ const HACERLO_NAV_GROUPS=[
  {title:'Resultados',step:0,items:[['Resultado global','◉'],['Comportamiento objetivo','◎'],['Diagnóstico','◈'],['Indicadores','▤']]},
  {title:'Diseño',step:1,items:[['Gestión de audiencias','♧'],['Diseño de comportamientos','◈'],['Diseño comunicacional','✉'],['Diseño del aprendizaje','◇']]},
  {title:'Análisis',step:2,items:[['Grafo de adopción','◎'],['Pensamiento sistémico','⟲'],['Simulación de agentes','♧'],['Inteligencia integrada','✧']]},
- {title:'Implementación',step:3,items:[['Intervenciones','▥','Plan de cambio'],['Centro de activación','✧'],['Laboratorio','◇']]},
+ {title:'Implementación',step:3,items:[['Intervenciones','▥','Plan de cambio'],['Centro de activación','✧'],['Laboratorio','◇','Arena de práctica']]},
  {title:'Medición',step:4,items:[['Analítica','▥']]}
 ];
 const HACERLO_PAGE_PHASE={'Inicio de Resultados':0,'Resultado global':0,'Comportamiento objetivo':0,'Encuestas y experiencias':0,'Diseño de comportamientos':1,'Gestión de audiencias':1,'Diseño comunicacional':1,'Diseño del aprendizaje':1,'Diagnóstico':0,'Indicadores':0,'Grafo de adopción':2,'Pensamiento sistémico':2,'Simulación de agentes':2,'Inteligencia integrada':2,'Intervenciones':3,'Centro de activación':3,'Movilización y refuerzo':3,'Laboratorio':3,'Simulación con IA':3,'Plan de cambio':3,'Analítica':4};
@@ -698,7 +698,7 @@ function stageHome(x,index){
   cards=[
    stageCard('Plan de cambio','Organiza las acciones, sus fechas y responsables.',count(actions,'acción','acciones')+' · '+amount(complete,'completada','completadas'),'Intervenciones'),
    stageCard('Centro de activación','Prepara comunicaciones, reconocimientos y recursos de aprendizaje.',count(drafts,'borrador','borradores')),
-   stageCard('Laboratorio','Ensaya decisiones en juegos y simulaciones.','Práctica y experimentación')
+   stageCard('Arena de práctica','Ensaya decisiones en juegos y simulaciones.','Práctica y experimentación','Laboratorio')
   ];
   below=typeof atPanel==='function'?atPanel('initiative'):'';
  }else{

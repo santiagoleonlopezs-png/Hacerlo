@@ -132,8 +132,8 @@ function cacJourneysHTML(x,row){
  const recommended=typeof labRecommendedExperiences==='function'?labRecommendedExperiences(x).slice(0,2):[];
  const assigned=typeof labExperienceLink==='function'?labExperienceLink(action.learningLabExperience):'';
  const labHtml='<div class="cac-journey-lab"><div><strong>Experiencias y práctica</strong>'+
-  '<p>Vincula una experiencia del Laboratorio si ayuda a ensayar el comportamiento. Las respuestas individuales no se comparten automáticamente.</p></div>'+
-  (assigned?'<a href="'+cacSafe(assigned)+'" target="_blank" rel="noopener noreferrer">Abrir experiencia asignada ↗</a>':'<button type="button" class="secondary" onclick="go(\'Laboratorio\')">Explorar Laboratorio ↗</button>')+
+  '<p>Vincula una experiencia de la Arena de práctica si ayuda a ensayar el comportamiento. Las respuestas individuales no se comparten automáticamente.</p></div>'+
+  (assigned?'<a href="'+cacSafe(assigned)+'" target="_blank" rel="noopener noreferrer">Abrir experiencia asignada ↗</a>':'<button type="button" class="secondary" onclick="go(\'Laboratorio\')">Explorar Arena de práctica ↗</button>')+
   (recommended.length?'<small>Experiencias sugeridas: '+recommended.map(i=>cacSafe(i.title)).join(' · ')+'</small>':'')+'</div>';
  return '<details class="cac-journeys"><summary><span><span class="cac-eyebrow">RECORRIDOS FLEXIBLES</span>'+
   '<strong>Activación por audiencia</strong><small>'+withMessages+' de '+audiences.length+

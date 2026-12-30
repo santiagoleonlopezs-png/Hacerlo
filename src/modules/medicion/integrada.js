@@ -286,17 +286,17 @@ function medTimeline(x){
 }
 function medExternalKey(x){return [typeof cloudOrgId==='undefined'?'':cloudOrgId,medSessionIdentity,x._cloudId||''].join('|');}
 function medLabProfiles(rows){
- return '<ul class="med-list">'+rows.map(r=>'<li><strong>'+safe(r.simulator_id==='cultura-cvf'?'Radar de cultura':'Experiencia del Laboratorio')+'</strong><small>'+safe(medDate(r.captured_at))+' · n = '+safe(r.sample_size)+'</small>'+
+ return '<ul class="med-list">'+rows.map(r=>'<li><strong>'+safe(r.simulator_id==='cultura-cvf'?'Radar de cultura':'Experiencia de la Arena de práctica')+'</strong><small>'+safe(medDate(r.captured_at))+' · n = '+safe(r.sample_size)+'</small>'+
   (r.simulator_id==='cultura-cvf'&&r.data?'<div class="med-table-wrap"><table><thead><tr><th>Orientación</th><th>Actual</th><th>Deseada</th></tr></thead><tbody>'+['Colaborar','Crear','Lograr','Organizar'].map((label,i)=>'<tr><td>'+label+'</td><td>'+safe(medValue(r.data.current?.[i]))+'</td><td>'+safe(medValue(r.data.preferred?.[i]))+'</td></tr>').join('')+'</tbody></table></div><p class="med-caption">Perfil descriptivo agregado; no es una medición de adopción.</p>':'')+'</li>').join('')+'</ul>';
 }
 function medExternalBody(x){
  if(!x._cloudId)return medEmpty('La iniciativa aún no está sincronizada. Las fuentes externas estarán disponibles después de confirmar su guardado.');
  const record=medExternalCache.get(x),valid=record?.key===medExternalKey(x);
- if(!valid)return '<p class="med-caption">Consulta los resultados disponibles del Centro de activación y del Laboratorio para esta iniciativa.</p>';
+ if(!valid)return '<p class="med-caption">Consulta los resultados disponibles del Centro de activación y de la Arena de práctica para esta iniciativa.</p>';
  const content=(entry,renderRows)=>entry.status==='loading'?medEmpty('Consultando…'):entry.status==='error'?medEmpty('No fue posible consultar esta fuente. Puedes reintentar.'):renderRows(entry.rows);
  return (record.updatedAt?'<p class="med-caption">Última consulta de fuentes: '+safe(new Date(record.updatedAt).toLocaleString('es-CO'))+'</p>':'')+'<h3>Comunicaciones y reconocimiento</h3>'+content(record.sends,rows=>rows.length?(typeof cacHistoryMetricsHTML==='function'?cacHistoryMetricsHTML(rows):'<p>'+rows.length+' registros consultados.</p>'):medEmpty('Sin envíos registrados en los últimos resultados consultados.'))+
   '<p class="med-caption">Hasta 30 envíos. Entregas, aperturas y clics describen comunicaciones; no prueban adopción.</p>'+medNav('Ver Centro de activación','Centro de activación')+
-  '<h3>Experiencias del Laboratorio</h3>'+content(record.lab,rows=>rows.length?medLabProfiles(rows):medEmpty('Sin resultados del Laboratorio vinculados a esta iniciativa.'))+
+  '<h3>Experiencias de la Arena de práctica</h3>'+content(record.lab,rows=>rows.length?medLabProfiles(rows):medEmpty('Sin resultados de la Arena de práctica vinculados a esta iniciativa.'))+
   '<p class="med-caption">Hasta 100 resultados agregados. Se mantienen sus instrumentos y alcances originales.</p>'+medNav('Consultar perfiles y resultados','Laboratorio');
 }
 async function medLoadExternal(force=false){
@@ -389,7 +389,7 @@ function renderMeasurementPage(x,embedded=false,dimension=null,scope=null){
    panel('reviews','Seguimiento por comportamiento',reviews||medEmpty('Sin comportamientos asociados'))+
    panel('transverse','Vínculos transversales',transverse)+
    medNav('Plan de cambio','Intervenciones')+
-   (!filtered?panel('analysis','Diagnóstico y propuestas de intervención',medDiagnosisEvidence(x,findings,conditions)+medNetworkProposals(x))+medLearningHistory(x)+panel('connections','Entregas y resultados de laboratorio','<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes</button><div id="med-external-body">'+medExternalBody(x)+'</div>'):'');
+   (!filtered?panel('analysis','Diagnóstico y propuestas de intervención',medDiagnosisEvidence(x,findings,conditions)+medNetworkProposals(x))+medLearningHistory(x)+panel('connections','Entregas y resultados de la Arena de práctica','<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes</button><div id="med-external-body">'+medExternalBody(x)+'</div>'):'');
  }
  return '<div class="med-page">'+(embedded?'':hcxHero('Medición y aprendizaje',x,'Conecta lo que hicimos, lo que observamos y lo que decidimos.','RDAIM · MEDICIÓN','◷'))+
   '<section class="med-selector"><div><h2>'+safe(selected?'Analítica del comportamiento':'Panorama de la iniciativa')+'</h2></div><div class="med-filters"><label for="med-behavior-select">Comportamiento<select id="med-behavior-select" onchange="medSetFilter(\'behavior\',this.value)"><option value="all">Vista general de la iniciativa</option><option value="__transversal__" '+(medView.behavior==='__transversal__'?'selected':'')+'>Transversal</option>'+behaviors.map((b,i)=>'<option value="'+i+'"'+(medView.behavior===String(i)?' selected':'')+'>'+safe(b.name)+'</option>').join('')+'</select></label>'+(selected?'<label for="med-audience-select">Audiencia<select id="med-audience-select" onchange="medSetFilter(\'audience\',this.value)"><option value="">Todas las audiencias</option>'+medArray(x.audiences).filter(a=>selected.scope!=='specific'||medArray(selected.audienceIds).map(String).includes(String(a.id))).map(a=>'<option value="'+safe(a.id)+'"'+(medView.audience===String(a.id)?' selected':'')+'>'+safe(a.name)+'</option>').join('')+'</select></label>':'')+'</div></section>'+
@@ -404,7 +404,7 @@ function renderMeasurementPage(x,embedded=false,dimension=null,scope=null){
   medFold('analysis','Diagnóstico, sistema y escenarios',findings.length+' hallazgos · '+conditions.length+' condiciones · '+medArray(x.modelRuns).length+' simulaciones',
    medDiagnosisEvidence(x,findings,conditions)+
    '<details><summary>Hipótesis de la iniciativa · '+hypotheses.length+'</summary>'+medHypothesisList(x,hypotheses)+'</details>' +medNetworkProposals(x)+'<details><summary>Últimos escenarios guardados</summary><ul class="med-list">'+medModelRuns(x)+'</ul>'+medNav('Explorar simulaciones','Simulación de agentes')+'</details>')+
-  medFold('execution','Ejecución, activación y Laboratorio',completed+' de '+actions.length+' intervenciones completadas','<p class="med-caption">Completar una acción no demuestra que haya cambiado un comportamiento.</p>'+medActionList(actions)+medNav('Gestionar implementación','Intervenciones')+'<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes conectadas</button><div id="med-external-body" aria-live="polite">'+medExternalBody(x)+'</div>')+
+  medFold('execution','Ejecución, activación y Arena de práctica',completed+' de '+actions.length+' intervenciones completadas','<p class="med-caption">Completar una acción no demuestra que haya cambiado un comportamiento.</p>'+medActionList(actions)+medNav('Gestionar implementación','Intervenciones')+'<button type="button" class="secondary" onclick="medLoadExternal(true)">Actualizar fuentes conectadas</button><div id="med-external-body" aria-live="polite">'+medExternalBody(x)+'</div>')+
   medLearningHistory(x)+
   '</div>')+
   '<p class="med-caption med-footer">Cada fuente conserva su escala, fecha y alcance. Las hipótesis se revisan con evidencia; las simulaciones permanecen como escenarios exploratorios.</p></div>';

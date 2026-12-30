@@ -101,7 +101,7 @@ function labLinkedActionsPanel(x){
     (selected?'<a class="hcx-lab-rec-link" target="_blank" rel="noopener noreferrer" href="'+labExperienceLink(selected)+'">Abrir experiencia ↗</a>':'')+
     '</article>';
   }).join('')+'</div>':
-  '<div class="hcx-lab-note">Aún no hay acciones con el mecanismo Laboratorio. Crea o edita una acción en el Plan de cambio y marca «Laboratorio»; aparecerá aquí automáticamente. <button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ir al Plan de cambio ↗</button></div>')+
+  '<div class="hcx-lab-note">Aún no hay acciones con el mecanismo Arena de práctica. Crea o edita una acción en el Plan de cambio y marca «Arena de práctica»; aparecerá aquí automáticamente. <button type="button" class="secondary" onclick="go(\'Intervenciones\')">Ir al Plan de cambio ↗</button></div>')+
   '</section>';
 }
 function labAddExperienceToInterventions(id){
@@ -111,7 +111,7 @@ function labAddExperienceToInterventions(id){
  go('Intervenciones');
 }
 function learningLabRecommendationsSection(x){
- if(!x)return '<section class="hcx-lab-recommendations"><h2>Experiencias para tus iniciativas</h2><p class="muted">Selecciona una iniciativa en HACERLO para ver sugerencias contextualizadas. También puedes explorar libremente el laboratorio.</p></section>';
+ if(!x)return '<section class="hcx-lab-recommendations"><h2>Experiencias para tus iniciativas</h2><p class="muted">Selecciona una iniciativa en HACERLO para ver sugerencias contextualizadas. También puedes explorar libremente la Arena de práctica.</p></section>';
  const suggestions=labRecommendedExperiences(x);
  const heading='<header class="hcx-lab-rec-head"><div><span class="hcx-lab-kicker">EXPERIENCIAS SUGERIDAS</span><h2>Para tu iniciativa</h2><p class="muted">Según la información registrada en <strong>'+safe(x.name||'esta iniciativa')+'</strong>.</p></div></header>';
  if(!suggestions.length)return '<section class="hcx-lab-recommendations">'+heading+'<div class="hcx-lab-note">Todavía no hay información suficiente para sugerir una experiencia específica. Registra comportamientos o hallazgos en HACERLO y aquí aparecerán opciones relacionadas. Puedes explorar el catálogo mientras tanto.</div></section>';
@@ -121,5 +121,5 @@ function learningLabRecommendationsSection(x){
    '<div class="hcx-lab-rec-actions"><a class="hcx-lab-rec-link" href="'+labExperienceLink(rec.id)+'" target="_blank" rel="noopener noreferrer" aria-label="Abrir '+safe(rec.title)+' en una nueva pestaña">Explorar experiencia ↗</a>'+
    (linked.length?'<label class="hcx-lab-recommend-select">Acción<select data-lab-action aria-label="Elegir acción para '+safe(rec.title)+'">'+linked.map(({action,index})=>'<option value="'+index+'">'+safe(action.name||'Acción')+'</option>').join('')+'</select></label><button type="button" class="secondary" onclick="labRecommendAssign(this,\''+rec.id+'\')">Asignar a acción</button>':'<button type="button" class="secondary" onclick="go(\'Intervenciones\')">Crear acción en el Plan de cambio</button>')+'</div></article>';
  }).join('');
- return '<section class="hcx-lab-recommendations">'+heading+'<div class="hcx-lab-rec-grid">'+cards+'</div><p class="hcx-lab-rec-disclaimer">Sugerencias orientativas a partir de palabras clave y registros existentes; no son un diagnóstico automático. La experiencia y los resultados del Laboratorio siguen siendo independientes.</p></section>';
+ return '<section class="hcx-lab-recommendations">'+heading+'<div class="hcx-lab-rec-grid">'+cards+'</div><p class="hcx-lab-rec-disclaimer">Sugerencias orientativas a partir de palabras clave y registros existentes; no son un diagnóstico automático. La experiencia y los resultados de la Arena de práctica siguen siendo independientes.</p></section>';
 }
