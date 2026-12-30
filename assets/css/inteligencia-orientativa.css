@@ -88,3 +88,21 @@
 }
 @media(max-width:480px){#app .intel-guide-questions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#app button.intel-guide-question{transition:none}}
+
+/* Portafolio conectado a las cinco preguntas existentes. */
+#app .hexp{display:grid;gap:12px;min-width:0}
+#app .hexp-head,#app .hexp-list-item,#app .hexp-sim-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#app .hexp-head p,#app .hexp h2,#app .hexp h3{margin:0}
+#app .hexp-head>div,#app .hexp-list-item>div,#app .hexp-sim-banner>div:first-child{flex:1;min-width:min(250px,100%)}
+#app .hexp-list,#app .hexp-activities{display:grid;gap:8px;min-width:0}
+#app .hexp-list-item,#app .hexp-item{border:1px solid var(--hp-line,#294853);border-radius:9px;padding:11px 13px;background:var(--hp-base,#0c2530);overflow-wrap:anywhere}
+#app .hexp-list-item.is-active{border-color:#79b4e1;box-shadow:inset 3px 0 #79b4e1}
+#app .hexp-list-item small,#app .hexp-item small{display:block;color:var(--hp-muted,#a9c0cb);font-size:11.5px;margin-bottom:4px}
+#app .hexp-list-item strong,#app .hexp-item strong{display:block;font-size:13px;font-weight:550}
+#app .hexp-detail,#app .hexp-form{border:1px solid var(--hp-line,#294853);border-radius:10px;padding:13px;min-width:0;display:grid;gap:10px;overflow-wrap:anywhere}
+#app .hexp-detail{border-top:2px solid #79b4e1}
+#app .hexp-detail h4,#app .hexp-item p{margin:4px 0}
+#app .hexp-methods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:8px}
+#app .hexp button,#app .hexp-sim-banner button{white-space:normal;text-align:left;font-size:12px;max-width:100%}
+#app .hexp-sim-banner{border-left:3px solid #79b4e1;margin-bottom:14px}
+#app .hexp .grid{min-width:0}
