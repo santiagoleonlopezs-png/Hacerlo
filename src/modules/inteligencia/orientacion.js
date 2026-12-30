@@ -1,7 +1,7 @@
 /* HACERLO · Inteligencia integrada orientada a decisiones.
    Una lectura de las capacidades actuales; no escribe resultados ni ejecuta acciones. */
 const INTEL_GUIDE_QUESTIONS=[
- {key:'interpretation',title:'Interpretación con IA',description:'Obtén una lectura integral de tu iniciativa.',icon:'spark'},
+ {key:'interpretation',title:'Interpretación general',description:'Obtén una lectura integral de tu iniciativa.',icon:'spark'},
  {key:'understand',title:'¿Qué está pasando?',description:'Comprende las señales y barreras del cambio.',icon:'eye'},
  {key:'anticipate',title:'¿Qué podría pasar?',description:'Explora posibles escenarios y resultados.',icon:'anticipate'},
  {key:'act',title:'¿Qué podemos hacer?',description:'Identifica las intervenciones más pertinentes.',icon:'compass'},
