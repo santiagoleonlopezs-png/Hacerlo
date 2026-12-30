@@ -66,3 +66,5 @@
 .hcx-lab-bridge-source{font-size:11px!important;color:#9ebdca!important;margin:12px 0 0!important}
 .hcx-lab-bridge-analysis>button{margin-top:12px}
 @media(max-width:600px){.hcx-lab-bridge{padding:16px}.hcx-lab-bridge-upload{align-items:stretch;flex-direction:column}.hcx-lab-bridge-upload input{width:100%}}
+
+.hcx-lab-tile-mark svg{display:block;width:27px;height:27px}

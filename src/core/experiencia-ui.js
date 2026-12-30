@@ -20,6 +20,7 @@ const HCX_MODULE_ICONS={
  checklist:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="m7 8 1 1 2-2m3 1h4m-10 5 1 1 2-2m3 1h4m-10 5 1 1 2-2m3 1h4"/>',
  route:'<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h9a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h9"/>',
  activation:'<path d="m13 2-9 12h7l-1 8 10-12h-7z"/>',
+ practice:'<ellipse cx="12" cy="12" rx="10" ry="7.2"/><ellipse cx="12" cy="12" rx="6.5" ry="4.1"/><path d="M12 4.8v3.1M12 16.1v3.1M2 12h3.5M18.5 12H22M4.9 6.9l2.5 2.2m9.2 5.8 2.5 2.2M19.1 6.9l-2.5 2.2m-9.2 5.8-2.5 2.2M10.4 12h3.2M12 10.4v3.2"/>',
  flask:'<path d="M9 3h6m-5 0v7L4 19a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/><circle cx="11" cy="17.5" r=".6"/>',
  activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>'
 };
@@ -29,7 +30,7 @@ const HCX_MODULE_TYPES={
  'Resultados':['target','results'],'Resultado global':['target','results'],'Comportamiento objetivo':['behavior','results'],'Diagnóstico':['search','results'],'Indicadores':['chart','results'],'Encuestas y experiencias':['checklist','results'],
  'Gestión de audiencias':['users','design'],'Diseño de comportamientos':['radar','design'],'Diseño comunicacional':['message','design'],'Diseño del aprendizaje':['learning','design'],
  'Grafo de adopción':['graph','analysis'],'Pensamiento sistémico':['loop','analysis'],'Pensamiento Sistémico':['loop','analysis'],'Bucles del sistema':['loop','analysis'],'Capacidad Adaptativa':['activity','analysis'],'Simulación de agentes':['agents','analysis'],'Inteligencia integrada':['layers','analysis'],
- 'Intervenciones':['checklist','implementation'],'Gestionar intervenciones':['checklist','implementation'],'Plan de cambio':['route','implementation'],'Centro de activación':['activation','implementation'],'Centro de Activación Conductual':['activation','implementation'],'Movilización y refuerzo':['activation','implementation'],'Simulación con IA':['message','implementation'],'Laboratorio':['flask','implementation'],'Laboratorio de Aprendizaje y Decisión':['flask','implementation'],'Arena de práctica':['flask','implementation'],
+ 'Intervenciones':['checklist','implementation'],'Gestionar intervenciones':['checklist','implementation'],'Plan de cambio':['route','implementation'],'Centro de activación':['activation','implementation'],'Centro de Activación Conductual':['activation','implementation'],'Movilización y refuerzo':['activation','implementation'],'Simulación con IA':['message','implementation'],'Laboratorio':['practice','implementation'],'Laboratorio de Aprendizaje y Decisión':['practice','implementation'],'Arena de práctica':['practice','implementation'],'Laboratorio de exploración':['flask','analysis'],
  'Analítica':['chart','measurement'],'Medición y aprendizaje':['chart','measurement']
 };
 function hcxModuleIcon(title,fallback='✣'){
