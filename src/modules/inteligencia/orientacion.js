@@ -141,6 +141,7 @@ function intelGuideLearn(s,x){
  return (typeof explorationLearnPanel==='function'&&x?explorationLearnPanel(x):'')+'<div class="intel-guide-panel"><h2>Aprender de los resultados</h2><div class="intel-guide-metrics">'+intelGuideMetric(s.ev.length,'Contrastes comparables')+intelGuideMetric(s.adapt.length,'Contextos con aprendizaje')+intelGuideMetric(s.ev.filter(o=>o.outcome==='target').length,'Metas alcanzadas en contrastes')+'</div>'+result+'<p class="intel-guide-note">Los resultados orientan las próximas decisiones, pero no demuestran por sí solos que la intervención causó el cambio.</p><div class="intel-guide-actions">'+intelGuideAdvancedButton('adaptation','Registrar y revisar resultados')+intelGuideAdvancedButton('optimization','Revisar prioridades')+intelGuideAdvancedButton('training','Revisar datos disponibles')+'<button type="button" class="secondary" onclick="go(\'Analítica\')">Consultar medición ↗</button></div></div>';
 }
 function intelGuidePage(x){
+ const design=typeof explorationDesignWorkspace==='function'?explorationDesignWorkspace(x):'';if(design)return design;
  const session=intelGuideState(x),s=intelGuideSnapshot(x);
  return '<div class="hcx-intel intel-guide">'+hcxHero('Inteligencia integrada',x,'Comprende, anticipa y orienta el cambio de tu iniciativa.','RDAIM · ANÁLISIS','✦')+
  '<div class="intel-guide-layout" data-intel-layout>'+

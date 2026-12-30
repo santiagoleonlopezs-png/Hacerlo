@@ -118,10 +118,10 @@ const HEXP=(()=>{
  return {all,get,create,fromAI,fromSignal,setScope,check,attachRun,prepareAction,planObservation,recordObservation,review,activity,empirical,status};
 })();
 const explorationSessions=new WeakMap();
-function explorationState(x){if(!explorationSessions.has(x))explorationSessions.set(x,{selected:'',mode:'',draft:{},simulation:'',node:'origin',zoom:1,panX:0,panY:0,expanded:false,fitted:false});return explorationSessions.get(x);}
+function explorationState(x){if(!explorationSessions.has(x))explorationSessions.set(x,{selected:'',mode:'',draft:{},design:'',simulation:'',node:'origin',zoom:1,panX:0,panY:0,expanded:false,fitted:false});return explorationSessions.get(x);}
 function explorationCurrent(x){return HEXP.get(x,explorationState(x).selected);}
 function explorationDraft(x,method){return HEXP.get(x,explorationState(x).draft[method]);}
-function explorationNavigate(x,question,id){const s=explorationState(x);if(id&&s.selected!==id){s.selected=id;s.node='origin';s.panX=0;s.panY=0;s.fitted=false;}s.mode='';s.simulation='';if(question!=='anticipate')s.expanded=false;intelGuideState(x).question=question;if(typeof page!=='undefined'&&page!=='Inteligencia integrada')go('Inteligencia integrada');else render();if(question==='anticipate')explorationFitInitial();}
+function explorationNavigate(x,question,id){const s=explorationState(x);if(id&&s.selected!==id){s.selected=id;s.node='origin';s.panX=0;s.panY=0;s.fitted=false;}s.mode='';s.simulation='';s.design='';s.draft={};if(question!=='anticipate')s.expanded=false;intelGuideState(x).question=question;if(typeof page!=='undefined'&&page!=='Inteligencia integrada')go('Inteligencia integrada');else render();if(question==='anticipate')explorationFitInitial();}
 function explorationSave(x,question,e){save();explorationNavigate(x,question,e.id);}
 function explorationFromAI(index){const x=current();try{const e=HEXP.fromAI(x,index);explorationSave(x,'anticipate',e);}catch(err){alert(err.message);}}
 function explorationFromSignal(key){const x=current();try{const signal=BIA.decisions(x).find(s=>s.key===key);const e=HEXP.fromSignal(x,signal);explorationSave(x,'anticipate',e);}catch(err){alert(err.message);}}
@@ -138,30 +138,73 @@ function explorationScopeFields(x,e){
  const s=e?.scope||{},b=BIA.find(x.behaviors,s.behaviorId);
  return '<div class="grid"><label>Comportamiento<select name="behaviorId" onchange="explorationScopeChanged(this.form)">'+biaOptions(BIA.arr(x.behaviors),'Por definir',s.behaviorId)+'</select></label><label>Audiencia<select name="audienceId">'+biaOptions(b?BIA.arr(x.audiences).filter(a=>BIA.audienceRefs(x,b,true).includes(String(a.id))):[],'Todas o por definir',s.audienceId)+'</select></label><label>Indicador<select name="indicatorId">'+biaOptions(b?BIA.arr(x.indicators).filter(k=>BIA.behaviorRefs(x,k,true).includes(String(k.id))):[],'Por definir',s.indicatorId)+'</select></label></div>';
 }
+// A suggestion is not an observed effect. Only unique, explicitly named records are inherited.
+function explorationContextScope(x,e){
+ const sc={...(e.scope||{})},norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const text=norm([e.title,e.hypothesis,e.origin?.rationale,e.origin?.validation,...(e.origin?.evidence||[]).map(v=>v.label)].join(' '));
+ const mentioned=rows=>{const hits=rows.filter(r=>{const n=norm(BIA.name(r));return n.length>2&&(' '+text+' ').includes(' '+n+' ');});return hits.length===1?String(hits[0].id):'';};
+ const behaviors=BIA.arr(x.behaviors),audiences=BIA.arr(x.audiences),indicators=BIA.arr(x.indicators);
+ if(!sc.behaviorId)sc.behaviorId=mentioned(behaviors)||(behaviors.length===1?String(behaviors[0].id):'');
+ const b=BIA.find(behaviors,sc.behaviorId);
+ if(b&&!sc.audienceId){const allowed=audiences.filter(a=>BIA.audienceRefs(x,b,true).includes(String(a.id)));sc.audienceId=mentioned(allowed)||(allowed.length===1?String(allowed[0].id):'');}
+ if(b&&!sc.indicatorId)sc.indicatorId=mentioned(indicators.filter(k=>BIA.behaviorRefs(x,k,true).includes(String(k.id))));
+ return sc;
+}
+function explorationScenarioPlan(x,e){
+ const actions=HEXP.activity(x,e).actions,action=actions.length===1?actions[0]:null;
+ const text=[e.title,e.hypothesis,e.origin?.rationale,action?.name].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const rules=[
+  {id:'training',pattern:/\b(guias?|capacitacion|formacion|aprendizaje|conocimiento|habilidades?|entrenamiento|instrucciones?|tutor|comprension|saber)\b/,name:'Facilitar el aprendizaje y la comprensión',reason:'Capacidad: probar si una ayuda para realizar el comportamiento modifica la adopción.'},
+  {id:'friction',pattern:/\b(fricciones?|obstaculos?|demoras?|acceso|disponibilidad|tiempo|recursos?|simplificar|permisos?|herramientas?)\b/,name:'Reducir obstáculos del entorno',reason:'Oportunidad: probar si cambiar las condiciones facilita el comportamiento.'},
+  {id:'incentives',pattern:/\b(motivacion|incentivos?|recompensas?|reconocimiento|interes|beneficios?|confianza|actitud|intencion|resistencia)\b/,name:'Reforzar la motivación',reason:'Motivación: probar si una palanca motivacional modifica la adopción.'},
+  {id:'ambassadors',pattern:/\b(influencia|referentes?|lideres?|embajadores?|pares|normas? sociales|redes?|contagio)\b/,name:'Activar referentes e influencia social',reason:'Influencia: probar si activar referentes modifica la adopción.'}
+ ];
+ const matches=rules.filter(r=>r.pattern.test(text));
+ const title=action?BIA.name(action):/\bguias?\b/.test(text)?'Crear o facilitar el uso de una guía':matches.length===1?matches[0].name:e.title;
+ return {title:String(title).slice(0,160),candidates:matches.map(({id,name,reason})=>({id,name,reason})),actionId:action?.id||'',detail:e.hypothesis||e.title};
+}
 function explorationMethod(method){
  const x=current(),e=explorationCurrent(x),s=explorationState(x);if(!e)return;
  if(method==='simulation'){
-  const sc=e.scope||{};
-  if(sc.behaviorId){
-   const bi=BIA.arr(x.behaviors).findIndex(b=>String(b.id)===sc.behaviorId);
-   if(bi<0)return alert('El comportamiento vinculado ya no está disponible.');
-   x.abmSettings={...(x.abmSettings||{}),behaviorIndex:bi};
-   if(sc.audienceId){const b=x.behaviors[bi];if(!BIA.audienceRefs(x,b,true).includes(sc.audienceId))return alert('La audiencia vinculada ya no está disponible.');
-    (x.abmAudienceSelection||={})[abmV2BehaviorKey(b,bi)]=[sc.audienceId];}
+  const sc=explorationContextScope(x,e),plan=explorationScenarioPlan(x,e);
+  const bi=BIA.arr(x.behaviors).findIndex(b=>String(b.id)===sc.behaviorId);
+  if(e.scope?.behaviorId&&bi<0)return alert('El comportamiento vinculado ya no está disponible.');
+  const prior=BIA.arr(x.modelRuns).filter(r=>r.explorationId===e.id&&r.settings).at(-1);
+  // Start from this hypothesis's own last run, never another exploration's settings.
+  const initialScenario=plan.candidates.length===1?plan.candidates[0].id:'';
+  x.abmSettings=prior?{...prior.settings}:{behaviorIndex:bi,scenario:initialScenario};
+  if(!x.abmSettings.intervention?.ref)x.abmSettings.intervention={ref:'hypothesis:'+e.id,name:plan.title,scenario:x.abmSettings.scenario};
+  if(sc.behaviorId)x.abmSettings.behaviorIndex=bi;
+  const activeIndex=x.abmSettings.behaviorIndex,behavior=x.behaviors?.[activeIndex];
+  if(behavior){
+   const key=abmV2BehaviorKey(behavior,activeIndex);
+   (x.abmAudienceSelection||={})[key]=sc.audienceId?[sc.audienceId]:prior?.settings?.selectedAudienceIds||[];
   }
-  s.simulation=e.id;s.expanded=false;go('Simulación de agentes');return;
+  s.simulation=e.id;s.expanded=false;s.design='';go('Simulación de agentes');return;
  }
  if(method==='observation'){s.node='observation';s.mode='observation';render();explorationRestoreCanvas();return;}
  if(method==='experiment'||method==='trial'){
-  if(method==='trial'&&e.scope?.audienceId)return alert('Una prueba aleatorizada por audiencias requiere una exploración sin audiencia específica y audiencias independientes.');
-  s.draft[method]=e.id;s.mode='';s.expanded=false;intelGuideState(x).advanced=true;biaOpen=method==='trial'?'causal':'experiments';render();
-  const target=document.querySelector('[data-bia-section="'+biaOpen+'"]');target?.scrollIntoView?.({block:'start'});return;
+  s.draft={ [method]:e.id };s.design=method;s.mode='';s.expanded=false;intelGuideState(x).advanced=false;biaOpen=method==='trial'?'causal':'experiments';render();
+  document.querySelector('[data-exploration-design]')?.scrollIntoView?.({block:'start'});return;
  }
 }
-function explorationCancelDraft(method){const x=current();delete explorationState(x).draft[method];render();}
+function explorationDesignWorkspace(x){
+ const s=explorationState(x),method=s.design,e=explorationDraft(x,method);
+ if(!e||!['experiment','trial'].includes(method))return '';
+ const c=BIA.catalog(x),sc=explorationContextScope(x,e),plan=explorationScenarioPlan(x,e);
+ const isTrial=method==='trial',linked=HEXP.activity(x,e).actions;
+ return '<div class="hcx-intel intel-guide" data-exploration-design>'+hcxHero('Motor causal',x,'','RDAIM · ANÁLISIS','◇')+
+ '<div class="flex">'+explorationSelectBtn(e,'anticipate','← Volver al laboratorio')+'</div>'+
+ '<section class="panel"><h2>'+(isTrial?'Diseñar prueba con comparador':'Diseñar experimento')+'</h2><p><strong>Hipótesis vinculada:</strong> '+safe(e.title)+'</p>'+explorationOrigin(e)+
+ '<p class="muted">'+(isTrial?'Compara grupos de audiencias independientes con asignación aleatoria.':'Planifica una comparación antes y después. No identifica causalidad por sí sola.')+'</p></section>'+
+ '<section class="panel">'+(isTrial&&e.scope?.audienceId?'<p class="notice">Esta exploración está vinculada a una sola audiencia. El comparador aleatorizado requiere audiencias independientes y una exploración sin una audiencia específica.</p>'+explorationBtn('Diseñar experimento descriptivo','explorationMethod(\'experiment\')','',true):isTrial?biaMlTrialForm(x,c):biaExperimentForm(x,c))+'</section>'+
+ (!isTrial?'<details class="hcx-fold"><summary><strong>Preparar intervención como borrador</strong></summary><div class="hcx-fold-content"><p class="muted">Si la intervención todavía no existe, prepárala aquí y vuelve al diseño. No se ejecutará automáticamente.</p><form onsubmit="explorationPrepareAction(event)"><label>Intervención<input required name="name" maxlength="180" value="'+safe(plan.title)+'"></label>'+explorationScopeFields(x,{scope:sc})+'<button class="primary">Guardar borrador</button></form></div></details>':'')+
+ (linked.length?'<section class="panel"><h3>Intervenciones vinculadas</h3>'+linked.map(a=>'<p>'+safe(BIA.name(a))+'</p>').join('')+'</section>':'')+'</div>';
+}
+function explorationCancelDraft(method){const x=current();delete explorationState(x).draft[method];explorationState(x).design='';render();}
 function explorationBeforeExperiment(x,v,method){return HEXP.check(x,v.explorationId,v,method);}
-function explorationLinkedExperiment(x,e,record,method){if(!e)return;record.explorationId=e.id;delete explorationState(x).draft[method];explorationState(x).selected=e.id;intelGuideState(x).question='act';intelGuideState(x).advanced=false;}
-function explorationExperimentPrefill(x,method){return explorationDraft(x,method);}
+function explorationLinkedExperiment(x,e,record,method){if(!e)return;record.explorationId=e.id;delete explorationState(x).draft[method];explorationState(x).design='';explorationState(x).selected=e.id;intelGuideState(x).question='act';intelGuideState(x).advanced=false;}
+function explorationExperimentPrefill(x,method){const e=explorationDraft(x,method);return e?{...e,scope:explorationContextScope(x,e)}:undefined;}
 function explorationOpenContrast(id){
  const x=current(),e=explorationCurrent(x);if(!e||!HEXP.activity(x,e).experiments.some(v=>v.id===id))return;
  const s=explorationState(x);s.contrast=id;intelGuideState(x).question='learn';intelGuideState(x).advanced=true;biaOpen='adaptation';render();document.querySelector('[data-bia-section="adaptation"]')?.scrollIntoView?.({block:'start'});
@@ -171,14 +214,16 @@ function explorationSimulationContext(x){return HEXP.get(x,explorationState(x).s
 function explorationDetachSimulation(){explorationState(current()).simulation='';render();}
 function explorationSimulationBanner(x){
  const e=explorationSimulationContext(x);if(!e)return '';
- return '<section class="panel hexp-sim-banner"><div><small class="muted">Exploración vinculada · resultado simulado</small><h3>'+safe(e.title)+'</h3><p class="muted">'+safe(e.origin.validation||e.hypothesis||'Ajusta los supuestos del modelo; no se comprobará automáticamente la hipótesis.')+'</p></div><div class="flex"><button class="secondary" type="button" onclick="explorationSelect(this.dataset.exploration,\'anticipate\')" data-exploration="'+safe(e.id)+'">Volver a la exploración ↗</button><button class="secondary" type="button" onclick="explorationDetachSimulation()">Desvincular</button></div></section>';
+ const sc=explorationContextScope(x,e),b=BIA.find(x.behaviors,sc.behaviorId),u=BIA.find(x.audiences,sc.audienceId),k=BIA.find(x.indicators,sc.indicatorId);
+ const scope=[b?'Comportamiento: '+BIA.name(b):'',u?'Audiencia: '+BIA.name(u):'',k?'Indicador de referencia: '+BIA.name(k):''].filter(Boolean).join(' · ');
+ return '<section class="panel hexp-sim-banner"><div><small class="muted">Exploración vinculada · resultado simulado</small><h3>'+safe(e.title)+'</h3><p class="muted">'+safe(e.hypothesis||e.title)+'<br><strong>Cómo contrastar:</strong> '+safe(e.origin.validation||'Ajusta los supuestos del modelo; no se comprobará automáticamente la hipótesis.')+'</p>'+(scope?'<p>'+safe(scope)+'</p>':'')+(k?'<p class="muted">El modelo simula adopción; el indicador vinculado es una referencia para contrastar después, no una predicción de su valor.</p>':'')+'</div><div class="flex"><button class="secondary" type="button" onclick="explorationSelect(this.dataset.exploration,\'anticipate\')" data-exploration="'+safe(e.id)+'">Volver a la exploración ↗</button><button class="secondary" type="button" onclick="explorationDetachSimulation()">Desvincular</button></div></section>';
 }
 function explorationSimulationBefore(x,behavior,selected){
  const e=explorationSimulationContext(x);if(!e)return null;
  return HEXP.check(x,e.id,{behaviorId:behavior?.id,audienceIds:selected.map(a=>a.id)},'simulation');
 }
 function explorationSimulationAttach(x,e,run){if(e)HEXP.attachRun(x,e,run);}
-function explorationPrepareAction(event){event.preventDefault();const x=current(),e=explorationCurrent(x);try{HEXP.prepareAction(x,e,Object.fromEntries(new FormData(event.target)));explorationSave(x,'anticipate',e);}catch(err){alert(err.message);}}
+function explorationPrepareAction(event){event.preventDefault();const x=current(),e=explorationCurrent(x);try{HEXP.prepareAction(x,e,Object.fromEntries(new FormData(event.target)));if(explorationState(x).design){save();render();}else explorationSave(x,'anticipate',e);}catch(err){alert(err.message);}}
 function explorationPlanObservation(event){event.preventDefault();const x=current(),e=explorationCurrent(x);try{HEXP.planObservation(x,e,Object.fromEntries(new FormData(event.target)));explorationSave(x,'act',e);}catch(err){alert(err.message);}}
 function explorationRecordObservation(event){event.preventDefault();const x=current(),e=explorationCurrent(x),v=Object.fromEntries(new FormData(event.target));try{HEXP.recordObservation(x,e,v.observationId,v);explorationSave(x,'learn',e);}catch(err){alert(err.message);}}
 function explorationReview(event){event.preventDefault();const x=current(),e=explorationCurrent(x);try{HEXP.review(x,e,Object.fromEntries(new FormData(event.target)));explorationSave(x,'learn',e);}catch(err){alert(err.message);}}
