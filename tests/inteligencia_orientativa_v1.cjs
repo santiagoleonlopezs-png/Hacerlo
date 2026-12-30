@@ -35,11 +35,19 @@ assert.equal(doc.querySelector('[data-intel-expand]'),null,'No existe botón de 
 assert.equal(doc.querySelector('.intel-guide-toolbar'),null,'No hay una segunda barra de navegación');
 assert.equal(q('interpretation').getAttribute('aria-selected'),'true');
 assert.equal(q('interpretation').tabIndex,0);
+const cardContents=[['interpretation','Interpretación con IA','Obtén una lectura integral de tu iniciativa.'],['understand','¿Qué está pasando?','Comprende las señales y barreras del cambio.'],['anticipate','¿Qué podría pasar?','Explora posibles escenarios y resultados.'],['act','¿Qué podemos hacer?','Identifica las intervenciones más pertinentes.'],['learn','¿Qué hemos aprendido?','Descubre qué ajustar a partir de los resultados.']];
+for(const [k,title,description] of cardContents){
+ const card=q(k),heading=card.querySelector('.intel-guide-question-copy strong'),subtitle=card.querySelector('.intel-guide-question-copy small');
+ assert.equal(heading.textContent,title);assert.equal(subtitle.textContent,description);
+ assert.equal(card.getAttribute('aria-labelledby'),heading.id);assert.equal(card.getAttribute('aria-describedby'),subtitle.id);
+ assert.ok(card.querySelector('.intel-guide-question-icon svg'),'Cada tarjeta conserva su ícono');
+}
+assert.equal(new Set(cardContents.map(([k])=>q(k).querySelector('svg').innerHTML)).size,5,'Los cinco íconos son diferentes');
 assert.equal(p('interpretation').hidden,false,'La interpretación con IA es la vista inicial');
 assert.ok(p('interpretation').querySelector('[data-original-ai]'),'Se conserva IA y exportación existentes');
 assert.equal(doc.querySelectorAll('[data-original-ai]').length,1,'No se duplica la interpretación');
 for(const [k,title] of [['understand','¿Qué está pasando?'],['anticipate','¿Qué podría pasar?'],['act','¿Qué podemos hacer?'],['learn','¿Qué hemos aprendido?']]){
- assert.equal(q(k).textContent,title);assert.equal(q(k).getAttribute('aria-selected'),'false');assert.equal(q(k).tabIndex,-1);assert.equal(p(k).hidden,true);assert.ok(workspace().contains(p(k)),'Cada opción se abre en el panel inferior');
+ assert.equal(q(k).querySelector('strong').textContent,title);assert.equal(q(k).getAttribute('aria-selected'),'false');assert.equal(q(k).tabIndex,-1);assert.equal(p(k).hidden,true);assert.ok(workspace().contains(p(k)),'Cada opción se abre en el panel inferior');
  assert.equal(q(k).getAttribute('aria-controls'),p(k).id);assert.equal(p(k).getAttribute('aria-labelledby'),q(k).id);
 }
 assert.equal(adv().open,false,'El motor científico inicia plegado');
@@ -97,4 +105,4 @@ assert.ok(html.includes('assets/css/inteligencia-orientativa.css'));
 assert.ok(html.indexOf('motor-adaptativo-ui.js')<html.indexOf('inteligencia/orientacion.js'));
 assert.ok(html.indexOf('inteligencia/orientacion.js')<html.indexOf('inteligencia/integrada.js'));
 dom.window.close();
-console.log('Inteligencia orientativa: interpretación inicial, pestañas superiores, panel a todo el ancho, navegación por teclado, ocho capacidades plegadas, formularios, aislamiento y estados vacíos OK.');
+console.log('Inteligencia orientativa: cinco tarjetas superiores con íconos y subtítulos, interpretación inicial, panel a todo el ancho, navegación por teclado, ocho capacidades plegadas, formularios, aislamiento y estados vacíos OK.');

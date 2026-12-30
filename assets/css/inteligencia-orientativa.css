@@ -14,14 +14,22 @@
 #app .intel-guide-priority-content small,#app .intel-guide-signal small{font-size:11px;color:var(--hp-muted,#a9c0cb)}
 #app .intel-guide-priority-content p,#app .intel-guide-note{font-size:13px;line-height:1.6;color:var(--hp-muted,#a9c0cb);margin:6px 0;overflow-wrap:anywhere}
 #app .intel-guide-layout{display:block;width:100%;min-width:0}
-#app .intel-guide-questions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;min-width:0;margin:0 0 14px;border-bottom:1px solid var(--hp-line,#294853)}
+#app .intel-guide-questions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;min-width:0;margin:0 0 16px}
 #app .intel-guide-workspace{width:100%;min-width:0;max-width:100%}
-#app button.intel-guide-question{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 7px;min-height:46px;width:100%;min-width:0;text-align:center;white-space:normal;color:var(--hp-muted,#a9c0cb);border:0;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;background:transparent;font-size:13px;font-weight:550;line-height:1.35;box-shadow:none;transition:background .15s,border-color .15s,color .15s}
-#app button.intel-guide-question span{min-width:0;overflow-wrap:anywhere}
-#app button.intel-guide-question svg{width:16px;height:16px}
-#app button.intel-guide-question:hover{background:var(--hp-raised,#163642);color:var(--hp-text,#eaf4f6)}
-#app button.intel-guide-question[aria-selected="true"]{background:var(--hp-raised,#163642);border-bottom-color:var(--hp-accent,#42d6c5);color:var(--hp-accent,#42d6c5)}
-#app button.intel-guide-question:focus-visible{outline:2px solid var(--hp-accent,#42d6c5);outline-offset:-2px}
+#app button.intel-guide-question{--intel-guide-accent:#65cbbb;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:9px;padding:12px 12px;min-height:118px;width:100%;min-width:0;height:100%;text-align:left;white-space:normal;color:var(--hp-text,#eaf4f6);border:1px solid var(--hp-line,#294853);border-radius:10px;background:var(--hp-surface,#102d39);font-size:13px;font-weight:500;line-height:1.35;box-shadow:none;transition:background .15s,border-color .15s,color .15s}
+#app button.intel-guide-question[data-intel-question="interpretation"]{--intel-guide-accent:var(--hp-accent,#42d6c5)}
+#app button.intel-guide-question[data-intel-question="anticipate"]{--intel-guide-accent:#79b4e1}
+#app button.intel-guide-question[data-intel-question="act"]{--intel-guide-accent:#e3bc79}
+#app button.intel-guide-question[data-intel-question="learn"]{--intel-guide-accent:#bba1dd}
+#app button.intel-guide-question:hover,#app button.intel-guide-question[aria-selected="true"]{background:var(--hp-raised,#163642);background:color-mix(in srgb,var(--intel-guide-accent) 8%,var(--hp-surface,#102d39));border-color:var(--intel-guide-accent)}
+#app button.intel-guide-question[aria-selected="true"]{box-shadow:inset 0 -2px 0 var(--intel-guide-accent)}
+#app button.intel-guide-question:focus-visible{outline:2px solid var(--intel-guide-accent);outline-offset:2px}
+#app .intel-guide-question-icon{flex:none;width:32px;height:32px;display:grid;place-items:center;color:var(--intel-guide-accent);border-radius:8px;background:rgba(255,255,255,.04);background:color-mix(in srgb,var(--intel-guide-accent) 13%,transparent)}
+#app .intel-guide-question-icon svg{width:20px;height:20px}
+#app .intel-guide-question-copy{display:flex;flex-direction:column;gap:5px;min-width:0;width:100%}
+#app .intel-guide-question-copy strong{font-weight:550;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+#app .intel-guide-question[aria-selected="true"] .intel-guide-question-copy strong{color:var(--intel-guide-accent)}
+#app .intel-guide-question-copy small{display:block;font-size:11.5px;font-weight:400;line-height:1.45;color:var(--hp-muted,#a9c0cb);white-space:normal;overflow-wrap:anywhere}
 #app .intel-guide-readout:focus-visible{outline:2px solid var(--hp-accent,#42d6c5);outline-offset:2px}
 #app .intel-guide-readout{min-width:0;max-width:100%;margin:0}
 #app .intel-guide-readout>section.panel:first-child,#app .intel-guide-readout>.hcx-main-panel:first-child{margin-top:0}
@@ -57,7 +65,7 @@
 }
 @container(max-width:450px){
  #app .intel-guide-questions{grid-template-columns:repeat(2,minmax(0,1fr))}
- #app button.intel-guide-question{padding:9px 5px;font-size:12px}
+ #app button.intel-guide-question{padding:10px;min-height:112px;gap:7px}
 }
 @media(max-width:660px){
  #app .intel-guide-questions{grid-template-columns:repeat(3,minmax(0,1fr))}
