@@ -35,7 +35,17 @@ async function run(){
  assert.equal(x.actions[0].activationSequence,undefined);
  q('[onclick="cacBackHome()"]').click();assert.equal(q('.cs-message-types'),null);
  q('.cs-learning').click();assert.ok(q('.cs-studio'));assert.equal(x.actions.length,2);assert.equal(x.actions[0].activationSequence,undefined);
- assert.equal(q('.cs-tile'),null);q('.ca-job').click();
+ assert.equal(q('.cs-tile'),null);
+ assert.ok(q('.cs-inbox-heading'));assert.ok(q('.cs-inbox-grid'));
+ assert.equal(all('.cs-inbox-job:not([hidden])').length,1);
+ assert.equal(q('.cs-job-status').textContent,'Por preparar');
+ input('[data-cs-inbox-search]','no coincide');
+ assert.equal(all('.cs-inbox-job:not([hidden])').length,0);assert.equal(q('[data-cs-inbox-empty]').hidden,false);
+ input('[data-cs-inbox-search]','sesion');assert.equal(all('.cs-inbox-job:not([hidden])').length,1);
+ q('[data-cs-inbox-state]').value='Ejecutada';q('[data-cs-inbox-state]').dispatchEvent(new w.Event('change'));
+ assert.equal(all('.cs-inbox-job:not([hidden])').length,0);
+ q('[onclick="csInboxClear(this)"]').click();assert.equal(q('[data-cs-inbox-search]').value,'');
+ assert.equal(all('.cs-inbox-job:not([hidden])').length,1);q('.ca-job').click();
  assert.deepEqual(all('.cs-tile strong').map(e=>e.textContent),['Cápsula de lectura','Cápsula con pregunta','Guía práctica','Evaluación']);
  q('.cs-tile[onclick="csNew(\'guide\')"]').click();
  input('[data-cs-field="heading"]','Mi paso');input('[data-cs-field="body"]','Mi actividad');

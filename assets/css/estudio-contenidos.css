@@ -168,3 +168,53 @@
 .cs-link-panel p:empty{display:none}
 
 .cs-question-ai{display:grid;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid #365862;border-radius:9px}.cs-question-ai>button{justify-self:start}.cs-question-ai small{color:#a4c0c9}.cs-question-ai .cs-proposal ol{padding-left:23px}
+
+/* Bandeja de aprendizaje: una jerarquía compacta, sin modificar el editor. */
+#app .cs-inbox{container:cs-inbox / inline-size;display:grid;gap:14px;padding:16px;min-width:0}
+#app .cs-inbox-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#app .cs-inbox-heading h2{font-size:20px;font-weight:600;line-height:1.3;margin:0;letter-spacing:-.35px}
+#app .cs-inbox-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#app .cs-inbox-toolbar{border-top:1px solid var(--hp-line,#294853);padding-top:12px;display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#app .cs-inbox-filters{display:flex;align-items:end;gap:9px;flex-wrap:wrap;min-width:0;flex:1}
+#app .cs-inbox-filters label{display:grid;gap:4px;font-size:11.5px;font-weight:500;color:var(--hp-muted,#a9c0cb);margin:0;min-width:0;max-width:100%}
+#app .cs-inbox-filters label:first-child{flex:1 1 240px;max-width:340px}
+#app .cs-inbox-filters label:nth-child(2){flex:0 1 155px;min-width:125px}
+#app .cs-inbox-filters input,#app .cs-inbox-filters select{height:34px;min-height:34px;font-size:12px;margin:0;padding:6px 9px;width:100%;min-width:0;box-sizing:border-box;border-radius:7px}
+#app .cs-inbox-count{color:var(--hp-muted,#a9c0cb);font-size:12px;font-variant-numeric:tabular-nums;padding-bottom:8px;white-space:nowrap}
+#app .cs-inbox-create .fa-links{margin:0;display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px}
+#app .cs-inbox-create button,#app .cs-inbox-create .fa-open>summary{font-size:12px}
+#app .cs-inbox-create .fa-open{margin:0}
+#app .cs-inbox-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+#app .cs-inbox .cs-inbox-job{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;align-content:start;text-align:left;width:100%;min-width:0;min-height:0;padding:12px;border:1px solid var(--hp-line,#294853);border-radius:10px;background:var(--hp-base,#0c2530);box-shadow:none;white-space:normal;overflow-wrap:anywhere;transition:border-color .15s,background .15s}
+#app .cs-inbox .cs-inbox-job:hover{border-color:var(--hp-accent,#42d6c5);background:var(--hp-raised,#163642);transform:none}
+#app .cs-inbox .cs-inbox-job[hidden],#app .cs-inbox-empty[hidden]{display:none!important}
+#app .cs-job-head{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:start;gap:9px;min-width:0}
+#app .cs-job-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:rgba(64,210,188,.10);color:var(--hp-accent,#65e5d1);font-size:17px;font-weight:500}
+#app .cs-job-title{display:grid;gap:3px;min-width:0;align-content:start}
+#app .cs-job-title strong{font-size:13.5px;font-weight:600;line-height:1.35;color:var(--hp-text,#f1f7f7);margin:0;grid-column:auto}
+#app .cs-job-title small{font-size:11.5px;line-height:1.4;font-weight:400;color:var(--hp-muted,#a9c0cb);margin:0}
+#app .cs-job-status{font-size:10.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;align-self:start;justify-self:end;padding:5px 7px;border-radius:6px;color:var(--cs-status);background:color-mix(in srgb,var(--cs-status) 11%,transparent);border:1px solid color-mix(in srgb,var(--cs-status) 27%,transparent)}
+#app .cs-job-status i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+#app .cs-job-status.is-pending{--cs-status:#e9c36d}
+#app .cs-job-status.is-production{--cs-status:#67d3d3}
+#app .cs-job-status.is-scheduled{--cs-status:#9bbef1}
+#app .cs-job-status.is-done{--cs-status:#82d3a4}
+#app .cs-job-audience{display:grid;gap:3px;min-width:0;font-size:11.5px;font-weight:400;color:var(--hp-text,#f1f7f7)}
+#app .cs-job-audience small{font-size:10.5px;color:var(--hp-muted,#a9c0cb);margin:0}
+#app .cs-job-audience>span{font-size:11.5px;line-height:1.45;font-weight:400;color:var(--hp-text,#f1f7f7)}
+#app .cs-job-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--hp-line,#294853);padding-top:7px;min-width:0}
+#app .cs-job-foot>span{font-size:11px;font-weight:400;color:var(--hp-muted,#a9c0cb)}
+#app .cs-job-foot .cs-job-open{font-weight:550;color:var(--hp-accent,#65e5d1);white-space:nowrap}
+#app .cs-inbox-empty{font-size:12px;padding:14px;margin:0;border:1px dashed var(--hp-line,#294853);border-radius:8px;color:var(--hp-muted,#a9c0cb)}
+@container cs-inbox (max-width:760px){#app .cs-inbox-grid{grid-template-columns:minmax(0,1fr)}}
+@container cs-inbox (max-width:480px){
+ #app .cs-inbox-heading{align-items:start}
+ #app .cs-inbox-tools{width:100%}
+ #app .cs-inbox-tools button{flex:1}
+ #app .cs-inbox-filters label:first-child{flex-basis:100%;max-width:100%}
+ #app .cs-inbox-filters label:nth-child(2){flex:1}
+ #app .cs-inbox-count{padding-bottom:0}
+ #app .cs-job-head{grid-template-columns:30px minmax(0,1fr)}
+ #app .cs-job-status{grid-column:2;justify-self:start}
+}
+@media(max-width:540px){#app .cs-inbox{padding:12px;gap:11px}#app .cs-inbox-grid{grid-template-columns:1fr}}
