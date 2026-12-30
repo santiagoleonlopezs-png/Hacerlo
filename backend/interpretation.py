@@ -4,6 +4,7 @@ import io
 import json
 import time
 from urllib.error import HTTPError, URLError
+from strategic_interpretation import validate_strategic
 
 
 # Only free endpoints with schema support and optional reasoning. The general free
@@ -77,7 +78,7 @@ class InterpretationError(ValueError):
         self.retryable = retryable
 
 
-def decode_interpretation(data):
+def decode_interpretation(data, evidence_refs=None):
     if not isinstance(data, dict):
         raise InterpretationError('invalid_response')
     if data.get('error'):
@@ -144,13 +145,19 @@ def decode_interpretation(data):
                 not isinstance(item, dict) or any(not isinstance(item.get(key), str) for key in keys)
                 for item in result[field]):
             raise InterpretationError('invalid_structure')
-    return {key: result[key] for key in (
+    clean = {key: result[key] for key in (
         'system_reading', 'audience_reading', 'structural_findings', 'hypotheses',
         'interventions', 'what_to_measure', 'traceability'
     )}
+    if evidence_refs is not None:
+        try:
+            clean['strategic_analysis'] = validate_strategic(result, evidence_refs)
+        except ValueError as exc:
+            raise InterpretationError(str(exc)) from None
+    return clean
 
 
-def request_interpretation(body, headers, post_json, deadline, clock=time.monotonic):
+def request_interpretation(body, headers, post_json, deadline, clock=time.monotonic, evidence_refs=None):
     for attempt, model in enumerate(INTERPRETATION_MODELS):
         remaining = deadline - clock()
         if remaining <= 0:
@@ -177,7 +184,7 @@ def request_interpretation(body, headers, post_json, deadline, clock=time.monoto
                 'https://openrouter.ai/api/v1/chat/completions', request_body, headers,
                 timeout=min(35, remaining),
             )
-            result = decode_interpretation(data)
+            result = decode_interpretation(data, evidence_refs)
         except (InterpretationError, json.JSONDecodeError, TimeoutError, URLError) as exc:
             # Keep diagnostic metadata, never the initiative's content or model reasoning.
             envelope = data if isinstance(data, dict) else {}

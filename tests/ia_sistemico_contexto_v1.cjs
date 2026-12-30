@@ -10,14 +10,24 @@ const initiativeModel={...blank(),boundary:{question:'¿Qué sostiene los reproc
  events:[{date:'2026-11-23',label:'Relación guardada'}],snapshots:[{id:'old',name:'Antes',model:{variables:[{name:'VERSION_HISTORICA_NO_ACTUAL'}]}}]};
 const behaviorModel={...blank(),variables:[{id:'a',name:'Claridad del registro'},{id:'b',name:'Práctica del registro'}],links:[{id:'ab',from:'a',to:'b',sign:'?',explanation:'Relación por explorar'}]};
 const x={id:'initiative-a',name:'Piloto ficticio A',behaviors:[{id:'b1',name:'Registrar solicitudes'}],indicators:[{id:'i',name:'Reprocesos',unit:'Cantidad',history:[{date:'2026-01-01',value:3},{date:'2026-02-01',value:0},{date:'invalid',value:9},{date:'2026-03-01',value:''}],value:0}],actions:[{id:'action',name:'Probar una regla de coordinación',status:'Pendiente'}],systemVariables:[{id:'legacy',name:'Variable anterior'}],systemLinks:[],systemDynamicsV1:{version:1,models:{initiative:initiativeModel,'behavior:b1':behaviorModel}},surveys:[]};
-let active={id:'other',name:'OTRA_INICIATIVA_NO_ENVIAR'},sent=null,saves=0;
-const ctx={console,Date,Map,Set,WeakSet,WeakMap,JSON,Math,AbortController,setTimeout,clearTimeout,setInterval(){},page:'Inteligencia integrada',current:()=>active,save:()=>saves++,render(){},safe:v=>String(v??''),normalizedStatus:v=>v,hcxHero:()=>'<h1>Inteligencia integrada</h1>',
+let active={id:'other',name:'OTRA_INICIATIVA_NO_ENVIAR'},sent=null,saves=0,strategicMock=false;
+const ctx={console,Date,Map,Set,WeakSet,WeakMap,JSON,Math,AbortController,setTimeout,clearTimeout,setInterval(){},page:'Inteligencia integrada',current:()=>active,save:()=>saves++,render(){},safe:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),normalizedStatus:v=>v,hcxHero:()=>'<h1>Inteligencia integrada</h1>',
  SUPABASE_URL:'https://fixture.invalid',SUPABASE_PUBLISHABLE_KEY:'fixture-key',sb:{auth:{getSession:async()=>({data:{session:{access_token:'fixture-session'}}})}},
- fetch:async(url,request)=>{sent=JSON.parse(request.body);return {ok:true,json:async()=>({system_reading:'Interpretación ficticia',interventions:[]})};}};
+ fetch:async(url,request)=>{sent=JSON.parse(request.body);if(!strategicMock)return {ok:true,json:async()=>({system_reading:'Interpretación ficticia',interventions:[]})};
+ const refs=ctx.aiStrategyEvidenceCatalog(sent.payload).slice(0,2).map(e=>e.ref);
+ return {ok:true,json:async()=>({system_reading:'Lectura estratégica ficticia',audience_reading:'',structural_findings:[],what_to_measure:['Registro correcto'],traceability:'Fuentes parciales',strategic_analysis:{status:'priorizar',attention:{title:'Cruzar práctica y proceso',why:'No basta conocer el proceso.',limit:'Observar práctica.',evidence_refs:refs},patterns:[{title:'Conexión de evidencia',connection:'Dos referencias.',implication:'Revisar la regla.',limit:'No prueba causalidad.',evidence_refs:refs}],reconsider:[]},interventions:[{name:'Probar una regla',why:'Hipótesis de mejora',measure:'Contar solicitudes completas',tradeoff:'No ampliar sin evidencia',evidence_refs:[refs[0]]}],hypotheses:[{title:'¿Falta oportunidad?',rationale:'Señal de prueba',evidence_limit:'Dato parcial',validation:'Comparar periodos compatibles',evidence_refs:[refs[1]]}]})};}};
 vm.createContext(ctx);
-for(const path of ['src/modules/analisis/sistemico-lienzo.js','src/modules/inteligencia/ia.js','src/modules/inteligencia/integrada.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx);
+for(const path of ['src/modules/analisis/sistemico-lienzo.js','src/modules/inteligencia/motor-adaptativo.js','src/modules/inteligencia/ia.js','src/modules/inteligencia/integrada.js'])vm.runInContext(fs.readFileSync(path,'utf8'),ctx);
 const original=JSON.stringify(x),payload=ctx.initiativeAIPayload(x),diagram=payload.initiative.analysis.system.diagram;
 assert.equal(JSON.stringify(x),original,'Preparar el contexto no modifica los datos');
+assert.equal(payload.initiative.strategicInterpretationVersion,'strategic-v1');
+assert.ok(payload.initiative.strategicSignals.examples.some(v=>v.key==='baseline:i'),'Se reutiliza la señal calculada por el motor real');
+const refs=ctx.aiStrategyEvidenceCatalog(payload);
+assert.ok(refs.length>2);assert.equal(new Set(refs.map(v=>v.ref)).size,refs.length);
+assert.ok(refs.some(v=>v.source==='Resultados · Indicadores'&&v.label.includes('Definir línea base')));
+const prior=copy(x);prior.integratedAIAnalysis={sourceFingerprint:ctx.aiSourceFingerprint(prior),interventions:[{name:'NO_USAR_IA_PREVIA',why:'Hipótesis no observada'}]};
+assert.doesNotMatch(JSON.stringify(ctx.initiativeAIPayload(prior).initiative.strategicSignals),/NO_USAR_IA_PREVIA/);
+
 assert.equal(diagram.models.sourceRecords,2);assert.equal(diagram.variables.sourceRecords,4);assert.equal(diagram.links.sourceRecords,3);
 assert.equal(diagram.models.examples[0].boundary.question,'¿Qué sostiene los reprocesos?');
 assert.equal(diagram.models.examples[1].scopeName,'Registrar solicitudes');
@@ -43,4 +53,8 @@ ctx.eeBalanceRanges=()=>[];
 vm.runInContext(fs.readFileSync('src/modules/encuestas/integracion.js','utf8'),ctx);
 assert.equal(ctx.initiativeAIPayload(x).initiative.analysis.system.diagram.links.sourceRecords,3,'Las extensiones de encuestas conservan el lienzo');
 active=x;
-(async()=>{await ctx.runIntegratedAI();assert.equal(sent.action,'interpret');assert.equal(sent.payload.initiative.id,x.id);assert.equal(sent.payload.initiative.analysis.system.diagram.links.sourceRecords,3);assert.equal(x.integratedAILastAttempt.status,'success');assert.equal(saves,1);assert.equal(x.integratedAIAnalysis.sourceFingerprint,ctx.aiSourceFingerprint(x));console.log('IA sistémica OK: lienzos actuales, ámbitos, signos, demoras, bucles, indicadores, acciones, cobertura, cambios y contexto enviado al gateway.');})().catch(error=>{console.error(error);process.exitCode=1;});
+(async()=>{await ctx.runIntegratedAI();assert.equal(sent.action,'interpret');assert.equal(sent.payload.initiative.id,x.id);assert.equal(sent.payload.initiative.analysis.system.diagram.links.sourceRecords,3);assert.equal(x.integratedAILastAttempt.status,'success');assert.equal(saves,1);assert.equal(x.integratedAIAnalysis.sourceFingerprint,ctx.aiSourceFingerprint(x));
+strategicMock=true;await ctx.runIntegratedAI();assert.equal(saves,2);assert.equal(x.integratedAIAnalysis.strategic_analysis.status,'priorizar');assert.equal(x.integratedAIAnalysis.strategicEvidence.length,2);
+const html=ctx.renderLocalAIResult(x.integratedAIAnalysis);assert.match(html,/Patrones y contradicciones/);assert.match(html,/Decisiones estratégicas/);assert.match(html,/Hipótesis por validar/);assert.match(html,/Consultar evidencia utilizada/);assert.match(html,/Primera opción a revisar/);
+assert.match(ctx.renderLocalAIResult({system_reading:'Informe anterior'}),/Lectura ejecutiva/);
+console.log('IA sistémica OK: lienzos actuales, ámbitos, signos, demoras, bucles, indicadores, acciones, cobertura, cambios y contexto enviado al gateway.');})().catch(error=>{console.error(error);process.exitCode=1;});
