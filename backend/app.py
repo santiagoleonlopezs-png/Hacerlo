@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 from activation_drafting import activation_context, activation_sources, decode_activation_reply, production_scope
+from strategic_interpretation import VERSION as STRATEGIC_VERSION, STRATEGIC_PROMPT, evidence_references, strategic_schema
 from interpretation import (request_structured, InterpretationError, INTERPRETATION_MODELS,
                             post_interpretation_json, provider_error_details, request_interpretation)
 from urllib.request import Request, urlopen
@@ -57,6 +58,7 @@ def health():
         'adaptive_lab': 'practice-v4-roles',
         'practice_guard': 'verified-turn-v1',
         'board_ai': 'network-v2-compat',
+        'interpretation': STRATEGIC_VERSION,
         'public_practice': 'ticket-v1',
         'communication_design': 'pilot-v1',
         'narrative_design': 'contextual-v1',
@@ -262,6 +264,12 @@ def ai_interpret(
         }
     }
 
+    strategic_refs = None
+    if payload.initiative.get('strategicInterpretationVersion') == STRATEGIC_VERSION:
+        system = STRATEGIC_PROMPT
+        hacerlo_schema = strategic_schema(hacerlo_schema)
+        strategic_refs = evidence_references(context)
+
     body = {
         'model': model,
         'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': encoded}],
@@ -283,7 +291,7 @@ def ai_interpret(
                 'X-Title': 'HACERLO'
             },
             post_interpretation_json,
-            deadline=interpret_deadline,
+            deadline=interpret_deadline, evidence_refs=strategic_refs,
         )
 
     except HTTPError as exc:
