@@ -2,7 +2,7 @@
 const HACERLO_LABORATORIO_URL='https://laboratorio.hacerlofc.com/';
 function renderLearningLabTile(){
  return `<section class="panel hcx-lab-tile" aria-labelledby="hcx-lab-tile-title">
-  <div class="hcx-lab-tile-mark" aria-hidden="true">◇</div>
+  <div class="hcx-lab-tile-mark" aria-hidden="true">${typeof hcxModuleIcon==='function'?hcxModuleIcon('Arena de práctica'):'◌'}</div>
   <div class="hcx-lab-tile-copy"><span class="hcx-lab-kicker">IMPLEMENTACIÓN · APRENDER HACIENDO</span>
   <h2 id="hcx-lab-tile-title">Arena de práctica</h2>
   <p>Simuladores, juegos y experiencias para ensayar decisiones y explorar sus consecuencias.</p></div>
@@ -11,7 +11,7 @@ function renderLearningLabTile(){
 }
 function renderLearningLabPage(){
  return `<section class="hcx-hero hcx-lab-hero hcx-module-heading" aria-labelledby="hcx-lab-title">
- ${typeof hcxModuleMark==='function'?hcxModuleMark('Laboratorio'):''}<div class="hcx-hero-copy"><span class="hcx-eyebrow">RDAIM · IMPLEMENTACIÓN</span>
+ ${typeof hcxModuleMark==='function'?hcxModuleMark('Arena de práctica'):''}<div class="hcx-hero-copy"><span class="hcx-eyebrow">RDAIM · IMPLEMENTACIÓN</span>
   <h1 id="hcx-lab-title">Arena de práctica</h1>
   <p>Experimenta y explora las consecuencias de tus decisiones.</p>
   <div class="hcx-lab-actions">
