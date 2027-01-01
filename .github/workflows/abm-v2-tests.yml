@@ -114,3 +114,26 @@ jobs:
           PY
 
 
+
+
+
+  verificar-visor-3d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar navegador de prueba
+        run: |
+          npm install --prefix /tmp/hacerlo-browser --no-audit --no-fund playwright@1.51.1
+          /tmp/hacerlo-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verificar visor en Chromium
+        run: NODE_PATH=/tmp/hacerlo-browser/node_modules node tests/abm_trace_browser.cjs
+      - name: Guardar evidencia visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: abm-trace-visual
+          path: abm-trace-*.png
+          if-no-files-found: warn
