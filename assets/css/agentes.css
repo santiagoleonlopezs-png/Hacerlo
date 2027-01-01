@@ -159,3 +159,28 @@ main:has(.abm-ux)>.hero{display:none}
 .abm-ux .abm-audience-option:focus-within{outline:2px solid #89e8d8;outline-offset:2px}
 .abm-ux .abm-audience-option input{appearance:auto;width:15px;height:15px;accent-color:#4cdbbc;margin:0;flex:0 0 auto}
 .abm-ux .abm-audience-summary{margin:11px 0 0;color:#83dbc9;font-size:11px}
+
+
+/* ABM 3D: replay within the existing results panel. */
+.abm-ux .abm-trace,.abm-ux .abm-trace-unavailable{margin:14px 0;border:1px solid var(--hp-line-strong,#28536a);border-radius:14px;background:var(--hp-base,#082033);padding:12px;color:var(--abm-ink)}
+.abm-ux .abm-trace>summary{cursor:pointer;font-size:14px;font-weight:750}
+.abm-ux .abm-trace>summary span{display:block;font-size:11px;font-weight:400;color:var(--abm-dim);margin:4px 0 0 15px}
+.abm-ux .abm-trace-body{display:grid;gap:10px;margin-top:10px}
+.abm-ux .abm-trace-note,.abm-ux .abm-trace-unavailable p{font-size:11px;line-height:1.5;color:var(--abm-dim);margin:0}
+.abm-ux .abm-trace-controls{display:flex;align-items:end;gap:7px;flex-wrap:wrap}
+.abm-ux .abm-trace-controls label{display:grid;gap:3px;min-width:0;flex:1;font-size:11px;color:var(--abm-dim)}
+.abm-ux .abm-trace-controls button,.abm-ux .abm-trace-controls select{min-height:34px;font-size:11px;padding:6px 8px;border:1px solid var(--hp-line,#28536a);border-radius:8px;background:var(--hp-raised,#173c50);color:var(--abm-ink);max-width:100%}
+.abm-ux .abm-trace-controls select{width:100%}
+.abm-ux .abm-trace-controls input[type=range]{width:100%;min-width:55px;accent-color:#42ddbc}
+.abm-ux .abm-trace canvas{display:block;width:100%;height:270px;background:radial-gradient(ellipse at center,#142f43,#071a2a);border:1px solid var(--hp-line,#28536a);border-radius:10px;touch-action:none;cursor:grab}
+.abm-ux .abm-trace canvas:active{cursor:grabbing}
+.abm-ux .abm-trace-expanded canvas{height:clamp(350px,65vh,700px)}
+.abm-ux .abm-trace-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--abm-dim)}
+.abm-ux .abm-trace-legend span{display:flex;align-items:center;gap:4px}
+.abm-ux .abm-trace-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#42ddbc}
+.abm-ux .abm-trace-legend span:nth-child(2) i{background:#8cacc3}
+.abm-ux .abm-trace-legend span:last-child{margin-left:auto}
+
+.abm-ux .abm-trace:fullscreen{overflow:auto;padding:clamp(15px,3vw,40px);border:0;border-radius:0;background:var(--hp-base,#082033)}
+.abm-ux .abm-trace:fullscreen .abm-trace-body{max-width:1500px;margin:12px auto}
+.abm-ux .abm-trace:fullscreen canvas{height:clamp(270px,64vh,850px)}

@@ -91,7 +91,7 @@ async function runAgentSimulation(e) {
   if(populationIssue){status.textContent=populationIssue;return;}
   const payload={behavior:behavior.name,audiences,scenario:settings.scenario,mode:settings.mode,
     initial_adoption:settings.initialPct/100,periods:settings.periods,runs:settings.runs,
-    sample_size:settings.sampleSize,seed:settings.seed,agents:[],edges:[]};
+    sample_size:settings.sampleSize,seed:settings.seed,agents:[],edges:[],include_trace:true};
   if(settings.mode==='observed') {
     const people=(x.nodes||[]).map((n,i)=>({...n,index:i})).filter(n=>n.type==='Persona');
     const selectedIds=new Set(selected.map(a=>String(a.id)));
@@ -171,3 +171,4 @@ function renderABMResult(r) {
     '<details><summary style="cursor:pointer;font-weight:700">Trazabilidad y límites científicos</summary><ul>' +
     (r.limitations||[]).map(l=>'<li>'+safe(l)+'</li>').join('')+'</ul><p>Comparar curvas orienta hipótesis; no demuestra que una intervención cause un resultado en la población real.</p></details>';
 }
+

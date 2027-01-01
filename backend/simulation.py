@@ -129,7 +129,7 @@ def build_population(data: dict[str, Any], seed: int):
     return agents, edges
 
 
-def single_run(agents, incoming, scenario, initial_adoption, periods, rng_seed, parameters=None):
+def single_run(agents, incoming, scenario, initial_adoption, periods, rng_seed, parameters=None, trace=None):
     """Actualización síncrona: todos deciden con estados del periodo anterior.
 
     Los uniformes se comparten entre control e intervención (common random numbers).
@@ -157,6 +157,9 @@ def single_run(agents, incoming, scenario, initial_adoption, periods, rng_seed, 
         leaders = sorted(ids, key=lambda i: (-out_counts[i], i))
         for identity in leaders[:max(1, math.ceil(len(ids) * 0.1))]:
             adopted[identity] = True
+    # Trace optional: first adoption period per agent, in population order.
+    # No names, identifiers or extra randomness are introduced.
+    first = [0 if adopted[i] else None for i in ids] if trace is not None else None
     history = [sum(adopted.values()) / len(ids)]
     audience_history = defaultdict(list)
     groups = defaultdict(list)
@@ -164,7 +167,7 @@ def single_run(agents, incoming, scenario, initial_adoption, periods, rng_seed, 
         groups[agent["audience_id"]].append(agent["id"])
     for aid, members in groups.items():
         audience_history[aid].append(sum(adopted[i] for i in members) / len(members))
-    for _ in range(periods):
+    for period in range(1, periods + 1):
         following = adopted.copy()
         for a in agents:
             identity = a["id"]
@@ -184,9 +187,15 @@ def single_run(agents, incoming, scenario, initial_adoption, periods, rng_seed, 
             if draw < p:
                 following[identity] = True
         adopted = following
+        if first is not None:
+            for idx, identity in enumerate(ids):
+                if first[idx] is None and adopted[identity]:
+                    first[idx] = period
         history.append(sum(adopted.values()) / len(ids))
         for aid, members in groups.items():
             audience_history[aid].append(sum(adopted[i] for i in members) / len(members))
+    if trace is not None:
+        trace.extend(first)
     return history, audience_history
 
 
@@ -211,10 +220,13 @@ def simulate_adoption(data: dict[str, Any]) -> dict[str, Any]:
     baseline, treatment = [], []
     by_group_base = defaultdict(list)
     by_group_treat = defaultdict(list)
+    # The 3D view replays the first paired repetition, NOT the Monte Carlo mean.
+    include_trace = data.get("include_trace") is True
+    base_trace, treat_trace = [], []
     for rep in range(runs):
         run_seed = seed + 7919 * (rep + 1)
-        b, b_groups = single_run(agents, incoming, "baseline", initial_adoption, periods, run_seed, parameters)
-        t, t_groups = single_run(agents, incoming, scenario, initial_adoption, periods, run_seed, parameters)
+        b, b_groups = single_run(agents, incoming, "baseline", initial_adoption, periods, run_seed, parameters, base_trace if include_trace and rep == 0 else None)
+        t, t_groups = single_run(agents, incoming, scenario, initial_adoption, periods, run_seed, parameters, treat_trace if include_trace and rep == 0 else None)
         baseline.append(b)
         treatment.append(t)
         for aid in b_groups:
@@ -241,7 +253,17 @@ def simulate_adoption(data: dict[str, Any]) -> dict[str, Any]:
             "baseline": round(mean(by_group_base[aid]), 4),
             "intervention": round(mean(by_group_treat[aid]), 4),
         })
+    trace_result = {}
+    if include_trace:
+        indices = {a["id"]: i for i, a in enumerate(agents)}
+        trace_result["trace"] = {
+            "version": 1, "repetition": 1,
+            "audience_ids": [a["audience_id"] for a in agents],
+            "edges": [[indices[src], indices[dst]] for src, dst, weight in edges if weight > 0],
+            "baseline": base_trace, "intervention": treat_trace,
+        }
     return {
+        **trace_result,
         "status": "experimental_not_calibrated",
         "model_version": MODEL_VERSION,
         "initialization": {
@@ -272,3 +294,4 @@ def simulate_adoption(data: dict[str, Any]) -> dict[str, Any]:
             "El conteo inicial se aproxima al agente más cercano; las identidades de los adoptantes iniciales son hipotéticas."
         ],
     }
+
