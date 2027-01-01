@@ -72,6 +72,21 @@ assert.match(shown,/33.0%/);
 assert.match(shown,/No predicción|no predicción|no es un pronóstico/);
 assert.match(shown,/Cómo podría evolucionar/);
 
+// The new results section uses only actual per-agent trace data and gracefully
+// handles older saved runs (no inferred individual states).
+assert.match(shown,/Esta corrida no contiene trayectorias individuales/);
+const withTrace={...sample,agent_count:3,audiences:[{id:'a',name:'Asesores'},{id:'b',name:'Operaciones'}],
+ trace:{version:1,repetition:1,audience_ids:['a','a','b'],edges:[[0,1],[1,2]],
+ baseline:[0,null,3],intervention:[0,2,1]}};
+const traceHtml=context.renderABMVisualResult(withTrace);
+assert.match(traceHtml,/class="abm-trace"/);
+assert.match(traceHtml,/Una repetición apareada/);
+assert.ok(traceHtml.indexOf('Cómo podría evolucionar')<traceHtml.indexOf('Visualización 3D'));
+assert.ok(traceHtml.indexOf('Visualización 3D')<traceHtml.indexOf('Ver resultados por audiencia'));
+assert.match(traceHtml,/data-trace-control="time"/);
+assert.equal(context.abmTrace3DData({...withTrace,trace:{...withTrace.trace,edges:[[0,3]]}}),null);
+assert.equal(context.abmTrace3DData({...withTrace,trace:{...withTrace.trace,baseline:[0,6,1]}}),null);
+
 const compareBase={
   behavior:'Registrar interacciones',mode:'synthetic',initial_adoption:.1,
   periods:5,runs:8,sample_size:50,seed:2026,
@@ -132,3 +147,30 @@ context.abmScenarioSelect('unrecognized');
 assert.equal(form.elements.scenario.value,'training');
 
 console.log('ABM browser contract smoke checks: OK');
+
+
+// Interactive contract without a browser binary: deterministic controls and drawing.
+const traceControls=new Map();
+for(const k of ['scenario','audience','count','period','time','play','reset','speed','minus','plus','home','expand']){
+  traceControls.set(k,{value:k==='scenario'?'intervention':k==='speed'?'1':'',append(){},setAttribute(){},textContent:''});
+}
+let circles=0,raf=0;
+const canvasContext={setTransform(){},clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},fill(){},arc(){circles++;},createRadialGradient(){return {addColorStop(){}};}};
+const canvas={clientWidth:350,clientHeight:270,width:0,height:0,getContext:()=>canvasContext,setPointerCapture(){}};
+const traceRoot={open:true,isConnected:true,dataset:{trace:encodeURIComponent(JSON.stringify(context.abmTrace3DData(withTrace)))},
+  querySelector(sel){return sel==='canvas'?canvas:traceControls.get(sel.match(/"([^"]+)"/)[1]);}};
+context.document={createElement:()=>({})};context.window={devicePixelRatio:1};
+context.ResizeObserver=class{observe(){} disconnect(){}};
+context.requestAnimationFrame=()=>++raf;context.cancelAnimationFrame=()=>{};
+context.abmTraceToggle(traceRoot);
+assert.ok(circles>=3);assert.match(traceControls.get('count').textContent,/1 \/ 3/);
+traceControls.get('time').oninput({target:{value:'2'}});
+assert.match(traceControls.get('count').textContent,/3 \/ 3/);
+traceControls.get('scenario').value='baseline';traceControls.get('scenario').onchange();
+assert.match(traceControls.get('count').textContent,/1 \/ 3/);
+traceControls.get('audience').value='a';traceControls.get('audience').onchange();
+assert.match(traceControls.get('count').textContent,/1 \/ 2/);
+traceControls.get('play').onclick();assert.equal(traceControls.get('play').textContent,'Pausar');
+traceControls.get('reset').onclick();assert.equal(traceControls.get('play').textContent,'Reproducir');
+traceRoot.open=false;context.abmTraceToggle(traceRoot);
+console.log('ABM 3D trace controls: OK');

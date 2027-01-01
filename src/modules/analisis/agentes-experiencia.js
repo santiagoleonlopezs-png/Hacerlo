@@ -94,6 +94,7 @@ function renderABMVisualResult(r){
        '<text x="45" y="179" fill="currentColor" opacity=".65" font-size="12">Inicio</text>'+
        '<text x="575" y="179" fill="currentColor" opacity=".65" font-size="12">Final</text></svg>'+
       '<div class="abm-legend"><span><i class="abm-key-base"></i> Sin cambios</span><span><i class="abm-key-scenario"></i> Con decisión</span></div></div>'+
+    renderABMTrace3D(r)+
     '<p class="abm-caveat">'+safe(risk)+' Las curvas muestran resultados posibles del mecanismo simulado, no certeza sobre personas reales.</p>'+
     '<details class="abm-result-deep"><summary>Ver resultados por audiencia y detalle científico</summary>'+renderABMResult(r)+'</details>'+
     '</div>';
@@ -318,4 +319,122 @@ function abmReadPlannedIntervention(x,form){
  if(!name)return {error:'Escribe la acción que quieres simular.'};
  if(form.elements.interventionConfirmed?.value!=='yes')return {error:'Elige una palanca para indicar cómo esperas que actúe esta acción.'};
  return {value:{ref,name:name.slice(0,160),kind:item?.kind||'Acción propuesta para el experimento',detail:item?.detail||'',scenario:form.elements.scenario.value}};
+}
+
+
+/* Replay of one paired ABM repetition. Coordinates are a presentation layout,
+   never estimated physical positions or invented links. */
+function abmTrace3DData(r){
+  const t=r?.trace,n=r?.agent_count,p=r?.periods;
+  if(t?.version!==1||t.repetition!==1||!Number.isInteger(n)||n<2||n>500||!Number.isInteger(p)||p<1||p>24)return null;
+  if(!Array.isArray(t.audience_ids)||t.audience_ids.length!==n||t.audience_ids.some(a=>typeof a!=='string'))return null;
+  const valid=a=>Array.isArray(a)&&a.length===n&&a.every(v=>v===null||(Number.isInteger(v)&&v>=0&&v<=p));
+  if(!valid(t.baseline)||!valid(t.intervention)||!Array.isArray(t.edges)||t.edges.length>5000||
+    !t.edges.every(e=>Array.isArray(e)&&e.length===2&&e.every(i=>Number.isInteger(i)&&i>=0&&i<n)&&e[0]!==e[1]))return null;
+  return {periods:p,mode:r.mode,trace:t,groups:(r.audiences||[]).map(a=>({id:String(a.id),name:String(a.name||'Audiencia')}))};
+}
+function renderABMTrace3D(r){
+  const d=abmTrace3DData(r);
+  if(!d)return '<div class="abm-trace-unavailable"><b>Visualización 3D</b><p>Esta corrida no contiene trayectorias individuales. Ejecuta una nueva simulación cuando el motor actualizado esté disponible.</p></div>';
+  const encoded=encodeURIComponent(JSON.stringify(d));
+  return '<details class="abm-trace" data-trace="'+encoded+'" ontoggle="abmTraceToggle(this)">'+
+    '<summary>Visualización 3D <span>Explorar red y adopción</span></summary>'+
+    '<div class="abm-trace-body"><p class="abm-trace-note">Una repetición apareada, no el promedio de las curvas. Estados hipotéticos de adopción; '+(d.mode==='observed'?'vínculos registrados, sin nombres personales.':'red ilustrativa generada por el modelo.')+'</p>'+
+    '<div class="abm-trace-controls"><label>Escenario<select data-trace-control="scenario"><option value="intervention">Con decisión</option><option value="baseline">Sin cambios</option></select></label>'+
+    '<label>Audiencia<select data-trace-control="audience"><option value="">Todas</option></select></label>'+
+    '<button type="button" data-trace-control="expand" aria-expanded="false">Ampliar</button></div>'+
+    '<canvas tabindex="0" role="img" aria-label="Red 3D simulada. Arrastra o usa las flechas para rotar, más y menos para acercar."></canvas>'+
+    '<div class="abm-trace-legend"><span><i></i> Adopta</span><span><i></i> Aún no adopta</span><span data-trace-control="count"></span></div>'+
+    '<div class="abm-trace-controls abm-trace-playback"><button type="button" data-trace-control="play">Reproducir</button>'+
+    '<button type="button" data-trace-control="reset">Reiniciar</button><label>Periodo <output data-trace-control="period">0 / '+d.periods+'</output><input type="range" min="0" max="'+d.periods+'" value="0" aria-label="Periodo de simulación" data-trace-control="time"></label>'+
+    '<label>Velocidad<select data-trace-control="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>'+
+    '<div class="abm-trace-controls"><button type="button" data-trace-control="minus" aria-label="Alejar">−</button><button type="button" data-trace-control="plus" aria-label="Acercar">+</button><button type="button" data-trace-control="home">Restablecer vista</button><span class="abm-trace-note">Arrastra para rotar · distribución espacial ilustrativa</span></div></div></details>';
+}
+function abmTraceToggle(root){
+  if(!root.open){root._tracePause?.();root._traceResize?.disconnect();return;}
+  if(root._traceDraw){root._traceResize?.observe(root.querySelector('canvas'));root._traceDraw();return;}
+  const d=JSON.parse(decodeURIComponent(root.dataset.trace)), t=d.trace;
+  const canvas=root.querySelector('canvas'), ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const ctl=k=>root.querySelector('[data-trace-control="'+k+'"]');
+  let yaw=.5,pitch=.2,zoom=1,period=0,playing=false,frame=0,last=0,drag=null;
+  const ids=[...new Set(t.audience_ids)],groups=new Map(d.groups.map(g=>[g.id,g.name]));
+  ids.forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=groups.get(id)||'Audiencia';ctl('audience').append(o);});
+  // Deterministic clusters on a sphere; each individual has stable coordinates.
+  const totals=new Map(), seen=new Map();
+  t.audience_ids.forEach(id=>totals.set(id,(totals.get(id)||0)+1));
+  const golden=Math.PI*(3-Math.sqrt(5));
+  const sphere=(i,n,r)=>{const y=1-2*(i+.5)/n,s=Math.sqrt(Math.max(0,1-y*y)),a=i*golden;return [r*s*Math.cos(a),r*y,r*s*Math.sin(a)];};
+  const nodes=t.audience_ids.map(id=>{
+    const g=ids.indexOf(id),i=seen.get(id)||0;seen.set(id,i+1);
+    const c=ids.length===1?[0,0,0]:sphere(g,ids.length,.61);
+    const v=sphere(i,totals.get(id),ids.length===1?.66:.29);
+    return c.map((x,k)=>x+v[k]);
+  });
+  const draw=()=>{
+    if(!root.isConnected||!root.open)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+    const ratio=Math.min(window.devicePixelRatio||1,2);
+    if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);}
+    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
+    const scale=Math.min(w,h)*.48*zoom;
+    const points=nodes.map(([x,y,z])=>{
+      const a=x*Math.cos(yaw)-z*Math.sin(yaw),b=x*Math.sin(yaw)+z*Math.cos(yaw);
+      const v=y*Math.cos(pitch)-b*Math.sin(pitch),depth=y*Math.sin(pitch)+b*Math.cos(pitch);
+      const perspective=2.8/(2.8-depth);
+      return {x:w/2+a*scale*perspective,y:h/2+v*scale*perspective,z:depth,r:Math.max(2,Math.min(8,4.7*perspective*Math.sqrt(150/nodes.length)))};
+    });
+    const selected=ctl('audience').value, visible=i=>!selected||t.audience_ids[i]===selected;
+    const trace=t[ctl('scenario').value],adopted=i=>trace[i]!==null&&trace[i]<=period;
+    ctx.lineWidth=.65;
+    for(const [i,j] of t.edges){
+      if(!visible(i)||!visible(j))continue;
+      const a=points[i],b=points[j];
+      ctx.strokeStyle='rgba(149,182,212,.20)';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    }
+    const ordered=points.map((v,i)=>({v,i})).sort((a,b)=>a.v.z-b.v.z);
+    for(const {v,i} of ordered){
+      if(!visible(i))continue;
+      const active=adopted(i),r=v.r;
+      const gradient=ctx.createRadialGradient(v.x-r*.3,v.y-r*.45,0,v.x,v.y,r);
+      gradient.addColorStop(0,active?'#d9fff5':'#d3e2f1');gradient.addColorStop(1,active?'#20a991':'#516e91');
+      ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(v.x,v.y,r,0,Math.PI*2);ctx.fill();
+      if(active&&trace[i]===period){ctx.strokeStyle='#7de5cc';ctx.lineWidth=1;ctx.beginPath();ctx.arc(v.x,v.y,r+3,0,Math.PI*2);ctx.stroke();ctx.lineWidth=.65;}
+    }
+    const count=nodes.reduce((n,_,i)=>n+(visible(i)&&adopted(i)?1:0),0),total=nodes.reduce((n,_,i)=>n+(visible(i)?1:0),0);
+    ctl('count').textContent=count+' / '+total+' adoptan ('+(total?Math.round(100*count/total):0)+'%)';
+    ctl('period').textContent=period+' / '+d.periods;ctl('time').value=period;
+  };
+  const pause=()=>{playing=false;cancelAnimationFrame(frame);ctl('play').textContent='Reproducir';};
+  const tick=now=>{
+    if(!playing||!root.isConnected||!root.open){pause();return;}
+    if(!last)last=now;
+    if(now-last>=750/Number(ctl('speed').value)){last=now;period++;draw();}
+    if(period>=d.periods){pause();return;}
+    frame=requestAnimationFrame(tick);
+  };
+  const adjustZoom=f=>{zoom=Math.max(.6,Math.min(2.6,zoom*f));draw();};
+  ctl('play').onclick=()=>{if(playing){pause();return;}if(period>=d.periods)period=0;draw();playing=true;last=0;ctl('play').textContent='Pausar';frame=requestAnimationFrame(tick);};
+  ctl('reset').onclick=()=>{pause();period=0;draw();};
+  ctl('time').oninput=e=>{pause();period=Number(e.target.value);draw();};
+  ctl('scenario').onchange=draw;ctl('audience').onchange=draw;
+  ctl('minus').onclick=()=>adjustZoom(1/1.2);ctl('plus').onclick=()=>adjustZoom(1.2);
+  ctl('home').onclick=()=>{yaw=.5;pitch=.2;zoom=1;draw();};
+  const expandedState=expanded=>{root.classList.toggle('abm-trace-expanded',expanded);ctl('expand').textContent=expanded?'Reducir':'Ampliar';ctl('expand').setAttribute('aria-expanded',String(expanded));draw();};
+  root.onfullscreenchange=()=>expandedState(document.fullscreenElement===root);
+  ctl('expand').onclick=async()=>{
+    if(document.fullscreenElement===root){await document.exitFullscreen();return;}
+    if(root.classList.contains('abm-trace-expanded')){expandedState(false);return;}
+    if(root.requestFullscreen){try{await root.requestFullscreen();return;}catch(_){}}
+    expandedState(true);
+  };
+  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.012;pitch=Math.max(-1.55,Math.min(1.55,pitch+(e.clientY-drag[1])*.012));drag=[e.clientX,e.clientY];draw();};
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;};
+  canvas.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();if(e.key==='+'||e.key==='=')adjustZoom(1.2);else if(e.key==='-')adjustZoom(1/1.2);else{yaw+=(e.key==='ArrowRight'?.15:e.key==='ArrowLeft'?-.15:0);pitch=Math.max(-1.55,Math.min(1.55,pitch+(e.key==='ArrowDown'?.15:e.key==='ArrowUp'?-.15:0)));draw();}};
+  root._tracePause=pause;root._traceDraw=draw;
+  // Observe only the canvas itself; disconnect when the results are removed.
+  const observer=new ResizeObserver(()=>{if(!root.isConnected){observer.disconnect();return;}draw();});
+  observer.observe(canvas);root._traceResize=observer;
+  draw();
 }
