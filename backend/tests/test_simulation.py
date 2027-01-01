@@ -93,6 +93,39 @@ class SimulationTests(unittest.TestCase):
                 "edges": []
             })
 
+    def test_trace_is_one_reproducible_pair_without_changing_aggregates(self):
+        from collections import defaultdict
+        result = simulate_adoption({**BASE, "include_trace": True})
+        trace = result.pop("trace")
+        self.assertEqual(result, simulate_adoption(BASE))
+        self.assertEqual(trace, simulate_adoption({**BASE, "include_trace": True})["trace"])
+        agents, edges = build_population(BASE, BASE["seed"])
+        ids = {a["id"]: i for i, a in enumerate(agents)}
+        self.assertEqual(trace["audience_ids"], [a["audience_id"] for a in agents])
+        self.assertEqual(trace["edges"], [[ids[a], ids[b]] for a, b, w in edges if w > 0])
+        self.assertEqual(trace["repetition"], 1)
+        incoming = defaultdict(list)
+        for a, b, weight in edges:
+            if weight > 0:
+                incoming[b].append((a, weight))
+        for key, scenario in (("baseline", "baseline"), ("intervention", BASE["scenario"])):
+            expected, _ = single_run(agents, incoming, scenario, BASE["initial_adoption"],
+                                     BASE["periods"], BASE["seed"] + 7919)
+            actual = [sum(v is not None and v <= p for v in trace[key]) / len(agents)
+                      for p in range(BASE["periods"] + 1)]
+            self.assertEqual(actual, expected)
+
+    def test_trace_observed_edges_are_indexed_without_person_ids(self):
+        payload = {**BASE, "mode": "observed", "include_trace": True,
+                   "agents": [{"id": "private-a", "audience_id": "a"},
+                              {"id": "private-b", "audience_id": "b"}],
+                   "edges": [{"source": "private-a", "target": "private-b", "weight": .5},
+                             {"source": "private-b", "target": "private-a", "weight": 0}]}
+        trace = simulate_adoption(payload)["trace"]
+        self.assertEqual(trace["edges"], [[0, 1]])
+        self.assertNotIn("private-", str(trace))
+        self.assertEqual(len(trace["baseline"]), 2)
+
     def test_rejects_excessive_computation(self):
         with self.assertRaisesRegex(ValueError, "periodos"):
             simulate_adoption({**BASE, "periods": 900})
@@ -104,3 +137,4 @@ class SimulationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -847,6 +847,7 @@ class SimulationRequest(BaseModel):
     sample_size: int = Field(default=150, ge=2, le=500)
     seed: int = Field(default=2026, ge=0, le=2147483647)
     parameters: Dict[str, float] = Field(default_factory=dict)
+    include_trace: bool = False
 
 _simulation_requests = defaultdict(deque)
 
@@ -947,4 +948,5 @@ class PublicPracticeRequest(BaseModel):
 @app.post('/api/ai/public-practice')
 def ai_public_practice(payload: PublicPracticeRequest, x_supabase_apikey: Optional[str] = Header(None)):
     return run_public_practice(payload.ticket, x_supabase_apikey, post_json)
+
 
